@@ -1,0 +1,26 @@
+import "server-only";
+import { z } from "zod";
+
+const schema = z.object({
+  NEXT_PUBLIC_SUPABASE_URL: z.string().url(),
+  NEXT_PUBLIC_SUPABASE_ANON_KEY: z.string().min(1),
+  SUPABASE_SERVICE_ROLE_KEY: z.string().min(1),
+  PIN_PEPPER: z.string().min(16, "PIN_PEPPER must be at least 16 characters"),
+  APP_URL: z.string().url().transform((u) => u.replace(/\/+$/, "")),
+});
+
+export type ServerEnv = z.infer<typeof schema>;
+let cached: ServerEnv | undefined;
+
+/** Validated server environment. Read lazily so `next build` works without secrets. */
+export function serverEnv(): ServerEnv {
+  if (!cached) {
+    const parsed = schema.safeParse(process.env);
+    if (!parsed.success) {
+      const names = parsed.error.issues.map((i) => i.path.join(".")).join(", ");
+      throw new Error(`Invalid or missing environment variables: ${names}. See .env.example.`);
+    }
+    cached = parsed.data;
+  }
+  return cached;
+}

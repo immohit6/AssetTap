@@ -1,0 +1,49 @@
+-- AssetTap LOCAL DEVELOPMENT seed. Fictional data only. NEVER run this against a real environment.
+--
+-- Demo manager login:  manager@wattle.example / demo-password-123
+-- Demo staff PINs (only valid when your .env has PIN_PEPPER=dev-only-pepper-not-a-secret):
+--   Alex Demo 111111, Sam Sample 222222, Jo Placeholder 333333
+
+do $$
+declare
+  v_user constant uuid := '00000000-0000-4000-8000-000000000001';
+  v_org constant uuid := '00000000-0000-4000-8000-0000000000a1';
+  v_fac constant uuid := '00000000-0000-4000-8000-0000000000f1';
+  v_pepper constant text := 'dev-only-pepper-not-a-secret';
+begin
+  insert into auth.users (
+    instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
+    raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
+    confirmation_token, recovery_token, email_change_token_new, email_change)
+  values (
+    '00000000-0000-0000-0000-000000000000', v_user, 'authenticated', 'authenticated',
+    'manager@wattle.example', extensions.crypt('demo-password-123', extensions.gen_salt('bf')), now(),
+    '{"provider":"email","providers":["email"]}', '{}', now(), now(), '', '', '', '')
+  on conflict (id) do nothing;
+
+  insert into auth.identities (id, user_id, provider_id, provider, identity_data, last_sign_in_at, created_at, updated_at)
+  values (gen_random_uuid(), v_user, v_user::text, 'email',
+          jsonb_build_object('sub', v_user::text, 'email', 'manager@wattle.example'), now(), now(), now())
+  on conflict do nothing;
+
+  insert into public.organizations (id, name) values (v_org, 'Demo Care Group') on conflict do nothing;
+  insert into public.memberships (user_id, org_id, role) values (v_user, v_org, 'owner') on conflict do nothing;
+  insert into public.facilities (id, org_id, name, timezone, overdue_hours)
+    values (v_fac, v_org, 'Wattle House', 'Australia/Melbourne', 12) on conflict do nothing;
+
+  insert into public.staff (org_id, facility_id, display_name, pin_hash) values
+    (v_org, v_fac, 'Alex Demo',        encode(extensions.hmac(v_fac::text || ':111111', v_pepper, 'sha256'), 'hex')),
+    (v_org, v_fac, 'Sam Sample',       encode(extensions.hmac(v_fac::text || ':222222', v_pepper, 'sha256'), 'hex')),
+    (v_org, v_fac, 'Jo Placeholder',   encode(extensions.hmac(v_fac::text || ':333333', v_pepper, 'sha256'), 'hex'))
+  on conflict do nothing;
+
+  insert into public.assets (org_id, facility_id, name, category, short_code, qr_token) values
+    (v_org, v_fac, 'Ward phone 1',        'Phone',         'WPH001', public._new_qr_token()),
+    (v_org, v_fac, 'Ward phone 2',        'Phone',         'WPH002', public._new_qr_token()),
+    (v_org, v_fac, 'Walkie-talkie A',     'Walkie-talkie', 'WTA001', public._new_qr_token()),
+    (v_org, v_fac, 'Walkie-talkie B',     'Walkie-talkie', 'WTB001', public._new_qr_token()),
+    (v_org, v_fac, 'Medication room key', 'Key',           'KEY001', public._new_qr_token()),
+    (v_org, v_fac, 'Activities tablet',   'Tablet',        'TAB001', public._new_qr_token())
+  on conflict do nothing;
+end;
+$$;

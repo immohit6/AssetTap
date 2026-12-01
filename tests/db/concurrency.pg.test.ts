@@ -1,0 +1,132 @@
+/**
+ * TRUE concurrency tests against a real PostgreSQL server (separate connections, real row locks).
+ * PGlite is single-connection, so it cannot prove this. Skipped unless TEST_DATABASE_URL is set, e.g.
+ *   TEST_DATABASE_URL=postgres://postgres@127.0.0.1:5432/postgres npm test
+ * The URL must point at a server where creating a throw-away database and the roles anon /
+ * authenticated / service_role is acceptable (a local dev server, never a shared one).
+ */
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import pg from "pg";
+import { randomBytes } from "node:crypto";
+import { bootstrapSql, migrationSql, PEPPER, type ActionResult } from "./helpers";
+import { hashPin } from "@/lib/pin";
+
+const url = process.env.TEST_DATABASE_URL;
+const suite = url ? describe : describe.skip;
+
+suite("real Postgres: concurrent staff actions", () => {
+  const dbName = `assettap_test_${randomBytes(4).toString("hex")}`;
+  let admin: pg.Client;
+  let pool: pg.Pool;
+  let facilityId = "";
+  let orgId = "";
+  const staff: { id: string; pin: string }[] = [];
+  const assets: { id: string; qr: string }[] = [];
+
+  async function act(a: { action?: string; pin: string; qr: string; key?: string; source?: string }): Promise<ActionResult> {
+    const c = await pool.connect();
+    try {
+      await c.query("begin");
+      await c.query("set local role service_role");
+      const r = await c.query(`select public.perform_asset_action($1, $2, $3, $4, $5) as r`,
+        [a.action ?? "collect", hashPin(PEPPER, facilityId, a.pin), a.key ?? randomBytes(8).toString("hex"), a.source ?? "src:test", a.qr]);
+      await c.query("commit");
+      return r.rows[0].r;
+    } catch (e) {
+      await c.query("rollback").catch(() => {});
+      throw e;
+    } finally {
+      c.release();
+    }
+  }
+  const one = async (sql: string, p: unknown[] = []) => (await pool.query(sql, p)).rows[0];
+
+  beforeAll(async () => {
+    admin = new pg.Client({ connectionString: url });
+    await admin.connect();
+    await admin.query(`create database ${dbName}`);
+    const u = new URL(url!);
+    u.pathname = `/${dbName}`;
+    pool = new pg.Pool({ connectionString: u.toString(), max: 30 });
+    pool.on("error", () => {}); // idle clients may be dropped during teardown
+    await pool.query(bootstrapSql());
+    for (const sql of migrationSql()) await pool.query(sql);
+
+    const user = "eeeeeeee-0000-4000-8000-00000000000e";
+    await pool.query(`insert into auth.users (id, email) values ($1, 'e@example.test')`, [user]);
+    orgId = (await one(`insert into public.organizations (name) values ('Conc Org') returning id`)).id;
+    facilityId = (await one(`insert into public.facilities (org_id, name) values ($1, 'Conc Facility') returning id`, [orgId])).id;
+    for (let i = 0; i < 24; i++) {
+      const pin = String(100000 + i);
+      const r = await one(`insert into public.staff (org_id, facility_id, display_name, pin_hash) values ($1, $2, $3, $4) returning id`,
+        [orgId, facilityId, `Staff ${i}`, hashPin(PEPPER, facilityId, pin)]);
+      staff.push({ id: r.id, pin });
+    }
+    for (let i = 0; i < 6; i++) {
+      const r = await one(
+        `insert into public.assets (org_id, facility_id, name, short_code, qr_token) values ($1, $2, $3, $4, public._new_qr_token()) returning id, qr_token`,
+        [orgId, facilityId, `Asset ${i}`, `CONC0${i}`]);
+      assets.push({ id: r.id, qr: r.qr_token });
+    }
+  });
+
+  afterAll(async () => {
+    await pool?.end();
+    if (admin) {
+      await admin.query(`drop database if exists ${dbName}`);
+      await admin.end();
+    }
+  });
+
+  it("24 people collect the same asset at the same instant: exactly one winner", async () => {
+    const results = await Promise.all(staff.map((s) => act({ pin: s.pin, qr: assets[0]!.qr, source: `src:${s.id}` })));
+    expect(results.filter((r) => r.ok)).toHaveLength(1);
+    expect(results.filter((r) => !r.ok).every((r) => r.code === "already_collected" || r.code === "already_yours")).toBe(true);
+    expect((await one(`select count(*)::int n from public.custody where asset_id = $1 and returned_at is null`, [assets[0]!.id])).n).toBe(1);
+    expect((await one(`select count(*)::int n from public.asset_events where asset_id = $1 and type = 'collected'`, [assets[0]!.id])).n).toBe(1);
+    expect((await one(`select status from public.assets where id = $1`, [assets[0]!.id])).status).toBe("checked_out");
+  });
+
+  it("the partial unique index rejects a second open custody row from a separate connection", async () => {
+    await expect(pool.query(`insert into public.custody (org_id, facility_id, asset_id, staff_id) values ($1, $2, $3, $4)`,
+      [orgId, facilityId, assets[0]!.id, staff[5]!.id])).rejects.toThrow(/custody_one_open_per_asset/);
+  });
+
+  it("20 parallel retries with one idempotency key: one event, identical responses", async () => {
+    const key = "idem-" + randomBytes(8).toString("hex");
+    const out = await Promise.all(Array.from({ length: 20 }, () => act({ pin: staff[0]!.pin, qr: assets[1]!.qr, key, source: "src:retry" })));
+    expect(out.every((r) => r.ok)).toBe(true);
+    expect(new Set(out.map((r) => JSON.stringify(r))).size).toBe(1);
+    expect((await one(`select count(*)::int n from public.asset_events where asset_id = $1 and type = 'collected'`, [assets[1]!.id])).n).toBe(1);
+  });
+
+  it("racing collect vs. collect+return across several assets never double-books", async () => {
+    const jobs: Promise<ActionResult>[] = [];
+    for (const a of assets.slice(2)) {
+      for (const s of staff.slice(0, 6)) jobs.push(act({ pin: s.pin, qr: a.qr, source: `src:${s.id}` }));
+    }
+    await Promise.all(jobs);
+    const dup = await one(`select count(*)::int n from (select asset_id from public.custody where returned_at is null group by asset_id having count(*) > 1) x`);
+    expect(dup.n).toBe(0);
+    for (const a of assets.slice(2)) {
+      expect((await one(`select count(*)::int n from public.custody where asset_id = $1 and returned_at is null`, [a.id])).n).toBe(1);
+    }
+  });
+
+  it("40 parallel wrong-PIN guesses from one source: exactly 5 counted, the rest rate limited", async () => {
+    const out = await Promise.all(Array.from({ length: 40 }, (_, i) =>
+      act({ action: "lookup", pin: String(900000 + i), qr: assets[2]!.qr, source: "src:burst" })));
+    expect(out.filter((r) => r.code === "invalid_pin")).toHaveLength(5);
+    expect(out.filter((r) => r.code === "rate_limited")).toHaveLength(35);
+    // and a correct PIN from that source is now refused too
+    expect(await act({ action: "lookup", pin: staff[0]!.pin, qr: assets[2]!.qr, source: "src:burst" })).toMatchObject({ code: "rate_limited" });
+  });
+
+  it("parallel guesses spread over many sources are held by the facility-wide ceiling", async () => {
+    await pool.query(`delete from public.pin_attempts`);
+    const out = await Promise.all(Array.from({ length: 100 }, (_, i) =>
+      act({ action: "lookup", pin: String(800000 + i), qr: assets[2]!.qr, source: `src:spread-${i}` })));
+    expect(out.filter((r) => r.code === "invalid_pin")).toHaveLength(60);
+    expect(out.filter((r) => r.code === "rate_limited")).toHaveLength(40);
+  });
+});

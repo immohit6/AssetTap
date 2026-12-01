@@ -1,0 +1,24 @@
+import { createHmac, randomInt } from "node:crypto";
+
+import { PIN_REGEX } from "./pin-format";
+
+export { PIN_REGEX };
+const MIN_PEPPER_LENGTH = 16;
+
+/**
+ * HMAC-SHA256(pepper, facility_id + ":" + pin), hex encoded.
+ * The pepper is a server-side secret, so a leaked database alone cannot be brute-forced back to PINs.
+ */
+export function hashPin(pepper: string, facilityId: string, pin: string): string {
+  if (pepper.length < MIN_PEPPER_LENGTH) {
+    throw new Error(`The PIN pepper must be at least ${MIN_PEPPER_LENGTH} characters`);
+  }
+  if (!PIN_REGEX.test(pin)) throw new Error("PIN must be exactly 6 digits");
+  if (!facilityId) throw new Error("facilityId is required");
+  return createHmac("sha256", pepper).update(`${facilityId}:${pin}`).digest("hex");
+}
+
+/** Cryptographically random 6-digit PIN (leading zeros kept). */
+export function generatePin(): string {
+  return randomInt(0, 1_000_000).toString().padStart(6, "0");
+}

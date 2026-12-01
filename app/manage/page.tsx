@@ -1,0 +1,96 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { AutoRefresh } from "@/components/AutoRefresh";
+import { Flash } from "@/components/Flash";
+import { StatusBadge, STATUS_LABELS } from "@/components/StatusBadge";
+import { SubmitButton } from "@/components/SubmitButton";
+import { getManagerContext } from "@/lib/auth";
+import { formatDuration } from "@/lib/time";
+import { boardStatuses } from "@/lib/validators";
+import { manageAssetAction } from "./actions";
+
+export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Live board" };
+
+interface Row {
+  id: string; name: string; category: string; short_code: string; status: string; display_status: string;
+  holder_name: string | null; checked_out_at: string | null; checked_out_local: string | null;
+}
+
+export default async function Board({ searchParams }: { searchParams: Promise<{ status?: string; ok?: string; error?: string }> }) {
+  const sp = await searchParams;
+  const { supabase, facility } = await getManagerContext();
+  const { data } = await supabase
+    .from("asset_board")
+    .select("id, name, category, short_code, status, display_status, holder_name, checked_out_at, checked_out_local")
+    .order("name");
+  const rows = (data ?? []) as Row[];
+  const filter = boardStatuses.find((s) => s === sp.status);
+  const shown = filter ? rows.filter((r) => r.display_status === filter) : rows;
+  const count = (s: string) => rows.filter((r) => r.display_status === s).length;
+
+  return (
+    <>
+      <AutoRefresh />
+      <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
+        <div>
+          <h1 className="text-2xl font-bold">Live board</h1>
+          <p className="text-slate-600">Overdue means checked out for more than {facility.overdue_hours} hours. Times are in {facility.timezone}.</p>
+        </div>
+      </div>
+      <Flash ok={sp.ok} error={sp.error} />
+
+      <nav aria-label="Filter by status" className="mb-4 flex flex-wrap gap-2">
+        <Link href="/manage" aria-current={!filter ? "page" : undefined} className={`btn min-h-10 ${!filter ? "btn-primary" : "btn-secondary"}`}>All ({rows.length})</Link>
+        {boardStatuses.map((s) => (
+          <Link key={s} href={`/manage?status=${s}`} aria-current={filter === s ? "page" : undefined} className={`btn min-h-10 ${filter === s ? "btn-primary" : "btn-secondary"}`}>
+            {STATUS_LABELS[s]} ({count(s)})
+          </Link>
+        ))}
+      </nav>
+
+      {rows.length === 0 ? (
+        <div className="card text-center">
+          <p className="text-lg font-semibold">No equipment yet</p>
+          <p className="mt-1 text-slate-700">Add your first phone, radio or key, then print its QR label.</p>
+          <Link href="/manage/assets" className="btn btn-primary mt-4">Add equipment</Link>
+        </div>
+      ) : shown.length === 0 ? (
+        <p className="card text-slate-700">Nothing is {STATUS_LABELS[filter ?? ""]?.toLowerCase()} right now.</p>
+      ) : (
+        <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+          <table className="w-full min-w-[40rem] text-left">
+            <caption className="sr-only">Equipment status</caption>
+            <thead className="bg-slate-100 text-sm text-slate-700">
+              <tr><th scope="col" className="p-3">Item</th><th scope="col" className="p-3">Status</th><th scope="col" className="p-3">Held by</th><th scope="col" className="p-3">Out since</th><th scope="col" className="p-3"><span className="sr-only">Actions</span></th></tr>
+            </thead>
+            <tbody className="divide-y divide-slate-200">
+              {shown.map((r) => (
+                <tr key={r.id}>
+                  <th scope="row" className="p-3 font-semibold"><Link className="underline" href={`/manage/assets/${r.id}`}>{r.name}</Link><span className="block text-sm font-normal text-slate-600">{r.short_code}{r.category ? ` · ${r.category}` : ""}</span></th>
+                  <td className="p-3"><StatusBadge status={r.display_status} /></td>
+                  <td className="p-3">{r.holder_name ?? "–"}</td>
+                  <td className="p-3">{r.checked_out_at ? <>{r.checked_out_local}<span className="block text-sm text-slate-600">{formatDuration(r.checked_out_at)} ago</span></> : "–"}</td>
+                  <td className="p-3">
+                    {r.status === "checked_out" && (
+                      <form action={manageAssetAction}>
+                        <input type="hidden" name="assetId" value={r.id} /><input type="hidden" name="action" value="force_return" /><input type="hidden" name="returnTo" value="/manage" />
+                        <SubmitButton className="btn btn-secondary min-h-10" pendingText="…">Mark returned</SubmitButton>
+                      </form>
+                    )}
+                    {r.status === "faulty" && (
+                      <form action={manageAssetAction}>
+                        <input type="hidden" name="assetId" value={r.id} /><input type="hidden" name="action" value="resolve_fault" /><input type="hidden" name="returnTo" value="/manage" />
+                        <SubmitButton className="btn btn-secondary min-h-10" pendingText="…">Fault resolved</SubmitButton>
+                      </form>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </>
+  );
+}

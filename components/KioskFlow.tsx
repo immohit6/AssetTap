@@ -1,0 +1,122 @@
+"use client";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { PinPad } from "@/components/PinPad";
+import { useIdleReset } from "@/components/useIdle";
+import { formatInTimeZone, formatDuration } from "@/lib/time";
+import type { StaffActionResult } from "@/lib/staff-api";
+import { kioskAct, kioskLookup } from "@/app/kiosk/actions";
+
+const IDLE_MS = 30_000;
+const DONE_MS = 4_000;
+
+export function KioskFlow({ facilityName, timezone }: { facilityName: string; timezone: string }) {
+  const [data, setData] = useState<StaffActionResult | null>(null);
+  const [done, setDone] = useState<StaffActionResult | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const pinRef = useRef("");
+  const keys = useRef(new Map<string, string>());
+
+  // "session clears": drop the PIN, the person's name and every item list from memory and from the screen.
+  const clear = useCallback(() => {
+    pinRef.current = ""; keys.current.clear();
+    setData(null); setDone(null); setBusy(false);
+  }, []);
+
+  useIdleReset(IDLE_MS, clear, data !== null || done !== null);
+  useEffect(() => {
+    if (!done) return;
+    const t = setTimeout(clear, DONE_MS);
+    return () => clearTimeout(t);
+  }, [done, clear]);
+
+  async function submitPin(pin: string) {
+    setBusy(true); setError(null);
+    try {
+      const r = await kioskLookup(pin);
+      if (!r.ok) { setError(r.message ?? "That didn't work."); return; }
+      pinRef.current = pin; setData(r);
+    } catch { setError("No connection. Please try again."); }
+    finally { setBusy(false); }
+  }
+
+  async function tap(assetId: string, action: "collect" | "return") {
+    if (busy) return;
+    setBusy(true); setError(null);
+    const k = `${action}:${assetId}`;
+    const key = keys.current.get(k) ?? crypto.randomUUID();
+    keys.current.set(k, key);
+    try {
+      const r = await kioskAct({ pin: pinRef.current, assetId, action, idempotencyKey: key });
+      keys.current.delete(k);
+      if (r.ok) { pinRef.current = ""; setData(null); setDone(r); }
+      else if (r.code === "rate_limited" || r.code === "kiosk_invalid") { clear(); setError(r.message ?? null); }
+      else { setError(r.message ?? "That didn't work."); const again = await kioskLookup(pinRef.current).catch(() => null); if (again?.ok) setData(again); }
+    } catch { setError("No connection. Tap again to retry. It won't be counted twice."); }
+    finally { setBusy(false); }
+  }
+
+  return (
+    <div className="mx-auto w-full max-w-3xl px-4 py-6">
+      <header className="mb-6 text-center">
+        <p className="text-sm font-medium text-slate-600">{facilityName}</p>
+        <h1 className="text-3xl font-extrabold text-brand-900">Shared tablet</h1>
+      </header>
+
+      {!data && !done && <PinPad onComplete={submitPin} disabled={busy} error={error} label="Enter your PIN to start" />}
+
+      {done && (
+        <section role="status" className="card mx-auto max-w-md space-y-2 text-center">
+          <p className="text-5xl" aria-hidden>✓</p>
+          <h2 className="text-2xl font-bold">{done.action === "collect" ? "Collected" : "Returned"}</h2>
+          <p className="text-lg">{done.asset?.name}</p>
+          <p className="text-slate-600">{done.at ? formatInTimeZone(done.at, done.timezone ?? timezone) : ""}</p>
+          <button className="btn btn-primary mt-3" onClick={clear}>Done</button>
+        </section>
+      )}
+
+      {data && (
+        <div className="space-y-6">
+          <div className="flex items-center justify-between">
+            <h2 className="text-xl font-semibold">Hi {data.staff_name}</h2>
+            <button className="btn btn-secondary" onClick={clear}>Finish</button>
+          </div>
+          <p aria-live="assertive" className="min-h-6 font-medium text-red-700">{error ?? ""}</p>
+
+          <section aria-labelledby="held">
+            <h3 id="held" className="mb-2 text-lg font-bold">Items you hold <span className="font-normal text-slate-600">(tap to return)</span></h3>
+            {data.held?.length ? (
+              <ul className="grid gap-3 sm:grid-cols-2">
+                {data.held.map((a) => (
+                  <li key={a.id}>
+                    <button className="btn btn-primary h-20 w-full flex-col" disabled={busy} onClick={() => tap(a.id, "return")}>
+                      <span className="text-lg">{a.name}</span>
+                      <span className="text-sm font-normal opacity-90">Out for {formatDuration(a.checked_out_at)}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : <p className="card text-slate-600">You are not holding anything.</p>}
+          </section>
+
+          <section aria-labelledby="avail">
+            <h3 id="avail" className="mb-2 text-lg font-bold">Available <span className="font-normal text-slate-600">(tap to collect)</span></h3>
+            {data.available?.length ? (
+              <ul className="grid gap-3 sm:grid-cols-2">
+                {data.available.map((a) => (
+                  <li key={a.id}>
+                    <button className="btn btn-secondary h-20 w-full flex-col border-2 border-brand-600" disabled={busy} onClick={() => tap(a.id, "collect")}>
+                      <span className="text-lg">{a.name}</span>
+                      {a.category && <span className="text-sm font-normal text-slate-600">{a.category}</span>}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : <p className="card text-slate-600">Nothing is available right now.</p>}
+          </section>
+          <p className="text-center text-sm text-slate-500">This screen clears itself after 30 seconds without a tap.</p>
+        </div>
+      )}
+    </div>
+  );
+}
