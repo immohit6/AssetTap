@@ -43,13 +43,25 @@ Schema, RLS and privileges; staff-action function with rate limiting, idempotenc
 
 "Tested" for the manager pages means the database behaviour behind them, not the rendered UI (see above).
 
+## Security hardening pass (2 Dec 2026)
+
+Audit of the pilot code found one material weakness and several gaps; all fixed in migration `20261202000100_security_hardening.sql` and the app layer, with tests.
+
+- **Weakness:** a facility-wide ceiling of 60 wrong PINs per 15 minutes still allowed about 5,760 guesses a day. With only a photographed QR label (which reveals the facility), an attacker spreading guesses over many addresses could expect to hit a real PIN in about 6 days at a 30-person site. Fix: added a 100-per-24-hour facility ceiling (about 0.3% daily chance at 30 staff), a manager banner, and a manager unlock that keeps the evidence.
+- **Audit gap:** PIN resets, deactivations and tablet changes were unrecorded. Added an append-only `audit_log` and an Admin log page.
+- **Unbounded table:** `pin_attempts` now purges rows older than 30 days during normal traffic.
+- **IP spoofing:** rate-limit source now uses the right-most `x-forwarded-for` entry.
+- **Headers:** added CSP, HSTS (production only), COOP.
+- **Operations:** structured server error logging without PINs; `robots.txt`; helper functions pin `search_path`; CI workflow (lint, typecheck, tests with a real Postgres service, build, audit); Dependabot; `SECURITY.md`.
+- Hosted-Supabase check of migrations 1 and 2 (earlier): 9/9 tables with RLS, no anon/service_role table grants, `pin_hash` unreadable, staff-action function callable only by `service_role`. Advisor findings were INFO/WARN and expected (see `docs/COMMERCIAL_READINESS.md`).
+- Not changed: PIN-only identity remains the central product risk; see `docs/COMMERCIAL_READINESS.md`.
+
 ## Not done / known gaps
 
 - Stripe, platform owner dashboard, notifications, custody transfers, multi-facility switching UI (by design).
 - Editing facility settings (time zone, overdue threshold) after onboarding; managers can only set them at onboarding.
 - Inviting additional managers; no un-retire; no staff audit log (only asset events are logged).
 - Password reset / email change flows for managers.
-- `pin_attempts` grows without bound; add a scheduled cleanup (rows older than a day are safe to delete).
 - CSV export is capped at 10,000 rows; history page shows 200.
 - No browser tests for manager screens; no CI workflow yet.
 - Landing page contact email is a placeholder (`hello@assettap.example` in `lib/site.ts`).
@@ -57,7 +69,7 @@ Schema, RLS and privileges; staff-action function with rate limiting, idempotenc
 ## Risks
 
 1. **PIN-only identity.** A PIN identifies a person (unique per facility), so anyone who learns a PIN can act as that person. Mitigations: HMAC with server-only pepper, rate limits, per-person history. A 6-digit space is small; the rate limit is what protects it. Consider a longer PIN or a second factor for sensitive sites.
-2. **Facility-wide ceiling can lock out real staff.** 60 failures in 15 minutes from anywhere pauses all PIN entry at that facility (the cost of stopping distributed guessing). Managers cannot currently lift it early.
+2. **Facility-wide ceiling can lock out real staff.** 60 wrong PINs in 15 minutes, or 100 in 24 hours, pauses all PIN entry at that facility (the cost of stopping distributed guessing). Managers now see a banner and can unlock in one click (audited).
 3. **Client IP trust.** The phone rate-limit key comes from `x-forwarded-for`. Behind a proxy that does not overwrite it, attackers could spoof new sources (the facility ceiling still applies). Confirm the host's header behaviour before go-live.
 4. **Pepper loss or change** invalidates every PIN. Back it up like a database password.
 5. **Public repo.** No secrets are committed; `seed.sql` contains a dev-only pepper and demo passwords for fictional data, which must never be run against a real project.

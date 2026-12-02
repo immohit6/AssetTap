@@ -29,6 +29,8 @@ export async function withRole<T>(
 ): Promise<T> {
   return db.transaction(async (tx) => {
     await tx.query(`select set_config('request.jwt.claim.sub', $1, true)`, [userId ?? ""]);
+    await tx.query(`select set_config('request.jwt.claims', $1, true)`,
+      [userId ? JSON.stringify({ sub: userId, email: `${userId.slice(0, 8)}@example.test` }) : ""]);
     await tx.exec(`set local role ${role}`);
     return fn(tx);
   });

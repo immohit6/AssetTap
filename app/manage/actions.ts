@@ -130,3 +130,13 @@ export async function revokeKioskAction(formData: FormData) {
   revalidatePath("/manage/kiosks");
   backWith("/manage/kiosks", "ok", "Tablet switched off.");
 }
+
+// -------------------------------------------------------------- PIN lockout
+
+export async function clearPinLockoutAction() {
+  const { supabase, facility } = await getManagerContext();
+  const { error } = await supabase.rpc("clear_pin_lockout", { p_facility_id: facility.id });
+  if (error) backWith("/manage/staff", "error", friendlyDbError(error.message));
+  revalidatePath("/manage", "layout");
+  backWith("/manage/staff", "ok", "PIN entry unlocked. The wrong attempts stay in the record.");
+}

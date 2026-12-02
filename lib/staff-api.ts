@@ -3,6 +3,8 @@ import { headers } from "next/headers";
 import { adminClient } from "@/lib/supabase/admin";
 import { serverEnv } from "@/lib/env";
 import { hashPin } from "@/lib/pin";
+import { clientIpFromHeaders } from "@/lib/ip";
+import { logServerError } from "@/lib/log";
 import { sourceKeyFromIp } from "@/lib/tokens";
 
 export interface StaffActionResult {
@@ -24,8 +26,7 @@ const GENERIC: StaffActionResult = { ok: false, code: "server_error", message: "
 
 export async function requestSourceKey(): Promise<string> {
   const h = await headers();
-  const ip = h.get("x-forwarded-for")?.split(",")[0]?.trim() || h.get("x-real-ip") || null;
-  return sourceKeyFromIp(ip);
+  return sourceKeyFromIp(clientIpFromHeaders((name) => h.get(name)));
 }
 
 /**
@@ -53,9 +54,13 @@ export async function performAssetAction(input: {
       p_asset_id: input.assetId ?? null,
       p_note: input.note ?? null,
     });
-    if (error || !data) return GENERIC;
+    if (error || !data) {
+      logServerError("perform_asset_action_failed", error);
+      return GENERIC;
+    }
     return data as StaffActionResult;
-  } catch {
+  } catch (e) {
+    logServerError("perform_asset_action_threw", e);
     return GENERIC;
   }
 }
