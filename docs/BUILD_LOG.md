@@ -71,6 +71,12 @@ Managers can upload an `.xlsx` or `.csv` with Employee ID and Name (or First nam
 - **Not tested:** the import screens in a browser (they need a logged-in manager session). The parser, the retry/skip logic and the database function are covered by 41 automated tests.
 - **Known limits:** PINs are shown once; if the browser closes before they're saved, reset PINs individually. No "update existing people from the sheet" mode (existing IDs are skipped). Excel may drop leading zeros from numeric ID cells; the page tells managers to format the column as Text.
 
+## Production database (2 Dec 2026)
+
+A separate `assettap-prod` Supabase project in **Sydney (ap-southeast-2)** was created by the owner and migrated with all four migrations in order (no seed data). A structural fingerprint (tables, columns, indexes, constraints, RLS policies, triggers, all 28 functions, table/column grants and who can execute which function) was computed on both the test and production projects and matched exactly. Security advisor: no errors; the only warnings are the expected manager-callable SECURITY DEFINER functions (each checks membership) and `pin_attempts` having RLS with no policies (intentional).
+
+Operational notes: the migrations were applied through the Supabase API, not the CLI, so the project's migration history uses API-generated versions rather than the repo's file names. Apply future migrations the same way, or run `supabase migration repair` before using `supabase db push`. The earlier Tokyo "ASSET TAP" project is test-only; delete or pause it before real data goes anywhere near it.
+
 ## Not done / known gaps
 
 - Stripe, platform owner dashboard, notifications, custody transfers, multi-facility switching UI (by design).
