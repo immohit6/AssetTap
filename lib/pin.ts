@@ -22,3 +22,11 @@ export function hashPin(pepper: string, facilityId: string, pin: string): string
 export function generatePin(): string {
   return randomInt(0, 1_000_000).toString().padStart(6, "0");
 }
+
+/** `count` distinct random PINs (no two the same within one batch). */
+export function generateUniquePins(count: number): string[] {
+  if (count > 100_000) throw new Error("Too many PINs requested");
+  const pins = new Set<string>();
+  while (pins.size < count) pins.add(generatePin());
+  return [...pins];
+}

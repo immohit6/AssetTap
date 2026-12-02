@@ -56,6 +56,17 @@ Audit of the pilot code found one material weakness and several gaps; all fixed 
 - Hosted-Supabase check of migrations 1 and 2 (earlier): 9/9 tables with RLS, no anon/service_role table grants, `pin_hash` unreadable, staff-action function callable only by `service_role`. Advisor findings were INFO/WARN and expected (see `docs/COMMERCIAL_READINESS.md`).
 - Not changed: PIN-only identity remains the central product risk; see `docs/COMMERCIAL_READINESS.md`.
 
+## Bulk staff import (2 Dec 2026)
+
+Managers can upload an `.xlsx` or `.csv` with Employee ID and Name (or First name + Last name) at `/manage/staff/import`.
+
+- **Flow:** upload, preview (nothing saved), confirm, then a one-time PIN sheet (on-screen, CSV download, print). The PIN sheet is built in the manager's browser from the server's response; the server never stores or re-serves PINs.
+- **Safety:** columns are found by header name (no guessing); any bad row blocks the whole import; max 500 rows and 1 MB; rows are re-validated on the server when confirming (the browser is not trusted); Employee IDs must match a strict pattern (so `=cmd|...` is rejected); re-uploading is safe (existing Employee IDs are skipped, case-insensitively); PIN collisions are redrawn automatically; one audit entry per import.
+- **Library choice:** `read-excel-file` (0 audit findings). The popular `xlsx` (SheetJS) npm package is stale at 0.18.5 with known vulnerabilities, so it was deliberately not used. Parsing runs server-side only (0 hits in the client bundle). Only the first sheet is read.
+- **Decision recorded:** the Employee ID is stored for identification and display but is **not** the PIN. Employee IDs are not secret and are often sequential, so using them as PINs would let anyone who sees a badge impersonate that person and would collapse the guessing protections. Pending owner decision: let staff sign in with Employee ID + a self-chosen short PIN (stronger, memorable). Not built yet.
+- **Not tested:** the import screens in a browser (they need a logged-in manager session). The parser, the retry/skip logic and the database function are covered by 41 automated tests.
+- **Known limits:** PINs are shown once; if the browser closes before they're saved, reset PINs individually. No "update existing people from the sheet" mode (existing IDs are skipped). Excel may drop leading zeros from numeric ID cells; the page tells managers to format the column as Text.
+
 ## Not done / known gaps
 
 - Stripe, platform owner dashboard, notifications, custody transfers, multi-facility switching UI (by design).

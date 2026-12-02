@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { AddStaffForm, ResetPinForm } from "@/components/ManageForms";
 import { Flash } from "@/components/Flash";
 import { SubmitButton } from "@/components/SubmitButton";
@@ -13,7 +14,7 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
   const { supabase, facility } = await getManagerContext();
   const { data: pinData } = await supabase.rpc("facility_pin_status", { p_facility_id: facility.id });
   const pin = (pinData ?? { failed_15m: 0, failed_24h: 0, locked: false }) as { failed_15m: number; failed_24h: number; locked: boolean };
-  const { data } = await supabase.from("staff").select("id, display_name, active").order("active", { ascending: false }).order("display_name");
+  const { data } = await supabase.from("staff").select("id, display_name, active, employee_ref").order("active", { ascending: false }).order("display_name");
   const staff = data ?? [];
   return (
     <>
@@ -32,6 +33,7 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
           </form>
         </section>
       )}
+      <p className="mb-3"><Link className="btn btn-secondary" href="/manage/staff/import">Import many from a spreadsheet</Link></p>
       <AddStaffForm />
       <h2 className="mb-3 mt-8 text-xl font-semibold">Everyone ({staff.length})</h2>
       {staff.length === 0 ? <p className="card text-slate-700">No staff yet. Add the first person above.</p> : (
@@ -39,7 +41,7 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
           {staff.map((s) => (
             <li key={s.id} className="card flex flex-wrap items-start justify-between gap-3">
               <div>
-                <p className="text-lg font-semibold">{s.display_name}</p>
+                <p className="text-lg font-semibold">{s.display_name}{s.employee_ref && <span className="ml-2 font-mono text-sm font-normal text-slate-600">ID {s.employee_ref}</span>}</p>
                 <p className={s.active ? "text-emerald-800" : "text-slate-600"}>{s.active ? "Active" : "Deactivated: PIN doesn't work"}</p>
               </div>
               <div className="flex flex-wrap items-start gap-2">

@@ -21,6 +21,7 @@ const csp = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  experimental: { serverActions: { bodySizeLimit: "2mb" } },  // spreadsheet uploads (capped at 1 MB in code)
   async headers() {
     return [
       {

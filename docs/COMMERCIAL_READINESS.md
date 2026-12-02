@@ -62,6 +62,7 @@ whiteboard or memory, so things go missing and nobody knows who last had them.
 **Account security**
 - Turn **Confirm email** back on; enable leaked-password protection and MFA for managers in Supabase.
 - Build password reset, change email, and invite additional managers (not built yet).
+- Decide the staff sign-in model: random PIN only (current) vs Employee ID + self-chosen PIN (stronger and easier to remember). The Employee ID alone must never be the PIN.
 - Allow editing facility settings (time zone, overdue hours) after onboarding (not built yet).
 
 **Assurance**
