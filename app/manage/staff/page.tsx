@@ -6,7 +6,7 @@ import { SubmitButton } from "@/components/SubmitButton";
 import { Badge, type Tone } from "@/components/ui";
 import { getManagerContext, getPinStatus } from "@/lib/auth";
 import { formatInTimeZone } from "@/lib/time";
-import { clearPinLockoutAction, setStaffActiveAction, unlockStaffAction } from "../actions";
+import { anonymiseStaffAction, clearPinLockoutAction, setStaffActiveAction, unlockStaffAction } from "../actions";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Staff" };
@@ -67,6 +67,16 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
                   {s.active ? <p className="mt-1"><Badge tone={st.tone}>{st.label}</Badge></p> : <p className="text-slate-600">Deactivated: can&apos;t sign in</p>}
                 </div>
                 {canManage && <div className="flex flex-wrap items-start gap-2">
+                  {!s.active && person?.employee_ref && (
+                    <details className="rounded-lg border border-slate-300 p-2">
+                      <summary className="cursor-pointer font-medium">Remove their details</summary>
+                      <form action={anonymiseStaffAction} className="mt-2 max-w-xs space-y-2">
+                        <input type="hidden" name="staffId" value={s.id} />
+                        <p className="text-sm text-slate-700">Removes this person&apos;s name and Employee ID everywhere, for a privacy or correction request. The equipment history stays, shown as &quot;Former staff member&quot;. <strong>This cannot be undone.</strong></p>
+                        <SubmitButton className="btn btn-danger min-h-10" pendingText="Removing…">Remove name and ID</SubmitButton>
+                      </form>
+                    </details>
+                  )}
                   {s.active && <SetupCodeForm staffId={s.id} displayName={s.display_name} needsId={st.needsId} label={st.action} />}
                   {s.active && canUnlock && person?.credential_state === "active" && (
                     <form action={unlockStaffAction}><input type="hidden" name="staffId" value={s.id} /><SubmitButton className="btn btn-secondary min-h-10" pendingText="…">Unblock</SubmitButton></form>

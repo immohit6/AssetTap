@@ -39,7 +39,7 @@ Verification: **V** = verified by me in the code or data; **R** = reported by an
 | S-8 | Low | No hash-format validation in `create_kiosk`/`enrol_kiosk`; purge deletes globally while holding one facility's lock | V (code) | M1.3 |
 | S-9 | Low | `supabase/seed.sql` has no production guard (known demo login and pepper) | V | M1.3 |
 | S-10 | Low | CSP allows `'unsafe-inline'`, so XSS protection is limited | K | M9 (nonce CSP) |
-| S-11 | Med | Immutable ledgers hold staff names (`asset_events.response`) and manager emails (`audit_log`): conflicts with correction/deletion duties | V+R | M2.4 |
+| S-11 | Med | ~~Immutable ledgers hold staff names~~ Fixed in repository (M2.4). Still true: `audit_log` keeps manager e-mails for accountability (retention rule due with the legal drafts, M7.5) | V+R | M2.4 / M7.5 |
 | S-12 | Low | `org_id` is not foreign-keyed to the facility on `custody`, `asset_events`, `audit_log` (defence in depth) | R | M1.3 |
 | S-13 | Info | `qr_token` readable by every manager (needed to print labels); `public_asset_info` still resolves retired assets | R | M2.1, M1.3 |
 | S-14 | Low | A small `.xlsx` can inflate when decompressed (memory DoS by an authenticated manager) | R | M1.2 |
@@ -72,7 +72,7 @@ B-1, B-2, B-3, B-4 (code only: no browser test yet, M1.4 adds them), B-5, B-7, B
 
 ### Fixed in the repository by Wave C M2.2 (credential redesign; not applied to any hosted database)
 
-S-1 (label flooding can no longer lock anyone else out: limits are per ID, per ID on labels, per source, and there is no facility-wide lock), S-2 (a typo-prone person at a tablet is limited alone; the next person signs in; proven in the browser and by real-Postgres parallel tests with exact counts), S-3 (two parts instead of one; managers unblock one person without resetting a facility-wide daily budget; obvious PINs refused), B-6 (copy now says ID plus PIN). Still open: S-17 (kiosk cookie rotation), self-service PIN change, pepper-version migration, S-16 (production pepper rotation, owner action O-4: now cheap because migrating means issuing setup codes anyway).
+S-1 (label flooding can no longer lock anyone else out: limits are per ID, per ID on labels, per source, and there is no facility-wide lock), S-2 (a typo-prone person at a tablet is limited alone; the next person signs in; proven in the browser and by real-Postgres parallel tests with exact counts), S-3 (two parts instead of one; managers unblock one person without resetting a facility-wide daily budget; obvious PINs refused), B-6 (copy now says ID plus PIN). Still open: S-11 (staff names no longer written into the permanent record; a deactivated person can be anonymised on request with every event, time and asset kept; the append-only triggers still refuse everything else; one-off scrub of existing copies), S-17 (kiosk cookie rotation), self-service PIN change, pepper-version migration, S-16 (production pepper rotation, owner action O-4: now cheap because migrating means issuing setup codes anyway).
 
 ### Marketing website branch (draft PR #9)
 

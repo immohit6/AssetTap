@@ -86,6 +86,17 @@ export async function issueSetupCodeAction(_prev: FormState, formData: FormData)
   return { ok: true, secret: { label: `Setup code${name ? ` for ${name}` : ""} (valid 7 days). Their old PIN no longer works`, value: r.code } };
 }
 
+/** Erasure or correction request: removes a deactivated person's name and Employee ID while keeping the equipment history intact. */
+export async function anonymiseStaffAction(formData: FormData) {
+  const id = uuidSchema.safeParse(formData.get("staffId"));
+  if (!id.success) backError("/manage/staff", "unknown_person");
+  const { supabase } = await getManagerContext();
+  const { error } = await supabase.rpc("anonymise_staff", { p_staff_id: id.data! });
+  if (error) backError("/manage/staff", /Deactivate this person/.test(error.message) ? "deactivate_first" : errorCodeFromDb(error.message));
+  revalidatePath("/manage/staff");
+  backOk("/manage/staff", "staff_anonymised");
+}
+
 export async function unlockStaffAction(formData: FormData) {
   const id = uuidSchema.safeParse(formData.get("staffId"));
   if (!id.success) backError("/manage/staff", "unknown_person");

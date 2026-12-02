@@ -1,0 +1,36 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { z } from "zod";
+import { zonedDayEndUtc, zonedDayStartUtc } from "@/lib/time";
+
+/** Plain-English names for every administrative action the log can hold. */
+export const AUDIT_LABEL: Record<string, string> = {
+  staff_created: "Added a staff member", staff_pin_reset: "Reset a PIN", staff_deactivated: "Deactivated a staff member",
+  staff_reactivated: "Reactivated a staff member", kiosk_created: "Created a tablet", kiosk_link_reissued: "New tablet setup link",
+  kiosk_revoked: "Switched off a tablet", pin_lockout_cleared: "Cleared sign-in attempt counts",
+  setup_code_issued: "Created a PIN setup code", staff_unlocked: "Unblocked a staff member", staff_bulk_imported: "Imported staff",
+  staff_anonymised: "Removed a person's name and ID",
+  member_role_changed: "Changed a manager's role", facility_grant_changed: "Changed a manager's facility access",
+};
+
+const filterSchema = z.object({
+  action: z.string().refine((a) => a in AUDIT_LABEL).optional().catch(undefined),
+  from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().catch(undefined),
+  to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().catch(undefined),
+});
+export type AuditFilters = z.infer<typeof filterSchema>;
+
+export function parseAuditFilters(raw: Record<string, string | string[] | undefined>): AuditFilters {
+  return filterSchema.parse(Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, Array.isArray(v) ? v[0] : v])));
+}
+
+export interface AuditRow { id: string; action: string; detail: string | null; actor_email: string | null; created_at: string }
+
+/** Filters by local calendar dates in the facility's time zone, over the append-only admin log (what RLS lets this person see). */
+export async function queryAudit(supabase: SupabaseClient, timezone: string, filters: AuditFilters, limit: number) {
+  let q = supabase.from("audit_log").select("id, action, detail, actor_email, created_at").order("created_at", { ascending: false }).limit(limit);
+  if (filters.action) q = q.eq("action", filters.action);
+  if (filters.from) q = q.gte("created_at", zonedDayStartUtc(filters.from, timezone).toISOString());
+  if (filters.to) q = q.lt("created_at", zonedDayEndUtc(filters.to, timezone).toISOString());
+  const { data, error } = await q;
+  return { rows: (data ?? []) as AuditRow[], error };
+}
