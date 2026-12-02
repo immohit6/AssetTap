@@ -166,6 +166,21 @@ export async function clearPinLockoutAction() {
   backOk("/manage/staff", "pin_unlocked");
 }
 
+// ----------------------------------------------------------- hand-overs
+
+/** A manager moves an item to someone directly (for example when the holder has gone home). Audited. */
+export async function managerTransferAction(formData: FormData) {
+  const asset = uuidSchema.safeParse(formData.get("assetId"));
+  const to = uuidSchema.safeParse(formData.get("staffId"));
+  const back = safeReturn(formData.get("returnTo"), "/manage");
+  if (!asset.success || !to.success) backError(back, "unknown_person");
+  const { supabase } = await getManagerContext();
+  const { error } = await supabase.rpc("manager_transfer", { p_asset_id: asset.data!, p_to_staff_id: to.data!, p_note: String(formData.get("note") ?? "").slice(0, 200) || null });
+  if (error) backError(back, errorCodeFromDb(error.message));
+  revalidatePath("/manage", "layout");
+  backOk(back, "item_moved");
+}
+
 // ----------------------------------------------------------- shifts and due times
 
 const rulesSchema = z.object({

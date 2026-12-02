@@ -38,7 +38,9 @@ export async function kioskLookup(employeeRef: unknown, pin: unknown): Promise<S
 }
 
 const actSchema = z.object({
-  employeeRef: employeeRefSchema, pin: pinSchema, assetId: uuidSchema, action: z.enum(["collect", "return"]), idempotencyKey: idempotencyKeySchema,
+  employeeRef: employeeRefSchema, pin: pinSchema, assetId: uuidSchema, idempotencyKey: idempotencyKeySchema,
+  action: z.enum(["collect", "return", "offer_transfer", "accept_transfer", "decline_transfer", "cancel_transfer"]),
+  toRef: employeeRefSchema.optional(),
 });
 
 export async function kioskAct(raw: unknown): Promise<StaffActionResult> {
@@ -48,7 +50,7 @@ export async function kioskAct(raw: unknown): Promise<StaffActionResult> {
   if (!kiosk.ok || !kiosk.kiosk_id || !kiosk.org_id) return { ok: false, code: "kiosk_invalid", message: kiosk.message };
   return performAssetAction({
     action: p.data.action, employeeRef: p.data.employeeRef, pin: p.data.pin, orgId: kiosk.org_id, kioskId: kiosk.kiosk_id,
-    assetId: p.data.assetId, idempotencyKey: p.data.idempotencyKey,
+    assetId: p.data.assetId, idempotencyKey: p.data.idempotencyKey, toRef: p.data.toRef,
   });
 }
 

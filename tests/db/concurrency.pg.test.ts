@@ -23,14 +23,14 @@ suite("real Postgres: concurrent staff actions", () => {
   const staff: { id: string; pin: string; ref: string }[] = [];
   const assets: { id: string; qr: string }[] = [];
 
-  async function act(a: { action?: string; pin: string; ref?: string; qr: string; key?: string; source?: string }): Promise<ActionResult> {
+  async function act(a: { action?: string; pin: string; ref?: string; qr: string; key?: string; source?: string; toRef?: string }): Promise<ActionResult> {
     const ref = a.ref ?? staff.find((x) => x.pin === a.pin)?.ref ?? "ghost";
     const c = await pool.connect();
     try {
       await c.query("begin");
       await c.query("set local role service_role");
-      const r = await c.query(`select public.perform_asset_action($1, $2, $3, $4, $5, $6) as r`,
-        [a.action ?? "collect", ref, hashSignIn(PEPPER, orgId, ref, a.pin), a.key ?? randomBytes(8).toString("hex"), a.source ?? "src:test", a.qr]);
+      const r = await c.query(`select public.perform_asset_action($1, $2, $3, $4, $5, $6, p_to_ref => $7) as r`,
+        [a.action ?? "collect", ref, hashSignIn(PEPPER, orgId, ref, a.pin), a.key ?? randomBytes(8).toString("hex"), a.source ?? "src:test", a.qr, a.toRef ?? null]);
       await c.query("commit");
       return r.rows[0].r;
     } catch (e) {
@@ -181,5 +181,46 @@ suite("real Postgres: concurrent staff actions", () => {
     expect(out.filter((r) => r.code === "invalid_pin")).toHaveLength(15);
     expect(out.filter((r) => r.code === "rate_limited")).toHaveLength(25);
     expect(await act({ action: "lookup", pin: staff[23]!.pin, qr: assets[2]!.qr, source: "src:spread-new" })).toMatchObject({ ok: true });
+  });
+
+  it("hand-overs: parallel offers of one item allow exactly one", async () => {
+    const asset = assets[4]!;
+    await pool.query(`update public.transfers set status = 'cancelled', resolved_at = now(), resolved_by = 'system' where status = 'pending'`);
+    await pool.query(`update public.custody set returned_at = now() where returned_at is null and asset_id = $1`, [asset.id]);
+    await pool.query(`update public.assets set status = 'available' where id = $1`, [asset.id]);
+    expect((await act({ pin: staff[12]!.pin, qr: asset.qr, source: "src:giver" })).ok).toBe(true);
+    const out = await Promise.all([13, 14, 15, 13, 14, 15].map((i, n) =>
+      act({ action: "offer_transfer", pin: staff[12]!.pin, toRef: staff[i]!.ref, qr: asset.qr, source: `src:offer-${n}` })));
+    expect(out.filter((r) => r.ok)).toHaveLength(1);
+    expect(out.filter((r) => !r.ok).every((r) => r.code === "transfer_pending")).toBe(true);
+    expect((await one(`select count(*)::int n from public.transfers where asset_id = $1 and status = 'pending'`, [asset.id])).n).toBe(1);
+  });
+
+  it("hand-overs: accept, return, cancel and decline racing never leave two holders or a stale offer, and accept excludes everything else", async () => {
+    const asset = assets[5]!;
+    for (let round = 0; round < 8; round++) {
+      await pool.query(`update public.transfers set status = 'cancelled', resolved_at = now(), resolved_by = 'system' where status = 'pending'`);
+      await pool.query(`update public.custody set returned_at = now() where returned_at is null and asset_id = $1`, [asset.id]);
+      await pool.query(`update public.assets set status = 'available' where id = $1`, [asset.id]);
+      const giver = staff[16]!, taker = staff[17]!;
+      expect((await act({ pin: giver.pin, qr: asset.qr, source: `src:g${round}` })).ok).toBe(true);
+      expect((await act({ action: "offer_transfer", pin: giver.pin, toRef: taker.ref, qr: asset.qr, source: `src:g${round}` })).ok).toBe(true);
+      const out = await Promise.all([
+        act({ action: "accept_transfer", pin: taker.pin, qr: asset.qr, source: `src:t${round}` }),
+        act({ action: "return", pin: giver.pin, qr: asset.qr, source: `src:r${round}` }),
+        act({ action: "cancel_transfer", pin: giver.pin, qr: asset.qr, source: `src:c${round}` }),
+        act({ action: "decline_transfer", pin: taker.pin, qr: asset.qr, source: `src:d${round}` }),
+      ]);
+      // Accepting excludes everything else (the giver no longer holds it, the offer is spent). Otherwise cancel or decline may
+      // legitimately be followed by a return, but accept never succeeds after any of them.
+      if (out[0]!.ok) expect(out.filter((r) => r.ok), `round ${round}`).toHaveLength(1);
+      else expect(out.filter((r) => r.ok).length, `round ${round}`).toBeGreaterThanOrEqual(1);
+      expect(out[2]!.ok && out[3]!.ok, `round ${round}: cancel and decline cannot both succeed`).toBe(false);
+      expect((await one(`select count(*)::int n from public.custody where asset_id = $1 and returned_at is null`, [asset.id])).n).toBeLessThanOrEqual(1);
+      expect((await one(`select count(*)::int n from public.transfers where asset_id = $1 and status = 'pending'`, [asset.id])).n).toBe(0);
+      const holder = (await one(`select staff_id from public.custody where asset_id = $1 and returned_at is null`, [asset.id]))?.staff_id;
+      if (out[0]!.ok) expect(holder).toBe(taker.id); else if (out[1]!.ok) expect(holder).toBeUndefined(); else expect(holder).toBe(giver.id);
+    }
+    expect((await one(`select count(*)::int n from public.custody where returned_at < checked_out_at`)).n).toBe(0);
   });
 });

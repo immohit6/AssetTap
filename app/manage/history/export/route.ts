@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getManagerContext } from "@/lib/auth";
 import { toCsv } from "@/lib/csv";
-import { parseHistoryFilters, queryEvents, TYPE_LABEL } from "@/lib/history";
+import { parseHistoryFilters, queryEvents, TYPE_LABEL, whoLabel } from "@/lib/history";
 import { formatInTimeZone } from "@/lib/time";
 
 export const dynamic = "force-dynamic";
@@ -17,7 +17,7 @@ export async function GET(request: NextRequest) {
     [`When (${facility.timezone})`, "Item", "Code", "Event", "Staff member", "Recorded by", "Tablet", "Note"],
     rows.map((e) => [
       formatInTimeZone(e.created_at, facility.timezone), e.asset_name, e.short_code, TYPE_LABEL[e.type] ?? e.type,
-      e.staff_name ?? "", e.by_manager ? "Manager" : e.staff_name ? "Staff PIN" : "", e.kiosk_name ?? "", e.note ?? "",
+      whoLabel(e), e.by_manager ? "Manager" : e.staff_name ? "Staff PIN" : "", e.kiosk_name ?? "", e.note ?? "",
     ]),
   );
   const stamp = new Date().toISOString().slice(0, 10);

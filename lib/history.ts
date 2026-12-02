@@ -4,12 +4,23 @@ import { historyFilterSchema } from "@/lib/validators";
 
 export interface EventRow {
   id: string; type: string; note: string | null; created_at: string; asset_id: string; asset_name: string;
-  short_code: string; staff_name: string | null; by_manager: boolean; kiosk_name: string | null;
+  short_code: string; staff_name: string | null; by_manager: boolean; kiosk_name: string | null; related_staff_name: string | null;
+}
+
+/** Who an event involved: the person, and for hand-overs the other person ("from X" / "to X"). */
+export function whoLabel(e: { type: string; staff_name: string | null; related_staff_name: string | null }): string {
+  if (!e.staff_name) return "";
+  if (!e.related_staff_name) return e.staff_name;
+  if (e.type === "transferred") return `${e.staff_name} (from ${e.related_staff_name})`;
+  if (e.type === "transfer_requested") return `${e.staff_name} (to ${e.related_staff_name})`;
+  return `${e.staff_name} (with ${e.related_staff_name})`;
 }
 
 export const TYPE_LABEL: Record<string, string> = {
   created: "Added", updated: "Edited", collected: "Collected", returned: "Returned", fault_reported: "Fault reported",
   fault_resolved: "Fault resolved", retired: "Retired", qr_rotated: "New QR label",
+  transfer_requested: "Hand-over offered", transferred: "Handed over", transfer_declined: "Hand-over declined",
+  transfer_cancelled: "Hand-over cancelled", transfer_expired: "Hand-over expired",
 };
 
 export function parseHistoryFilters(raw: Record<string, string | string[] | undefined>) {
@@ -23,7 +34,7 @@ export async function queryEvents(
 ) {
   let q = supabase
     .from("event_log")
-    .select("id, type, note, created_at, asset_id, asset_name, short_code, staff_name, by_manager, kiosk_name")
+    .select("id, type, note, created_at, asset_id, asset_name, short_code, staff_name, by_manager, kiosk_name, related_staff_name")
     .order("created_at", { ascending: false })
     .limit(limit);
   if (filters.from) q = q.gte("created_at", zonedDayStartUtc(filters.from, timezone).toISOString());

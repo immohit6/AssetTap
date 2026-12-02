@@ -93,7 +93,7 @@ Separate register in `docs/MARKETING_REVIEW.md` (MK-1 to MK-11). Blocking: MK-1,
 | T-9 | (Rules added in M1.5 so TypeScript 7 and `@types/node` 26 stop being proposed; the six open PRs still need triage) Six open Dependabot PRs (TypeScript 7 fails CI; `@types/node` 26 mismatches the Node 22 runtime; ESLint 10, `pg`, and two action bumps pass CI) | M1.5 |
 | T-10 | Composite foreign keys lack covering indexes | M1.3 |
 | T-11 | Production migration history uses API-generated versions, not the repo's filenames | `docs/DEPLOYMENT.md` |
-| T-12 | `perform_asset_action` is one large function; transfers and shifts will need it split into smaller internal functions | M3.2 |
+| T-12 | `perform_asset_action` is one large function. Started in M3.2: hand-overs live in internal functions (`_transfer_step` and helpers); collect/return/fault are still inline | M3.2 (partial) |
 
 ## 3. Commercial readiness checklist
 

@@ -56,6 +56,8 @@ Also pending (owner approval needed, apply AFTER `20261205000100`): `20261206000
 
 Also pending (owner approval needed, apply AFTER `20261206000100`): `20261207000100_shifts_due.sql`. Adds shift and due-time rules, back-fills `custody.due_at` for equipment already out, replaces `perform_asset_action` and the `asset_board` view.
 
+Also pending (owner approval needed, apply AFTER `20261207000100`): `20261208000100_transfers.sql`. Adds the `transfers` table and hand-over functions, a `related_staff_id` column on `asset_events`, new event types, a new `perform_asset_action` signature (one extra optional argument; old signature dropped), `manager_transfer`, and an updated `manager_asset_action`. App and database must go live together.
+
 Never run `supabase/seed.sql` outside a disposable local database (it now refuses unless `assettap.allow_seed=yes` is set and the database holds no real organisations): it creates a demo manager login and uses a known development pepper.
 
 ## 5. Backups and recovery

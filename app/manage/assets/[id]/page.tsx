@@ -8,15 +8,11 @@ import { SubmitButton } from "@/components/SubmitButton";
 import { getManagerContext } from "@/lib/auth";
 import { formatInTimeZone } from "@/lib/time";
 import { uuidSchema } from "@/lib/validators";
-import { manageAssetAction } from "../../actions";
+import { TYPE_LABEL, whoLabel } from "@/lib/history";
+import { manageAssetAction, managerTransferAction } from "../../actions";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Edit equipment" };
-
-const TYPE_LABEL: Record<string, string> = {
-  created: "Added", updated: "Edited", collected: "Collected", returned: "Returned", fault_reported: "Fault reported",
-  fault_resolved: "Fault resolved", retired: "Retired", qr_rotated: "New QR label",
-};
 
 export default async function AssetDetail({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string; error?: string }> }) {
   const { id } = await params;
@@ -24,9 +20,10 @@ export default async function AssetDetail({ params, searchParams }: { params: Pr
   if (!uuidSchema.safeParse(id).success) notFound();
   const { supabase, facility, can } = await getManagerContext();
   const canManage = can("manage_assets");
-  const [{ data: asset }, { data: events }] = await Promise.all([
+  const [{ data: asset }, { data: events }, { data: staffList }] = await Promise.all([
     supabase.from("asset_board").select("id, name, category, short_code, status, display_status, holder_name").eq("id", id).maybeSingle(),
-    supabase.from("event_log").select("id, type, note, staff_name, by_manager, created_at").eq("asset_id", id).order("created_at", { ascending: false }).limit(15),
+    supabase.from("event_log").select("id, type, note, staff_name, related_staff_name, by_manager, created_at").eq("asset_id", id).order("created_at", { ascending: false }).limit(15),
+    canManage ? supabase.from("staff").select("id, display_name").eq("active", true).order("display_name") : Promise.resolve({ data: [] as { id: string; display_name: string }[] }),
   ]);
   if (!asset) notFound();
   const back = `/manage/assets/${id}`;
@@ -49,6 +46,23 @@ export default async function AssetDetail({ params, searchParams }: { params: Pr
             <Link className="btn btn-secondary" href={`/manage/labels?id=${id}`}>Print QR label</Link>
             {canManage && asset.status === "faulty" && <form action={manageAssetAction}>{hidden("resolve_fault")}<SubmitButton>Mark fault as resolved</SubmitButton></form>}
             {canManage && asset.status === "checked_out" && <form action={manageAssetAction}>{hidden("force_return")}<p className="mb-2 text-sm text-slate-700">Held by {asset.holder_name}. Use this if they left without returning it.</p><SubmitButton className="btn btn-secondary">Mark as returned</SubmitButton></form>}
+            {canManage && asset.status === "checked_out" && (
+              <details className="rounded-lg border border-slate-300 p-3">
+                <summary className="cursor-pointer font-medium">Move to someone else</summary>
+                <form action={managerTransferAction} className="mt-3 space-y-2">
+                  <input type="hidden" name="assetId" value={id} /><input type="hidden" name="returnTo" value={back} />
+                  <p className="text-sm text-slate-700">Use this when the holder has gone and someone else is now using the item. It moves straight away and is recorded as a manager action. (Staff can also hand items over themselves.)</p>
+                  <label className="label" htmlFor="mv-staff">Give it to</label>
+                  <select id="mv-staff" name="staffId" required className="field" defaultValue="">
+                    <option value="" disabled>Choose a person</option>
+                    {(staffList ?? []).map((p) => <option key={p.id} value={p.id}>{p.display_name}</option>)}
+                  </select>
+                  <label className="label" htmlFor="mv-note">Note (optional)</label>
+                  <input id="mv-note" name="note" maxLength={200} className="field" />
+                  <SubmitButton pendingText="Moving…">Move it</SubmitButton>
+                </form>
+              </details>
+            )}
             {canManage && asset.status !== "retired" && (
               <details className="rounded-lg border border-slate-300 p-3">
                 <summary className="cursor-pointer font-medium">Create a new QR token</summary>
@@ -77,7 +91,7 @@ export default async function AssetDetail({ params, searchParams }: { params: Pr
               {events.map((e) => (
                 <li key={e.id} className="py-2">
                   <span className="font-medium">{TYPE_LABEL[e.type] ?? e.type}</span>{" "}
-                  <span className="text-slate-700">{e.staff_name ? `by ${e.staff_name}` : e.by_manager ? "by a manager" : ""}</span>
+                  <span className="text-slate-700">{e.staff_name ? `by ${whoLabel(e)}` : e.by_manager ? "by a manager" : ""}</span>
                   {e.note && <span className="block text-sm text-slate-600">“{e.note}”</span>}
                   <span className="block text-sm text-slate-500">{formatInTimeZone(e.created_at, facility.timezone)}</span>
                 </li>

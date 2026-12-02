@@ -13,6 +13,7 @@ export const OK_MESSAGES = {
   kiosk_revoked: "Tablet switched off.",
   pin_unlocked: "Unblocked. The wrong attempts stay in the record.",
   staff_anonymised: "Name and Employee ID removed. The equipment history is kept.",
+  item_moved: "Item moved to the chosen person. Any waiting hand-over was cancelled.",
   rules_saved: "Saved. New collections use these rules; equipment already out keeps its due time.",
 } as const;
 
@@ -27,6 +28,8 @@ export const ERROR_MESSAGES = {
   retired_item: "Retired items cannot be changed.",
   already_member: "You already belong to an organisation.",
   bad_time_zone: "That time zone isn't valid.",
+  already_holder: "That person already has this item.",
+  bad_receiver: "Choose an active staff member.",
   rules_invalid: "Those rules could not be saved. Check the hours, grace period and shifts.",
   deactivate_first: "Deactivate this person first, then remove their details.",
   generic: "Something went wrong. Please try again.",
@@ -44,6 +47,8 @@ export function errorCodeFromDb(message: string | undefined): ErrorCode {
   if (!message) return "generic";
   if (/Not authorised/i.test(message)) return "no_access";
   if (/not marked faulty/i.test(message)) return "not_faulty";
+  if (/already has this item/i.test(message)) return "already_holder";
+  if (/active staff member/i.test(message)) return "bad_receiver";
   if (/already retired/i.test(message)) return "already_retired";
   if (/not checked out/i.test(message)) return "not_checked_out";
   if (/Retired items cannot/i.test(message)) return "retired_item";

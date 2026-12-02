@@ -4,11 +4,18 @@ import { SetupPin } from "@/components/SetupPin";
 import { SignInEntry } from "@/components/SignInEntry";
 import { useIdleReset } from "@/components/useIdle";
 import { formatInTimeZone } from "@/lib/time";
-import type { StaffActionResult } from "@/lib/staff-api";
+import type { StaffAction, StaffActionResult } from "@/lib/staff-api";
 import { assetAction, setupPinAction } from "@/app/a/[token]/actions";
 
-type Step = "pin" | "setup" | "choose" | "note" | "done";
-const ACTION_LABEL = { collect: "Collected", return: "Returned", report_fault: "Fault reported", lookup: "" } as const;
+type Step = "pin" | "setup" | "choose" | "note" | "handover" | "done";
+const ACTION_LABEL = {
+  collect: "Collected", return: "Returned", report_fault: "Fault reported", lookup: "",
+  offer_transfer: "Hand-over offered", accept_transfer: "Handed over to you", decline_transfer: "Hand-over declined", cancel_transfer: "Hand-over cancelled",
+} as const;
+const ACTION_NOTE: Partial<Record<keyof typeof ACTION_LABEL, string>> = {
+  offer_transfer: "It stays yours until your colleague signs in and accepts. The offer ends after 30 minutes.",
+  accept_transfer: "This item is now yours. Return it when you are done.",
+};
 
 export function AssetFlow({ token, assetName, facilityName, timezone }: {
   token: string; assetName: string; facilityName: string; timezone: string;
@@ -19,6 +26,7 @@ export function AssetFlow({ token, assetName, facilityName, timezone }: {
   const [lookup, setLookup] = useState<StaffActionResult | null>(null);
   const [result, setResult] = useState<StaffActionResult | null>(null);
   const [note, setNote] = useState("");
+  const [toRef, setToRef] = useState("");
   const pinRef = useRef("");      // memory only: never stored, cleared on reset
   const refRef = useRef("");      // the Employee ID for this sign-in, memory only
   const [setupDone, setSetupDone] = useState(false);
@@ -32,7 +40,7 @@ export function AssetFlow({ token, assetName, facilityName, timezone }: {
   const reset = useCallback(() => {
     session.current += 1;
     pinRef.current = ""; refRef.current = ""; keys.current.clear();
-    setStep("pin"); setSetupDone(false); setLookup(null); setResult(null); setError(null); setNote(""); setBusy(false);
+    setStep("pin"); setSetupDone(false); setLookup(null); setResult(null); setError(null); setNote(""); setToRef(""); setBusy(false);
   }, []);
   const secondsLeft = useIdleReset(60_000, reset, step !== "pin", 10_000);
 
@@ -64,7 +72,7 @@ export function AssetFlow({ token, assetName, facilityName, timezone }: {
     } finally { if (s === session.current) setBusy(false); }
   }
 
-  async function run(action: "collect" | "return" | "report_fault") {
+  async function run(action: StaffAction, colleague?: string) {
     if (busy) return;
     const s = session.current;
     setBusy(true); setError(null);
@@ -73,12 +81,12 @@ export function AssetFlow({ token, assetName, facilityName, timezone }: {
     const key = keys.current.get(action) ?? crypto.randomUUID();
     keys.current.set(action, key);
     try {
-      const r = await assetAction({ token, employeeRef: refRef.current, pin: pinRef.current, action, idempotencyKey: key, note: note || undefined });
+      const r = await assetAction({ token, employeeRef: refRef.current, pin: pinRef.current, action, idempotencyKey: key, note: note || undefined, toRef: colleague });
       if (s !== session.current) return;
       keys.current.delete(action);
       if (r.ok) { setResult(r); setStep("done"); pinRef.current = ""; refRef.current = ""; }
       else if (r.code === "rate_limited" || r.code === "invalid_pin" || r.code === "label_invalid") { reset(); setError(r.message ?? "That didn't work."); }
-      else { setError(r.message ?? "That didn't work."); setStep("choose"); }
+      else { setError(r.message ?? "That didn't work."); setStep(action === "offer_transfer" ? "handover" : "choose"); }
     } catch {
       if (s === session.current) setError("No connection. Tap the button again to retry. It won't be counted twice.");
     } finally { if (s === session.current) setBusy(false); }
@@ -108,6 +116,22 @@ export function AssetFlow({ token, assetName, facilityName, timezone }: {
           <p aria-live="assertive" className="min-h-6 text-center font-medium text-red-700">{error ?? ""}</p>
           {state === "available" && <button className="btn btn-primary h-16 w-full text-xl" disabled={busy} onClick={() => run("collect")}>{busy ? "Working…" : "Collect"}</button>}
           {state === "held_by_you" && <button className="btn btn-primary h-16 w-full text-xl" disabled={busy} onClick={() => run("return")}>{busy ? "Working…" : "Return"}</button>}
+          {state === "held_by_you" && !lookup.transfer && (
+            <button className="btn btn-secondary h-12 w-full" disabled={busy} onClick={() => { setError(null); setToRef(""); setStep("handover"); }}>Hand over to a colleague</button>
+          )}
+          {state === "held_by_you" && lookup.transfer?.direction === "outgoing" && (
+            <div className="card space-y-2 text-center">
+              <p>Waiting for <strong>{lookup.transfer.other_name}</strong> to accept. The offer ends at {formatInTimeZone(lookup.transfer.expires_at, timezone)}.</p>
+              <button className="btn btn-secondary w-full" disabled={busy} onClick={() => run("cancel_transfer")}>Cancel the hand-over</button>
+            </div>
+          )}
+          {state === "transfer_offered_to_you" && lookup.transfer && (
+            <div className="card space-y-3 text-center">
+              <p><strong>{lookup.transfer.other_name}</strong> wants to hand this item to you.</p>
+              <button className="btn btn-primary h-16 w-full text-xl" disabled={busy} onClick={() => run("accept_transfer")}>{busy ? "Working…" : "Accept it"}</button>
+              <button className="btn btn-secondary h-12 w-full" disabled={busy} onClick={() => run("decline_transfer")}>No thanks</button>
+            </div>
+          )}
           {state === "held_by_other" && <p className="card text-center">Someone else has this item right now.</p>}
           {state === "faulty" && <p className="card text-center">This item is reported faulty. A manager needs to clear it before it can be used.</p>}
           {state === "retired" && <p className="card text-center">This item has been retired.</p>}
@@ -129,11 +153,25 @@ export function AssetFlow({ token, assetName, facilityName, timezone }: {
         </form>
       )}
 
+      {step === "handover" && (
+        <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); if (toRef.trim()) void run("offer_transfer", toRef.trim()); }}>
+          <h2 ref={heading} tabIndex={-1} className="text-center text-xl font-semibold outline-none">Hand over to a colleague</h2>
+          <p className="text-center text-sm text-slate-600">It stays yours until they sign in with their own PIN and accept.</p>
+          <label className="label" htmlFor="to-ref">Their Employee ID</label>
+          <input id="to-ref" className="field" required maxLength={60} value={toRef} onChange={(e) => setToRef(e.target.value)} autoComplete="off" autoCapitalize="none" spellCheck={false} />
+          <p aria-live="assertive" className="min-h-6 font-medium text-red-700">{error ?? ""}</p>
+          <button className="btn btn-primary h-14 w-full text-lg" disabled={busy || !toRef.trim()}>{busy ? "Sending…" : "Offer it"}</button>
+          <button type="button" className="btn btn-secondary w-full" onClick={() => { setError(null); setStep("choose"); }}>Back</button>
+        </form>
+      )}
+
       {step === "done" && result && (
         <section role="status" className="card space-y-2 text-center">
           <p className="text-5xl" aria-hidden>✓</p>
           <h2 ref={heading} tabIndex={-1} className="text-2xl font-bold outline-none">{ACTION_LABEL[result.action ?? "lookup"]}</h2>
           <p className="text-lg">{result.asset?.name}</p>
+          {result.transfer?.other_name && result.action === "offer_transfer" && <p>Offered to <strong>{result.transfer.other_name}</strong>.</p>}
+          {ACTION_NOTE[result.action ?? "lookup"] && <p className="text-slate-700">{ACTION_NOTE[result.action ?? "lookup"]}</p>}
           <p className="text-slate-600">{result.at ? formatInTimeZone(result.at, result.timezone ?? timezone) : ""}</p>
           <button className="btn btn-primary mt-4 w-full" onClick={reset}>Done</button>
         </section>

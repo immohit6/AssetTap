@@ -8,7 +8,8 @@ const inputSchema = z.object({
   token: qrTokenSchema,
   employeeRef: employeeRefSchema,
   pin: pinSchema,
-  action: z.enum(["lookup", "collect", "return", "report_fault"]),
+  action: z.enum(["lookup", "collect", "return", "report_fault", "offer_transfer", "accept_transfer", "decline_transfer", "cancel_transfer"]),
+  toRef: employeeRefSchema.optional(),
   idempotencyKey: idempotencyKeySchema.optional(),
   note: noteSchema,
 });
@@ -29,7 +30,8 @@ export async function getAssetInfo(token: string): Promise<AssetInfo> {
 export async function assetAction(raw: unknown): Promise<StaffActionResult> {
   const parsed = inputSchema.safeParse(raw);
   if (!parsed.success) return BAD;
-  const { token, employeeRef, pin, action, idempotencyKey, note } = parsed.data;
+  const { token, employeeRef, pin, action, idempotencyKey, note, toRef } = parsed.data;
+  if (action === "offer_transfer" && !toRef) return { ok: false, code: "receiver_unknown", message: "Enter your colleague's Employee ID." };
   if (action !== "lookup" && !idempotencyKey) return BAD;
 
   const info = await getAssetInfo(token);
@@ -37,7 +39,7 @@ export async function assetAction(raw: unknown): Promise<StaffActionResult> {
 
   return performAssetAction({
     action, employeeRef, pin, qrToken: token, orgId: info.org_id,
-    idempotencyKey: idempotencyKey ?? "lookup-no-key", note,
+    idempotencyKey: idempotencyKey ?? "lookup-no-key", note, toRef,
   });
 }
 

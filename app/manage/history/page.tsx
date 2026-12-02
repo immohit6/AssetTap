@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getManagerContext } from "@/lib/auth";
-import { parseHistoryFilters, queryEvents, TYPE_LABEL } from "@/lib/history";
+import { parseHistoryFilters, queryEvents, TYPE_LABEL, whoLabel } from "@/lib/history";
 import { formatInTimeZone } from "@/lib/time";
 
 export const dynamic = "force-dynamic";
@@ -49,7 +49,7 @@ export default async function History({ searchParams }: { searchParams: Promise<
                   <td className="whitespace-nowrap p-3">{formatInTimeZone(e.created_at, facility.timezone)}</td>
                   <th scope="row" className="p-3 font-semibold">{e.asset_name}<span className="block font-mono text-sm font-normal text-slate-600">{e.short_code}</span></th>
                   <td className="p-3">{TYPE_LABEL[e.type] ?? e.type}</td>
-                  <td className="p-3">{e.staff_name ?? (e.by_manager ? "Manager" : "–")}{e.kiosk_name ? <span className="block text-sm text-slate-600">via {e.kiosk_name}</span> : null}</td>
+                  <td className="p-3">{whoLabel(e) || (e.by_manager ? "Manager" : "–")}{e.kiosk_name ? <span className="block text-sm text-slate-600">via {e.kiosk_name}</span> : null}</td>
                   <td className="p-3">{e.note ?? ""}</td>
                 </tr>
               ))}
