@@ -1,0 +1,103 @@
+# AssetTap build log (pilot MVP)
+
+Branch: `feat/pilot-mvp`. Repo state at start: only `README.md` and `AGENTS.md` on `main`; `docs/PRODUCT_SPEC.md` was referenced but missing, so it was written from the handover. `AGENTS.md` mentions Stripe test mode; the handover says no Stripe in this scope and wins.
+
+## Verification (what was actually run)
+
+| Check | Result |
+| --- | --- |
+| `npm run lint` | passes (ESLint + server-secret scan) |
+| `npm run typecheck` | passes |
+| `npm test` | 8 files, 100 passed, 6 skipped (the real-Postgres suite is skipped without `TEST_DATABASE_URL`) |
+| `npm test` with `TEST_DATABASE_URL` (local Postgres 16) | 9 files, 106 passed |
+| `npm run build` | passes; secret names found in 0 client bundle files |
+| Browser run (Playwright, Chromium) | 19/19 checks on the staff flows (see below) |
+
+Mutation checks (broke a protection on purpose, confirmed tests fail): removing the advisory lock, granting UPDATE/DELETE on `asset_events` and dropping its trigger, granting `anon` SELECT, dropping the one-open-custody index. All were caught; migrations restored.
+
+### Not verified (be honest)
+
+- **No real Supabase project was available.** Nothing has run against hosted Supabase: GoTrue sign-up/login, PostgREST/RPC through the real `supabase-js` stack, or `supabase db push`.
+- **Manager screens are not browser-tested.** Their logic is covered at the SQL layer (RLS, membership checks) and by type-checking and build, but the pages have never been rendered with a logged-in session. Expect small bugs on first real use.
+- The browser run for staff flows used a scratch stand-in for the Supabase RPC endpoint (not committed) in front of a real Postgres 16 running the real migrations. It exercised the real Next.js server actions, client components, cookies and headers.
+- `seed.sql` was run in PGlite against an emulated `auth` schema; its `auth.users`/`auth.identities` inserts are untested against real GoTrue.
+- Responsive/phone layout was eyeballed for the staff screens only; no automated accessibility audit was run.
+
+## Decisions
+
+- **One function for all staff actions** (`perform_asset_action`). Failures are *returned* (`ok:false, code`) rather than raised, so failed PIN attempts commit and the rate limiter works.
+- **Rate limiting is serialised per facility** with an advisory lock. Without it, a burst of parallel guesses all passed the count check (20 guesses got through instead of 5, found by the real-Postgres test). Limits: 5 failed PINs / 15 min per (facility, source); 60 / 15 min per facility. Kiosk source is forced to the kiosk id; phone source is a hash of the request IP.
+- **Idempotency**: the original response is stored on the event row and replayed. Same key by a different person is refused. Failed attempts are not cached.
+- **Holder privacy**: the public `/a/[token]` page uses `public_asset_info`, which returns only asset name, facility and (to the server only) the facility id needed for hashing. After a valid PIN, someone who does not hold the item is told "someone else has this", never who.
+- **All manager writes go through SECURITY DEFINER functions** that re-check membership; app roles have no INSERT/UPDATE/DELETE on any table. `staff.pin_hash` and kiosk token hashes are not selectable by any app role (column grants).
+- **Reporting a fault while holding the item** returns it (closes custody) and marks it faulty, with two events.
+- **Manager extras beyond the spec**, because the pilot would otherwise get stuck: `force_return` (staff left without returning), `reissue_kiosk_enrolment`. Retire closes any open custody.
+- **Overdue** = checked out for strictly longer than `overdue_hours`, computed in SQL (`asset_display_status`, `asset_board` view). Time zone only affects display and date-range filtering (DST-aware helpers, tested).
+- **Kiosk enrolment** requires a POST (button) so link scanners cannot burn the one-time token. Device cookie is httpOnly, SameSite=Strict, Secure in production; the hash is stored. The kiosk is re-validated on every call, so revocation is immediate.
+- **Client holds the PIN in memory only**, clears the keypad on submit, resets after each action and after idle (30 s kiosk, 60 s phone).
+- **Dependencies**: Next 16.4.6, React 19.3.1, TypeScript **5.9.3** (7.0.2 exists but is a rewrite; kept to a proven toolchain), ESLint **9.39.5** (npm marks it deprecated; `eslint-config-next` 16 supports 9, moving to 10 is a follow-up), Tailwind 4.3.5, Vitest 5.1.2, PGlite 0.6.1, `pg` 8.16.3 (test only). Next 16 renamed `middleware` to `proxy`; `proxy.ts` is used.
+
+## Done (and tested)
+
+Schema, RLS and privileges; staff-action function with rate limiting, idempotency and state rules; manager functions; kiosk enrolment/revocation; overdue view; seed; acceptance tests 1 to 11 (see `tests/`); server-secret build guard; landing, privacy/terms (DRAFT), login/signup/onboarding, live board, assets, labels, staff, history/CSV, kiosks, phone flow and kiosk flow.
+
+"Tested" for the manager pages means the database behaviour behind them, not the rendered UI (see above).
+
+## Security hardening pass (2 Dec 2026)
+
+Audit of the pilot code found one material weakness and several gaps; all fixed in migration `20261202000100_security_hardening.sql` and the app layer, with tests.
+
+- **Weakness:** a facility-wide ceiling of 60 wrong PINs per 15 minutes still allowed about 5,760 guesses a day. With only a photographed QR label (which reveals the facility), an attacker spreading guesses over many addresses could expect to hit a real PIN in about 6 days at a 30-person site. Fix: added a 100-per-24-hour facility ceiling (about 0.3% daily chance at 30 staff), a manager banner, and a manager unlock that keeps the evidence.
+- **Audit gap:** PIN resets, deactivations and tablet changes were unrecorded. Added an append-only `audit_log` and an Admin log page.
+- **Unbounded table:** `pin_attempts` now purges rows older than 30 days during normal traffic.
+- **IP spoofing:** rate-limit source now uses the right-most `x-forwarded-for` entry.
+- **Headers:** added CSP, HSTS (production only), COOP.
+- **Operations:** structured server error logging without PINs; `robots.txt`; helper functions pin `search_path`; CI workflow (lint, typecheck, tests with a real Postgres service, build, audit); Dependabot; `SECURITY.md`.
+- Hosted-Supabase check of migrations 1 and 2 (earlier): 9/9 tables with RLS, no anon/service_role table grants, `pin_hash` unreadable, staff-action function callable only by `service_role`. Advisor findings were INFO/WARN and expected (see `docs/COMMERCIAL_READINESS.md`).
+- Not changed: PIN-only identity remains the central product risk; see `docs/COMMERCIAL_READINESS.md`.
+
+## Bulk staff import (2 Dec 2026)
+
+Managers can upload an `.xlsx` or `.csv` with Employee ID and Name (or First name + Last name) at `/manage/staff/import`.
+
+- **Flow:** upload, preview (nothing saved), confirm, then a one-time PIN sheet (on-screen, CSV download, print). The PIN sheet is built in the manager's browser from the server's response; the server never stores or re-serves PINs.
+- **Safety:** columns are found by header name (no guessing); any bad row blocks the whole import; max 500 rows and 1 MB; rows are re-validated on the server when confirming (the browser is not trusted); Employee IDs must match a strict pattern (so `=cmd|...` is rejected); re-uploading is safe (existing Employee IDs are skipped, case-insensitively); PIN collisions are redrawn automatically; one audit entry per import.
+- **Library choice:** `read-excel-file` (0 audit findings). The popular `xlsx` (SheetJS) npm package is stale at 0.18.5 with known vulnerabilities, so it was deliberately not used. Parsing runs server-side only (0 hits in the client bundle). Only the first sheet is read.
+- **Owner decision (2 Dec 2026): staff sign in with their Employee ID.** The owner chose this knowing the trade-off (it was offered alongside "Employee ID + own PIN" and "random PIN"; the recommendation was not to use the ID as the secret). Implemented as: one masked sign-in box accepting an Employee ID *or* a 6-digit PIN (case-insensitive, hashed with the same HMAC formula, so existing PINs keep working); the import offers "Employee ID" (default) or "random PIN"; "Reset PIN" on the Staff page switches a person to a random PIN if their ID is ever shared.
+- **Guard rails kept:** IDs must be at least 4 characters to be used as a sign-in and may not contain spaces; an ID that equals someone else's PIN is reported as a conflict; per-source, per-facility and daily limits, the manager banner/unlock and the audit log all still apply.
+- **Accepted risk, in numbers:** Employee IDs are on badges and rosters and are often sequential. With 30 staff and 4-digit sequential IDs (1,000 possible values), about 3% of guesses hit a real person; the limits allow roughly 100 wrong guesses a day per facility, so an attacker who can scan a QR label and knows the ID format will probably impersonate *someone* within a day. Managers would see the wrong-attempt banner, but the daily cap then also blocks real staff until a manager unlocks. The history will name the person whose ID was used, not the attacker. This weakens the central promise ("who had it") for sites that choose ID mode; random-PIN mode remains available per import.
+- **Recommended later:** Employee ID + a self-chosen short PIN (two factors, per-person lockout instead of per-facility). Not built.
+- **Verified:** 25/25 browser checks (masked box, ID in capitals/lowercase, box clears on submit, kiosk), 41 parser/import tests, database sign-in tests with IDs, collision handling.
+- **Not tested:** the import screens in a browser (they need a logged-in manager session). The parser, the retry/skip logic and the database function are covered by 41 automated tests.
+- **Known limits:** PINs are shown once; if the browser closes before they're saved, reset PINs individually. No "update existing people from the sheet" mode (existing IDs are skipped). Excel may drop leading zeros from numeric ID cells; the page tells managers to format the column as Text.
+
+## Production database (2 Dec 2026)
+
+A separate `assettap-prod` Supabase project in **Sydney (ap-southeast-2)** was created by the owner and migrated with all four migrations in order (no seed data). A structural fingerprint (tables, columns, indexes, constraints, RLS policies, triggers, all 28 functions, table/column grants and who can execute which function) was computed on both the test and production projects and matched exactly. Security advisor: no errors; the only warnings are the expected manager-callable SECURITY DEFINER functions (each checks membership) and `pin_attempts` having RLS with no policies (intentional).
+
+Operational notes: the migrations were applied through the Supabase API, not the CLI, so the project's migration history uses API-generated versions rather than the repo's file names. Apply future migrations the same way, or run `supabase migration repair` before using `supabase db push`. The earlier Tokyo "ASSET TAP" project is test-only; delete or pause it before real data goes anywhere near it.
+
+## Not done / known gaps
+
+- Stripe, platform owner dashboard, notifications, custody transfers, multi-facility switching UI (by design).
+- Editing facility settings (time zone, overdue threshold) after onboarding; managers can only set them at onboarding.
+- Inviting additional managers; no un-retire; no staff audit log (only asset events are logged).
+- Password reset / email change flows for managers.
+- CSV export is capped at 10,000 rows; history page shows 200.
+- No browser tests for manager screens; no CI workflow yet.
+- Landing page contact email is a placeholder (`hello@assettap.example` in `lib/site.ts`).
+
+## Risks
+
+1. **PIN-only identity.** A PIN identifies a person (unique per facility), so anyone who learns a PIN can act as that person. Mitigations: HMAC with server-only pepper, rate limits, per-person history. A 6-digit space is small; the rate limit is what protects it. Consider a longer PIN or a second factor for sensitive sites.
+2. **Facility-wide ceiling can lock out real staff.** 60 wrong PINs in 15 minutes, or 100 in 24 hours, pauses all PIN entry at that facility (the cost of stopping distributed guessing). Managers now see a banner and can unlock in one click (audited).
+3. **Client IP trust.** The phone rate-limit key comes from `x-forwarded-for`. Behind a proxy that does not overwrite it, attackers could spoof new sources (the facility ceiling still applies). Confirm the host's header behaviour before go-live.
+4. **Pepper loss or change** invalidates every PIN. Back it up like a database password.
+5. **Public repo.** No secrets are committed; `seed.sql` contains a dev-only pepper and demo passwords for fictional data, which must never be run against a real project.
+6. **Unproven against hosted Supabase** (see above), including default-privilege behaviour. The migrations revoke defaults explicitly and tests emulate Supabase's defaults, but run the suite and a manual smoke test on a real free project first.
+7. **Physical labels** can be photographed and reused; rotating the token invalidates the old label immediately.
+8. Privacy and terms pages are placeholders and need legal review. Staff names and timestamps are personal information under Australian privacy law; get advice before real pilots.
+
+## Next (after this PR)
+
+Stripe test-mode subscriptions with server-side plan limits, custody transfers, overdue email alerts, multi-facility switching, platform owner dashboard, staging on Vercel after approval.

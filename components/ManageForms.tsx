@@ -1,0 +1,110 @@
+"use client";
+import { useActionState, useEffect, useRef } from "react";
+import { SubmitButton } from "@/components/SubmitButton";
+import type { FormState } from "@/lib/form-state";
+import {
+  createAssetAction, createKioskAction, createStaffAction, reissueKioskAction, resetPinAction, updateAssetAction,
+} from "@/app/manage/actions";
+
+type Action = (s: FormState, f: FormData) => Promise<FormState>;
+const EMPTY: FormState = {};
+
+function Feedback({ state }: { state: FormState }) {
+  return (
+    <>
+      <p role="alert" aria-live="polite" className="min-h-5 font-medium text-red-700">{state.error ?? ""}</p>
+      {state.message && <p role="status" className="font-medium text-emerald-800">{state.message}</p>}
+      {state.secret && <SecretBox label={state.secret.label} value={state.secret.value} />}
+    </>
+  );
+}
+
+/** Shown once, straight from the server response. Never stored or logged. */
+function SecretBox({ label, value }: { label: string; value: string }) {
+  const long = value.length > 12;
+  return (
+    <div role="status" className="rounded-lg border-2 border-amber-500 bg-amber-50 p-3">
+      <p className="text-sm font-semibold text-amber-900">{label}. Shown once: copy it or write it down now.</p>
+      <p className={`mt-1 select-all break-all font-mono font-bold text-slate-900 ${long ? "text-sm" : "text-3xl tracking-widest"}`}>{value}</p>
+    </div>
+  );
+}
+
+function useResetOnSuccess(state: FormState) {
+  const ref = useRef<HTMLFormElement>(null);
+  useEffect(() => { if (state.ok) ref.current?.reset(); }, [state]);
+  return ref;
+}
+
+export function AddAssetForm() {
+  const [state, action] = useActionState<FormState, FormData>(createAssetAction as Action, EMPTY);
+  const ref = useResetOnSuccess(state);
+  return (
+    <form ref={ref} action={action} className="card grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+      <div><label className="label" htmlFor="a-name">Name</label><input id="a-name" name="name" required maxLength={120} className="field" placeholder="e.g. Ward phone 1" /></div>
+      <div><label className="label" htmlFor="a-cat">Category (optional)</label><input id="a-cat" name="category" maxLength={60} className="field" placeholder="e.g. Phone, Radio, Key" /></div>
+      <SubmitButton pendingText="Adding…">Add equipment</SubmitButton>
+      <div className="sm:col-span-3"><Feedback state={state} /></div>
+    </form>
+  );
+}
+
+export function EditAssetForm({ id, name, category }: { id: string; name: string; category: string }) {
+  const [state, action] = useActionState<FormState, FormData>(updateAssetAction as Action, EMPTY);
+  return (
+    <form action={action} className="card space-y-3">
+      <input type="hidden" name="assetId" value={id} />
+      <div><label className="label" htmlFor="e-name">Name</label><input id="e-name" name="name" required maxLength={120} defaultValue={name} className="field" /></div>
+      <div><label className="label" htmlFor="e-cat">Category</label><input id="e-cat" name="category" maxLength={60} defaultValue={category} className="field" /></div>
+      <Feedback state={state} />
+      <SubmitButton>Save changes</SubmitButton>
+    </form>
+  );
+}
+
+export function AddStaffForm() {
+  const [state, action] = useActionState<FormState, FormData>(createStaffAction as Action, EMPTY);
+  const ref = useRef<HTMLFormElement>(null);
+  useEffect(() => { if (state.ok) ref.current?.reset(); }, [state]);
+  return (
+    <form ref={ref} action={action} className="card grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end">
+      <div><label className="label" htmlFor="s-name">Staff member&apos;s name</label><input id="s-name" name="displayName" required maxLength={80} className="field" placeholder="e.g. Alex Demo" /></div>
+      <SubmitButton pendingText="Adding…">Add and create PIN</SubmitButton>
+      <div className="sm:col-span-2"><Feedback state={state} /></div>
+    </form>
+  );
+}
+
+export function ResetPinForm({ staffId, displayName }: { staffId: string; displayName: string }) {
+  const [state, action] = useActionState<FormState, FormData>(resetPinAction as Action, EMPTY);
+  return (
+    <form action={action} className="space-y-2">
+      <input type="hidden" name="staffId" value={staffId} /><input type="hidden" name="displayName" value={displayName} />
+      <SubmitButton className="btn btn-secondary min-h-10" pendingText="Resetting…">Reset PIN</SubmitButton>
+      <Feedback state={state} />
+    </form>
+  );
+}
+
+export function AddKioskForm() {
+  const [state, action] = useActionState<FormState, FormData>(createKioskAction as Action, EMPTY);
+  const ref = useResetOnSuccess(state);
+  return (
+    <form ref={ref} action={action} className="card grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end">
+      <div><label className="label" htmlFor="k-name">Tablet name</label><input id="k-name" name="name" required maxLength={80} className="field" placeholder="e.g. Nurses station tablet" /></div>
+      <SubmitButton pendingText="Creating…">Create tablet</SubmitButton>
+      <div className="sm:col-span-2"><Feedback state={state} /></div>
+    </form>
+  );
+}
+
+export function ReissueKioskForm({ kioskId }: { kioskId: string }) {
+  const [state, action] = useActionState<FormState, FormData>(reissueKioskAction as Action, EMPTY);
+  return (
+    <form action={action} className="space-y-2">
+      <input type="hidden" name="kioskId" value={kioskId} />
+      <SubmitButton className="btn btn-secondary min-h-10" pendingText="…">New enrolment link</SubmitButton>
+      <Feedback state={state} />
+    </form>
+  );
+}

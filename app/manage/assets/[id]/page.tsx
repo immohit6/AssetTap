@@ -1,0 +1,89 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { EditAssetForm } from "@/components/ManageForms";
+import { Flash } from "@/components/Flash";
+import { StatusBadge } from "@/components/StatusBadge";
+import { SubmitButton } from "@/components/SubmitButton";
+import { getManagerContext } from "@/lib/auth";
+import { formatInTimeZone } from "@/lib/time";
+import { uuidSchema } from "@/lib/validators";
+import { manageAssetAction } from "../../actions";
+
+export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Edit equipment" };
+
+const TYPE_LABEL: Record<string, string> = {
+  created: "Added", updated: "Edited", collected: "Collected", returned: "Returned", fault_reported: "Fault reported",
+  fault_resolved: "Fault resolved", retired: "Retired", qr_rotated: "New QR label",
+};
+
+export default async function AssetDetail({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string; error?: string }> }) {
+  const { id } = await params;
+  const sp = await searchParams;
+  if (!uuidSchema.safeParse(id).success) notFound();
+  const { supabase, facility } = await getManagerContext();
+  const { data: asset } = await supabase.from("asset_board").select("id, name, category, short_code, status, display_status, holder_name").eq("id", id).maybeSingle();
+  if (!asset) notFound();
+  const { data: events } = await supabase.from("event_log").select("id, type, note, staff_name, by_manager, created_at").eq("asset_id", id).order("created_at", { ascending: false }).limit(15);
+  const back = `/manage/assets/${id}`;
+  const hidden = (action: string) => (<><input type="hidden" name="assetId" value={id} /><input type="hidden" name="action" value={action} /><input type="hidden" name="returnTo" value={back} /></>);
+
+  return (
+    <>
+      <p className="mb-2"><Link className="underline" href="/manage/assets">← All equipment</Link></p>
+      <div className="mb-4 flex flex-wrap items-center gap-3">
+        <h1 className="text-2xl font-bold">{asset.name}</h1><StatusBadge status={asset.display_status} />
+        <span className="font-mono text-slate-600">{asset.short_code}</span>
+      </div>
+      <Flash ok={sp.ok} error={sp.error} />
+
+      <div className="grid gap-6 lg:grid-cols-2">
+        <div className="space-y-4">
+          <EditAssetForm id={id} name={asset.name} category={asset.category} />
+          <div className="card space-y-3">
+            <h2 className="text-lg font-semibold">Label and status</h2>
+            <Link className="btn btn-secondary" href={`/manage/labels?id=${id}`}>Print QR label</Link>
+            {asset.status === "faulty" && <form action={manageAssetAction}>{hidden("resolve_fault")}<SubmitButton>Mark fault as resolved</SubmitButton></form>}
+            {asset.status === "checked_out" && <form action={manageAssetAction}>{hidden("force_return")}<p className="mb-2 text-sm text-slate-700">Held by {asset.holder_name}. Use this if they left without returning it.</p><SubmitButton className="btn btn-secondary">Mark as returned</SubmitButton></form>}
+            {asset.status !== "retired" && (
+              <details className="rounded-lg border border-slate-300 p-3">
+                <summary className="cursor-pointer font-medium">Create a new QR token</summary>
+                <form action={manageAssetAction} className="mt-3 space-y-2">{hidden("rotate_qr")}
+                  <p className="text-sm text-slate-700">Use this if a label was lost or copied. <strong>The old label stops working immediately</strong>, so you will need to print and stick on a new one.</p>
+                  <SubmitButton className="btn btn-danger" pendingText="Rotating…">Rotate QR token</SubmitButton>
+                </form>
+              </details>
+            )}
+            {asset.status !== "retired" && (
+              <details className="rounded-lg border border-slate-300 p-3">
+                <summary className="cursor-pointer font-medium">Retire this item</summary>
+                <form action={manageAssetAction} className="mt-3 space-y-2">{hidden("retire")}
+                  <p className="text-sm text-slate-700">Retired items can&apos;t be collected and disappear from the tablet. History is kept. This cannot be undone.</p>
+                  <SubmitButton className="btn btn-danger" pendingText="Retiring…">Retire item</SubmitButton>
+                </form>
+              </details>
+            )}
+          </div>
+        </div>
+
+        <section aria-labelledby="hist" className="card">
+          <h2 id="hist" className="mb-3 text-lg font-semibold">Recent history</h2>
+          {events?.length ? (
+            <ul className="divide-y divide-slate-200">
+              {events.map((e) => (
+                <li key={e.id} className="py-2">
+                  <span className="font-medium">{TYPE_LABEL[e.type] ?? e.type}</span>{" "}
+                  <span className="text-slate-700">{e.staff_name ? `by ${e.staff_name}` : e.by_manager ? "by a manager" : ""}</span>
+                  {e.note && <span className="block text-sm text-slate-600">“{e.note}”</span>}
+                  <span className="block text-sm text-slate-500">{formatInTimeZone(e.created_at, facility.timezone)}</span>
+                </li>
+              ))}
+            </ul>
+          ) : <p className="text-slate-600">No history yet.</p>}
+          <p className="mt-3"><Link className="underline" href={`/manage/history?asset=${id}`}>Full history</Link></p>
+        </section>
+      </div>
+    </>
+  );
+}
