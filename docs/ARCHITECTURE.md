@@ -46,7 +46,7 @@ Ten tables, all with RLS enabled. App roles have **no** INSERT/UPDATE/DELETE on 
 | --- | --- | --- |
 | `organizations` | Customer | |
 | `facilities` | Care home / site; `timezone`, `overdue_hours` | `(id, org_id)` unique; overdue 1..720 |
-| `memberships` | Manager ↔ organisation; role `owner`/`manager` | PK `(user_id, org_id)`; user FK to `auth.users` |
+| `memberships` | Manager ↔ organisation; role `owner`, `org_admin`, `facility_manager`, `viewer` (migration `20261204000100`; before it: `owner`/`manager`). `facility_grants` scopes the last two to facilities; `role_permissions` is the single permission matrix | PK `(user_id, org_id)`; user FK to `auth.users` |
 | `staff` | Floor staff: `display_name`, `employee_ref` (optional), `pin_hash`, `active` | `unique(facility_id, pin_hash)`; `unique(facility_id, lower(employee_ref))` |
 | `assets` | Equipment: name, category, `short_code`, `status`, `qr_token` | status in available/checked_out/faulty/retired; `qr_token` unique, >= 32 chars (192 bits) |
 | `custody` | Who holds what, `checked_out_at`, `returned_at` | **partial unique index: one open row per asset** |
@@ -60,7 +60,7 @@ Composite foreign keys `(x_id, facility_id)` / `(facility_id, org_id)` make cros
 ### Functions (28 in `public`)
 
 - **`service_role` only (staff/kiosk path):** `perform_asset_action` (lookup/collect/return/report_fault), `public_asset_info`, `kiosk_by_device`, `enrol_kiosk`.
-- **`authenticated` (managers; each re-checks membership with `_require_member`):** `create_organization_with_facility`, `create_asset`, `update_asset`, `manager_asset_action` (resolve_fault/retire/rotate_qr/force_return), `create_staff`, `create_staff_bulk` (<= 500), `set_staff_pin`, `set_staff_active`, `create_kiosk`, `reissue_kiosk_enrolment`, `revoke_kiosk`, `facility_pin_status`, `clear_pin_lockout`.
+- **`authenticated` (managers; each checks `_require_permission(org, facility, permission)`; before M2.1 it was `_require_member`):** `create_organization_with_facility`, `create_asset`, `update_asset`, `manager_asset_action` (resolve_fault/retire/rotate_qr/force_return), `create_staff`, `create_staff_bulk` (<= 500), `set_staff_pin`, `set_staff_active`, `create_kiosk`, `reissue_kiosk_enrolment`, `revoke_kiosk`, `facility_pin_status`, `clear_pin_lockout`.
 - **Needed by RLS/views:** `is_org_member`, `asset_display_status` (execute for `authenticated`).
 - **Internal (no role can execute):** `_fail`, `_new_qr_token`, `_new_short_code`, `_require_member`, `_pin_limits`, `_actor_email`, `_audit`, and the two immutability trigger functions.
 - Every function pins `search_path`; default privileges and `PUBLIC` execute are revoked; `anon` can execute nothing. Verified identical on a Postgres test run and on production (structural fingerprint).

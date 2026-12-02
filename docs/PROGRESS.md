@@ -40,6 +40,16 @@ Single source of truth for "what is done, what is next, what is blocked". Update
 | **M1.4** in-repo browser and accessibility tests | **Done in the repository** (CI job added; not yet seen running on GitHub) | 19 browser tests x 3 screen sizes (phone, tablet, desktop) = 57 passing: QR collect/return, someone-else view, wrong ID, invalid label, shared tablet (sign-in, collect, auto-clear, idle warning), lost-reply retry (B-2), late reply after reset (B-3), focus and idle warning (B-4), axe WCAG 2.x A/AA scans of every staff step and public page, no horizontal scroll, 404 page, address text never shown (S-15). The B-2, B-3 and B-4 tests were each seen **failing on the old code** and passing on the new. **Not covered:** B-1 (PIN sheet screen) and all manager pages, which need real sign-in (staging, M1.6). |
 | **M1.5** CI hardening | **Done in the repository; NOT yet seen running on GitHub** (workflows can only be proven by a real run on the pull request) | Every GitHub Action pinned to a verified full commit hash (looked up from the public repositories, not guessed); new `Security` workflow: CodeQL (`security-extended`), gitleaks secret scan, dependency review on pull requests, weekly schedule; CI now also runs the browser tests and a migration check (`scripts/migration-lint.mjs`: additive only, existing migrations never edited, 4 tests); Dependabot ignores TypeScript and `@types/node` major bumps and groups the Playwright packages. |
 
+## Wave B (approved 2 Dec 2026): in progress
+
+| Milestone | Status | Evidence |
+| --- | --- | --- |
+| **M2.1** roles and permissions (migration `20261204000100_rbac.sql`) | **Done in the repository, NOT applied to any hosted database** | 28 new database tests: every manager function against 7 kinds of person (owner, administrator, facility manager with and without a grant, viewer, outsider), row-level security scoping per facility, audit-log scoping, role-change rules, `manager` to `org_admin` data migration. Full suite 234 passed on real Postgres. The interface hides buttons a role cannot use. |
+| M1.6 staging | **Held**: needs your go-ahead to create a new Supabase project and Vercel environment (may cost money) | |
+| M7.1 email, M7.2 jobs | **Held**: need a sending domain and email account (O-7) | |
+| M7.3 Sentry | **Held**: needs a fresh handoff code (O-9) | |
+| M5.1 design system | next | |
+
 ## Next (after the owner approves the plan)
 
 Wave A, in this order: **M1.3** database integrity patch (migration 0005, failing tests first) → **M1.2** client bug fixes (stale PIN sheet, per-action idempotency keys, idle race, focus, error pages) → **M1.4** in-repo browser and accessibility tests → **M1.5** CI hardening. Then pause and report before Wave B.

@@ -87,7 +87,7 @@ describe("S-7: manager functions authorise BEFORE taking a row lock", () => {
     const def = (await db.query<{ d: string }>(
       `select pg_get_functiondef(p.oid) as d from pg_proc p join pg_namespace n on n.oid = p.pronamespace
        where n.nspname = 'public' and p.proname = $1`, [name])).rows[0]!.d.toLowerCase();
-    const auth = def.indexOf("_require_member");
+    const auth = def.indexOf("_require_permission");
     const lock = def.indexOf("for update");
     expect(auth, "authorisation call present").toBeGreaterThan(-1);
     expect(lock, "row lock present").toBeGreaterThan(-1);

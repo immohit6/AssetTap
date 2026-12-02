@@ -48,6 +48,8 @@ Procedure: write `supabase/migrations/<timestamp>_<name>.sql` and tests; run the
 
 Applied on 2 Dec 2026 with the owner's approval: `20261203000100_integrity_patch.sql` (recorded by the Supabase API as `integrity_patch`). Rehearsed first on the old Tokyo test project, then production (`assettap-prod`). Verified on production afterwards: 3 new foreign keys, 13 new indexes, all SECURITY DEFINER functions still pin `search_path`, RLS still on all 10 tables, `anon` cannot execute staff functions while `service_role` can, event and custody data unchanged (6 events, 0 open), security advisor unchanged from baseline (plus a WARN that leaked-password protection is off in Supabase Auth: owner setting, tracked in section 6).
 
+Pending for production (owner approval needed): `20261204000100_rbac.sql` (roles and permissions). It changes the memberships role constraint, converts `manager` members to `org_admin`, adds two tables, replaces 12 manager functions and 9 read policies. Rehearse on the Tokyo test project first, then verify as for the previous patch.
+
 Never run `supabase/seed.sql` outside a disposable local database (it now refuses unless `assettap.allow_seed=yes` is set and the database holds no real organisations): it creates a demo manager login and uses a known development pepper.
 
 ## 5. Backups and recovery

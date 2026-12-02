@@ -19,7 +19,7 @@ interface Row {
 
 export default async function Board({ searchParams }: { searchParams: Promise<{ status?: string; ok?: string; error?: string }> }) {
   const sp = await searchParams;
-  const { supabase, facility } = await getManagerContext();
+  const { supabase, facility, can } = await getManagerContext();
   const { data } = await supabase
     .from("asset_board")
     .select("id, name, category, short_code, status, display_status, holder_name, checked_out_at, checked_out_local")
@@ -72,13 +72,13 @@ export default async function Board({ searchParams }: { searchParams: Promise<{ 
                   <td className="p-3">{r.holder_name ?? "–"}</td>
                   <td className="p-3">{r.checked_out_at ? <>{r.checked_out_local}<span className="block text-sm text-slate-600">{formatDuration(r.checked_out_at)} ago</span></> : "–"}</td>
                   <td className="p-3">
-                    {r.status === "checked_out" && (
+                    {can("manage_assets") && r.status === "checked_out" && (
                       <form action={manageAssetAction}>
                         <input type="hidden" name="assetId" value={r.id} /><input type="hidden" name="action" value="force_return" /><input type="hidden" name="returnTo" value="/manage" />
                         <SubmitButton className="btn btn-secondary min-h-10" pendingText="…">Mark returned</SubmitButton>
                       </form>
                     )}
-                    {r.status === "faulty" && (
+                    {can("manage_assets") && r.status === "faulty" && (
                       <form action={manageAssetAction}>
                         <input type="hidden" name="assetId" value={r.id} /><input type="hidden" name="action" value="resolve_fault" /><input type="hidden" name="returnTo" value="/manage" />
                         <SubmitButton className="btn btn-secondary min-h-10" pendingText="…">Fault resolved</SubmitButton>

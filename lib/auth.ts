@@ -31,7 +31,12 @@ export const getManagerContext = cache(async () => {
     .maybeSingle<Facility>();
   if (!facility) redirect("/onboarding");
 
-  return { supabase, user: auth.user, orgId: facility.org_id, facility };
+  // What this person may do here. The interface only hides what would be refused; the database enforces it.
+  const { data: perms } = await supabase.rpc("my_permissions", { p_org: facility.org_id, p_facility: facility.id });
+  const permissions = new Set<string>(Array.isArray(perms) ? (perms as string[]) : []);
+  const can = (permission: string) => permissions.has(permission);
+
+  return { supabase, user: auth.user, orgId: facility.org_id, facility, permissions, can };
 });
 
 export interface PinStatus { failed_15m: number; failed_24h: number; locked: boolean }

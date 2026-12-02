@@ -10,14 +10,14 @@ export const metadata: Metadata = { title: "Assets" };
 
 export default async function AssetsPage({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string }> }) {
   const sp = await searchParams;
-  const { supabase } = await getManagerContext();
+  const { supabase, can } = await getManagerContext();
   const { data } = await supabase.from("asset_board").select("id, name, category, short_code, display_status, status").order("name");
   const rows = data ?? [];
   return (
     <>
       <h1 className="mb-4 text-2xl font-bold">Assets</h1>
       <Flash ok={sp.ok} error={sp.error} />
-      <AddAssetForm />
+      {can("manage_assets") && <AddAssetForm />}
 
       <form method="get" action="/manage/labels" className="mt-8">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">

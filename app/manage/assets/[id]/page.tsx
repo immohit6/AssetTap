@@ -22,7 +22,8 @@ export default async function AssetDetail({ params, searchParams }: { params: Pr
   const { id } = await params;
   const sp = await searchParams;
   if (!uuidSchema.safeParse(id).success) notFound();
-  const { supabase, facility } = await getManagerContext();
+  const { supabase, facility, can } = await getManagerContext();
+  const canManage = can("manage_assets");
   const [{ data: asset }, { data: events }] = await Promise.all([
     supabase.from("asset_board").select("id, name, category, short_code, status, display_status, holder_name").eq("id", id).maybeSingle(),
     supabase.from("event_log").select("id, type, note, staff_name, by_manager, created_at").eq("asset_id", id).order("created_at", { ascending: false }).limit(15),
@@ -42,13 +43,13 @@ export default async function AssetDetail({ params, searchParams }: { params: Pr
 
       <div className="grid gap-6 lg:grid-cols-2">
         <div className="space-y-4">
-          <EditAssetForm id={id} name={asset.name} category={asset.category} />
+          {canManage && <EditAssetForm id={id} name={asset.name} category={asset.category} />}
           <div className="card space-y-3">
             <h2 className="text-lg font-semibold">Label and status</h2>
             <Link className="btn btn-secondary" href={`/manage/labels?id=${id}`}>Print QR label</Link>
-            {asset.status === "faulty" && <form action={manageAssetAction}>{hidden("resolve_fault")}<SubmitButton>Mark fault as resolved</SubmitButton></form>}
-            {asset.status === "checked_out" && <form action={manageAssetAction}>{hidden("force_return")}<p className="mb-2 text-sm text-slate-700">Held by {asset.holder_name}. Use this if they left without returning it.</p><SubmitButton className="btn btn-secondary">Mark as returned</SubmitButton></form>}
-            {asset.status !== "retired" && (
+            {canManage && asset.status === "faulty" && <form action={manageAssetAction}>{hidden("resolve_fault")}<SubmitButton>Mark fault as resolved</SubmitButton></form>}
+            {canManage && asset.status === "checked_out" && <form action={manageAssetAction}>{hidden("force_return")}<p className="mb-2 text-sm text-slate-700">Held by {asset.holder_name}. Use this if they left without returning it.</p><SubmitButton className="btn btn-secondary">Mark as returned</SubmitButton></form>}
+            {canManage && asset.status !== "retired" && (
               <details className="rounded-lg border border-slate-300 p-3">
                 <summary className="cursor-pointer font-medium">Create a new QR token</summary>
                 <form action={manageAssetAction} className="mt-3 space-y-2">{hidden("rotate_qr")}
@@ -57,7 +58,7 @@ export default async function AssetDetail({ params, searchParams }: { params: Pr
                 </form>
               </details>
             )}
-            {asset.status !== "retired" && (
+            {canManage && asset.status !== "retired" && (
               <details className="rounded-lg border border-slate-300 p-3">
                 <summary className="cursor-pointer font-medium">Retire this item</summary>
                 <form action={manageAssetAction} className="mt-3 space-y-2">{hidden("retire")}

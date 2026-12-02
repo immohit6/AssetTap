@@ -8,7 +8,16 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Import staff" };
 
 export default async function ImportPage() {
-  await getManagerContext();
+  const { can } = await getManagerContext();
+  if (!can("manage_staff")) {
+    return (
+      <>
+        <p className="mb-2"><Link className="underline" href="/manage/staff">← Staff</Link></p>
+        <h1 className="mb-2 text-2xl font-bold">Import staff from a spreadsheet</h1>
+        <p role="status" className="card text-slate-700">Your role can view staff but not add them. Ask an owner or administrator.</p>
+      </>
+    );
+  }
   return (
     <>
       <p className="no-print mb-2"><Link className="underline" href="/manage/staff">← Staff</Link></p>
