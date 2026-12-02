@@ -8,7 +8,7 @@ export const AUDIT_LABEL: Record<string, string> = {
   staff_reactivated: "Reactivated a staff member", kiosk_created: "Created a tablet", kiosk_link_reissued: "New tablet setup link",
   kiosk_revoked: "Switched off a tablet", pin_lockout_cleared: "Cleared sign-in attempt counts",
   setup_code_issued: "Created a PIN setup code", staff_unlocked: "Unblocked a staff member", staff_bulk_imported: "Imported staff",
-  staff_anonymised: "Removed a person's name and ID",
+  staff_anonymised: "Removed a person's name and ID", facility_rules_changed: "Changed shifts or due times",
   member_role_changed: "Changed a manager's role", facility_grant_changed: "Changed a manager's facility access",
 };
 

@@ -165,3 +165,45 @@ export async function clearPinLockoutAction() {
   revalidatePath("/manage", "layout");
   backOk("/manage/staff", "pin_unlocked");
 }
+
+// ----------------------------------------------------------- shifts and due times
+
+const rulesSchema = z.object({
+  dueRule: z.enum(["hours", "end_of_shift"]),
+  hours: z.coerce.number().int().min(1).max(720),
+  grace: z.coerce.number().int().min(0).max(1440),
+});
+
+export async function saveRulesAction(formData: FormData) {
+  const parsed = rulesSchema.safeParse({ dueRule: formData.get("dueRule"), hours: formData.get("hours"), grace: formData.get("grace") });
+  if (!parsed.success) backError("/manage/settings", "rules_invalid");
+  const shifts: { name: string; start: string; end: string }[] = [];
+  for (let i = 0; i < 4; i++) {
+    const name = String(formData.get(`name${i}`) ?? "").trim();
+    const start = String(formData.get(`start${i}`) ?? "").trim();
+    const end = String(formData.get(`end${i}`) ?? "").trim();
+    if (!name && !start && !end) continue;
+    shifts.push({ name, start, end });
+  }
+  const { supabase, facility } = await getManagerContext();
+  const { error } = await supabase.rpc("set_facility_rules", {
+    p_facility_id: facility.id, p_due_rule: parsed.data!.dueRule, p_hours: parsed.data!.hours, p_grace_minutes: parsed.data!.grace, p_shifts: shifts,
+  });
+  if (error) {
+    const friendly = ruleMessage(error.message);
+    if (friendly) redirect(`/manage/settings?error=rules_invalid&detail=${encodeURIComponent(friendly)}`);
+    backError("/manage/settings", errorCodeFromDb(error.message));
+  }
+  revalidatePath("/manage", "layout");
+  backOk("/manage/settings", "rules_saved");
+}
+
+/** Only these fixed sentences from our own database function are ever shown back; anything else becomes a generic error. */
+function ruleMessage(message: string): string | null {
+  const known = [
+    "Shifts must not overlap", "Shift times must look like 07:00", "A shift must start and end at different times", "Shift names must be different",
+    "Each shift needs a name of up to 40 characters", "Add at least one shift to use end-of-shift due times", "Hours must be between 1 and 720",
+    "Grace must be between 0 and 1440 minutes", "Use at most 6 shifts",
+  ];
+  return known.find((k) => message.includes(k)) ?? null;
+}

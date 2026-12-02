@@ -8,6 +8,8 @@ export interface Facility {
   name: string;
   timezone: string;
   overdue_hours: number;
+  due_rule: "hours" | "end_of_shift";
+  grace_minutes: number;
 }
 
 /**
@@ -25,7 +27,7 @@ export const getManagerContext = cache(async () => {
 
   const { data: facility } = await supabase
     .from("facilities")
-    .select("id, org_id, name, timezone, overdue_hours")
+    .select("id, org_id, name, timezone, overdue_hours, due_rule, grace_minutes")
     .order("created_at")
     .limit(1)
     .maybeSingle<Facility>();

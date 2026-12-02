@@ -13,8 +13,10 @@ const board = (id: string) => withRole(db, "authenticated", f.a.userId, async (t
   (await tx.query<{ display_status: string; status: string; holder_name: string | null; checked_out_local: string | null; timezone: string }>(
     `select display_status, status, holder_name, checked_out_local, timezone from public.asset_board where id = $1`, [id])).rows[0]!);
 
+/** Pretend the item was collected at `iso`: the due time was fixed at collection, so it moves with it (facility's hours rule). */
 const setOut = (id: string, iso: string) =>
-  db.query(`update public.custody set checked_out_at = $2::timestamptz where asset_id = $1 and returned_at is null`, [id, iso]);
+  db.query(`update public.custody c set checked_out_at = $2::timestamptz, due_at = $2::timestamptz + make_interval(hours => f.overdue_hours)
+              from public.facilities f where f.id = c.facility_id and c.asset_id = $1 and c.returned_at is null`, [id, iso]);
 
 describe("10. overdue respects the facility threshold and time zone", () => {
   const asset = () => f.a.assets[0]!;
@@ -33,11 +35,9 @@ describe("10. overdue respects the facility threshold and time zone", () => {
     expect(await board(asset().id)).toMatchObject({ display_status: "overdue", status: "checked_out" });
   });
 
-  it("changing the facility threshold changes the verdict for the same checkout", async () => {
-    await setOut(asset().id, hoursAgo(5));
+  it("the due time is fixed when the item is collected: changing the facility threshold afterwards does not move it", async () => {
+    await setOut(asset().id, hoursAgo(5));              // due in 7 hours under the 12 h rule
     await db.query(`update public.facilities set overdue_hours = 4 where id = $1`, [f.a.facilityId]);
-    expect((await board(asset().id)).display_status).toBe("overdue");
-    await db.query(`update public.facilities set overdue_hours = 6 where id = $1`, [f.a.facilityId]);
     expect((await board(asset().id)).display_status).toBe("checked_out");
     await db.query(`update public.facilities set overdue_hours = 12 where id = $1`, [f.a.facilityId]);
   });

@@ -1,0 +1,59 @@
+import type { Metadata } from "next";
+import { Flash } from "@/components/Flash";
+import { SubmitButton } from "@/components/SubmitButton";
+import { Alert, Card, PageHeader } from "@/components/ui";
+import { getManagerContext } from "@/lib/auth";
+import { saveRulesAction } from "../actions";
+
+export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Settings" };
+
+const SLOTS = 4;
+
+export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string; detail?: string }> }) {
+  const sp = await searchParams;
+  const { supabase, facility, can } = await getManagerContext();
+  const { data } = await supabase.from("shifts").select("name, starts_at, ends_at").order("starts_at");
+  const shifts = (data ?? []).map((s) => ({ name: String(s.name), start: String(s.starts_at).slice(0, 5), end: String(s.ends_at).slice(0, 5) }));
+  const canEdit = can("manage_shifts");
+
+  return (
+    <>
+      <PageHeader title="Settings" intro={`Rules for ${facility.name}. Times are in ${facility.timezone}.`} />
+      <Flash ok={sp.ok} error={sp.error} />
+      {sp.error === "rules_invalid" && sp.detail && <Alert tone="danger" className="mb-4">{sp.detail}</Alert>}
+      <Card title="When equipment is due back">
+        {!canEdit && <Alert tone="info" className="mb-3">Your role can see these rules but not change them.</Alert>}
+        <form action={saveRulesAction} className="space-y-4">
+          <fieldset className="space-y-2" disabled={!canEdit}>
+            <legend className="label">Due time</legend>
+            <label className="flex items-start gap-2"><input type="radio" name="dueRule" value="hours" defaultChecked={facility.due_rule === "hours"} className="mt-1.5 h-4 w-4" />
+              <span><strong>A set number of hours</strong> after it was collected.</span></label>
+            <label className="flex items-start gap-2"><input type="radio" name="dueRule" value="end_of_shift" defaultChecked={facility.due_rule === "end_of_shift"} className="mt-1.5 h-4 w-4" />
+              <span><strong>The end of the shift</strong> it was collected in (using the shifts below). If no shift covers that moment, the hours below are used.</span></label>
+          </fieldset>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div><label htmlFor="hours" className="label">Hours (the rule above, and the fallback)</label>
+              <input id="hours" name="hours" type="number" min={1} max={720} required defaultValue={facility.overdue_hours} disabled={!canEdit} className="field" /></div>
+            <div><label htmlFor="grace" className="label">Grace period before it counts as overdue (minutes)</label>
+              <input id="grace" name="grace" type="number" min={0} max={1440} required defaultValue={facility.grace_minutes} disabled={!canEdit} className="field" /></div>
+          </div>
+          <fieldset disabled={!canEdit}>
+            <legend className="label">Shifts (up to 6; leave a row empty to skip it; a shift can run overnight, like 23:00 to 07:00)</legend>
+            <div className="space-y-2">
+              {Array.from({ length: SLOTS }, (_, i) => (
+                <div key={i} className="grid gap-2 sm:grid-cols-[1fr_8rem_8rem]">
+                  <div><label htmlFor={`n${i}`} className="sr-only">Shift {i + 1} name</label><input id={`n${i}`} name={`name${i}`} maxLength={40} placeholder={`Shift ${i + 1} name, e.g. Day`} defaultValue={shifts[i]?.name ?? ""} className="field" /></div>
+                  <div><label htmlFor={`s${i}`} className="sr-only">Shift {i + 1} starts</label><input id={`s${i}`} name={`start${i}`} type="time" defaultValue={shifts[i]?.start ?? ""} className="field" /></div>
+                  <div><label htmlFor={`e${i}`} className="sr-only">Shift {i + 1} ends</label><input id={`e${i}`} name={`end${i}`} type="time" defaultValue={shifts[i]?.end ?? ""} className="field" /></div>
+                </div>
+              ))}
+            </div>
+            <p className="mt-2 text-sm text-slate-600">Columns: name, starts, ends. Changing these only affects equipment collected from now on.</p>
+          </fieldset>
+          {canEdit && <SubmitButton pendingText="Saving…">Save rules</SubmitButton>}
+        </form>
+      </Card>
+    </>
+  );
+}

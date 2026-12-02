@@ -54,6 +54,8 @@ Also pending (owner approval needed, apply AFTER `20261204000100`): `20261205000
 
 Also pending (owner approval needed, apply AFTER `20261205000100`): `20261206000100_ledger_privacy.sql`. It replaces the append-only trigger functions and `perform_asset_action`, adds `anonymise_staff`, and runs a one-off scrub that removes `staff_name` from stored responses (6 test events in production today). Rows, timestamps and ids are untouched.
 
+Also pending (owner approval needed, apply AFTER `20261206000100`): `20261207000100_shifts_due.sql`. Adds shift and due-time rules, back-fills `custody.due_at` for equipment already out, replaces `perform_asset_action` and the `asset_board` view.
+
 Never run `supabase/seed.sql` outside a disposable local database (it now refuses unless `assettap.allow_seed=yes` is set and the database holds no real organisations): it creates a demo manager login and uses a known development pepper.
 
 ## 5. Backups and recovery

@@ -13,6 +13,7 @@ const NAV = [
   { href: "/manage/history", label: "History" },
   { href: "/manage/kiosks", label: "Tablets" },
   { href: "/manage/audit", label: "Admin log" },
+  { href: "/manage/settings", label: "Settings" },
 ];
 
 export default async function ManageLayout({ children }: { children: React.ReactNode }) {

@@ -14,7 +14,7 @@ export const metadata: Metadata = { title: "Live board" };
 
 interface Row {
   id: string; name: string; category: string; short_code: string; status: string; display_status: string;
-  holder_name: string | null; checked_out_at: string | null; checked_out_local: string | null;
+  holder_name: string | null; checked_out_at: string | null; checked_out_local: string | null; due_local: string | null;
 }
 
 export default async function Board({ searchParams }: { searchParams: Promise<{ status?: string; ok?: string; error?: string }> }) {
@@ -22,7 +22,7 @@ export default async function Board({ searchParams }: { searchParams: Promise<{ 
   const { supabase, facility, can } = await getManagerContext();
   const { data } = await supabase
     .from("asset_board")
-    .select("id, name, category, short_code, status, display_status, holder_name, checked_out_at, checked_out_local")
+    .select("id, name, category, short_code, status, display_status, holder_name, checked_out_at, checked_out_local, due_local")
     .order("name");
   const rows = (data ?? []) as Row[];
   const filter = boardStatuses.find((s) => s === sp.status);
@@ -35,7 +35,7 @@ export default async function Board({ searchParams }: { searchParams: Promise<{ 
       <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
         <div>
           <h1 className="text-2xl font-bold">Live board</h1>
-          <p className="text-slate-600">Overdue means checked out for more than {facility.overdue_hours} hours. Times are in {facility.timezone}.</p>
+          <p className="text-slate-600">Overdue means past the item&apos;s due time (set when it was collected; change the rules under Settings). Times are in {facility.timezone}.</p>
         </div>
       </div>
       <Flash ok={sp.ok} error={sp.error} />
@@ -62,7 +62,7 @@ export default async function Board({ searchParams }: { searchParams: Promise<{ 
           <table className="w-full min-w-[40rem] text-left">
             <caption className="sr-only">Equipment status</caption>
             <thead className="bg-slate-100 text-sm text-slate-700">
-              <tr><th scope="col" className="p-3">Item</th><th scope="col" className="p-3">Status</th><th scope="col" className="p-3">Held by</th><th scope="col" className="p-3">Out since</th><th scope="col" className="p-3"><span className="sr-only">Actions</span></th></tr>
+              <tr><th scope="col" className="p-3">Item</th><th scope="col" className="p-3">Status</th><th scope="col" className="p-3">Held by</th><th scope="col" className="p-3">Out since</th><th scope="col" className="p-3">Due back</th><th scope="col" className="p-3"><span className="sr-only">Actions</span></th></tr>
             </thead>
             <tbody className="divide-y divide-slate-200">
               {shown.map((r) => (
@@ -71,6 +71,7 @@ export default async function Board({ searchParams }: { searchParams: Promise<{ 
                   <td className="p-3"><StatusBadge status={r.display_status} /></td>
                   <td className="p-3">{r.holder_name ?? "–"}</td>
                   <td className="p-3">{r.checked_out_at ? <>{r.checked_out_local}<span className="block text-sm text-slate-600">{formatDuration(r.checked_out_at)} ago</span></> : "–"}</td>
+                  <td className="p-3">{r.status === "checked_out" && r.due_local ? r.due_local : "–"}</td>
                   <td className="p-3">
                     {can("manage_assets") && r.status === "checked_out" && (
                       <form action={manageAssetAction}>

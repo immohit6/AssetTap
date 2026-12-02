@@ -13,6 +13,7 @@ export const OK_MESSAGES = {
   kiosk_revoked: "Tablet switched off.",
   pin_unlocked: "Unblocked. The wrong attempts stay in the record.",
   staff_anonymised: "Name and Employee ID removed. The equipment history is kept.",
+  rules_saved: "Saved. New collections use these rules; equipment already out keeps its due time.",
 } as const;
 
 export const ERROR_MESSAGES = {
@@ -26,6 +27,7 @@ export const ERROR_MESSAGES = {
   retired_item: "Retired items cannot be changed.",
   already_member: "You already belong to an organisation.",
   bad_time_zone: "That time zone isn't valid.",
+  rules_invalid: "Those rules could not be saved. Check the hours, grace period and shifts.",
   deactivate_first: "Deactivate this person first, then remove their details.",
   generic: "Something went wrong. Please try again.",
 } as const;

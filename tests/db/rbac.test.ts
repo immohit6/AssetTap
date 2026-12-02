@@ -63,6 +63,7 @@ describe("permission matrix: manager functions by role", () => {
     ["create_kiosk", `select public.create_kiosk($1, 'Tablet X', $2)`, () => [f.a.facilityId, hash()], ["owner", "admin", "fmA1"]],
     ["revoke_kiosk", `select public.revoke_kiosk($1)`, () => [kioskA], ["owner", "admin", "fmA1"]],
     ["clear_pin_lockout", `select public.clear_pin_lockout($1)`, () => [f.a.facilityId], ["owner", "admin", "fmA1"]],
+    ["set_facility_rules", `select public.set_facility_rules($1, 'hours', 12, 0, '[]'::jsonb)`, () => [f.a.facilityId], ["owner", "admin", "fmA1"]],
     ["facility_pin_status", `select public.facility_pin_status($1)`, () => [f.a.facilityId], ["owner", "admin", "fmA1", "viewer1"]],
   ];
   const actors: [string, string][] = [
