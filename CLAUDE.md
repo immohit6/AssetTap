@@ -30,6 +30,8 @@ npm run typecheck     # tsc --noEmit (strict)
 npm test              # Vitest: unit + SQL on PGlite
 TEST_DATABASE_URL=postgres://postgres@127.0.0.1:5432/postgres npm test   # adds real-Postgres concurrency suite
 npm run build         # also runs the secret scan (prebuild)
+node scripts/migration-lint.mjs   # migrations additive, none edited
+E2E_DATABASE_URL=postgres://postgres@127.0.0.1:5432/postgres npm run test:e2e   # browser + accessibility (needs a build first)
 ```
 
 **Do not run `next dev` in the main checkout.** Next 16 appends a block of agent rules to `AGENTS.md` on startup. Use `npm run build && npx next start`, or run `next dev` inside a throwaway worktree; if `AGENTS.md` shows as modified, `git checkout -- AGENTS.md` before committing. Also stop any old `next start` (`pkill -f next-server`) before rebuilding, or the old server keeps the port and serves stale files.

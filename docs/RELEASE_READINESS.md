@@ -85,8 +85,8 @@ Separate register in `docs/MARKETING_REVIEW.md` (MK-1 to MK-11). Blocking: MK-1,
 | T-5 | RLS calls a SECURITY DEFINER function per row (cannot inline) | M2.1 |
 | T-6 | Live board refreshes with a full `router.refresh()` every 30 s per open tab | M5.3 |
 | T-7 | ~~No browser/e2e/accessibility tests in the repo~~ Staff flows and public pages done (M1.4); manager pages need staging | M1.6 |
-| T-8 | GitHub Actions pinned by tag, not commit SHA; no secret scanning or CodeQL in CI | M1.5 |
-| T-9 | Six open Dependabot PRs (TypeScript 7 fails CI; `@types/node` 26 mismatches the Node 22 runtime; ESLint 10, `pg`, and two action bumps pass CI) | M1.5 |
+| T-8 | ~~GitHub Actions pinned by tag; no secret scanning or CodeQL~~ Pinned by hash; CodeQL, gitleaks, dependency review added (M1.5). Not yet seen running on GitHub | verify on PR |
+| T-9 | (Rules added in M1.5 so TypeScript 7 and `@types/node` 26 stop being proposed; the six open PRs still need triage) Six open Dependabot PRs (TypeScript 7 fails CI; `@types/node` 26 mismatches the Node 22 runtime; ESLint 10, `pg`, and two action bumps pass CI) | M1.5 |
 | T-10 | Composite foreign keys lack covering indexes | M1.3 |
 | T-11 | Production migration history uses API-generated versions, not the repo's filenames | `docs/DEPLOYMENT.md` |
 | T-12 | `perform_asset_action` is one large function; transfers and shifts will need it split into smaller internal functions | M3.2 |
@@ -114,7 +114,7 @@ Legend: ✅ done and verified, ⚠️ partial or unverified, ❌ not done.
 | Billing (Stripe test mode), plan limits | ❌ | Phase 6 (needs O-8) |
 | Platform owner dashboard and support tooling | ❌ | Phase 6 |
 | Legal drafts (privacy, terms, retention, incident response) | ⚠️ | Placeholder pages marked DRAFT; real drafts in M7.5; **require professional review** |
-| Dependency and secret hygiene | ⚠️ | 0 vulnerabilities, server-only secret guard; secret scanning/CodeQL not in CI; branch protection unverified |
+| Dependency and secret hygiene | ⚠️ | 0 vulnerabilities, server-only secret guard; CodeQL, gitleaks and dependency review added to CI (unproven until they run on GitHub); branch protection unverified |
 | Security headers | ⚠️ | CSP/HSTS/nosniff/frame-deny present; CSP uses `'unsafe-inline'` |
 | Custom domain, final QR addresses | ❌ | O-12 |
 | Independent penetration test | ❌ | Recommended before first paying customer |
