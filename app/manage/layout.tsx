@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { getManagerContext, getPinStatus } from "@/lib/auth";
+import { ManageNav } from "@/components/ManageNav";
 import { logoutAction } from "../auth-actions";
 
 export const dynamic = "force-dynamic";
@@ -27,9 +28,7 @@ export default async function ManageLayout({ children }: { children: React.React
           </div>
           <form action={logoutAction}><button className="btn btn-secondary min-h-10">Log out</button></form>
         </div>
-        <nav aria-label="Main" className="mx-auto flex max-w-6xl gap-1 overflow-x-auto px-4 pb-2">
-          {NAV.map((n) => <Link key={n.href} href={n.href} className="whitespace-nowrap rounded-lg px-3 py-2 font-medium text-slate-800 hover:bg-slate-100">{n.label}</Link>)}
-        </nav>
+        <ManageNav items={NAV} />
       </header>
       {/* Streams in on its own so a slow lookup never holds up the page */}
       <Suspense fallback={null}><PinLockBanner /></Suspense>

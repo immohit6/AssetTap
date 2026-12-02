@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Alert } from "@/components/ui";
 import Link from "next/link";
 import { StaffImport } from "@/components/StaffImport";
 import { getManagerContext } from "@/lib/auth";
@@ -14,7 +15,7 @@ export default async function ImportPage() {
       <>
         <p className="mb-2"><Link className="underline" href="/manage/staff">← Staff</Link></p>
         <h1 className="mb-2 text-2xl font-bold">Import staff from a spreadsheet</h1>
-        <p role="status" className="card text-slate-700">Your role can view staff but not add them. Ask an owner or administrator.</p>
+        <Alert tone="info">Your role can view staff but not add them. Ask an owner or administrator.</Alert>
       </>
     );
   }

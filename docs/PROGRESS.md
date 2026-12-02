@@ -48,7 +48,7 @@ Single source of truth for "what is done, what is next, what is blocked". Update
 | M1.6 staging | **Held**: needs your go-ahead to create a new Supabase project and Vercel environment (may cost money) | |
 | M7.1 email, M7.2 jobs | **Held**: need a sending domain and email account (O-7) | |
 | M7.3 Sentry | **Held**: needs a fresh handoff code (O-9) | |
-| M5.1 design system | next | |
+| **M5.1** design system and app shell | **Done in the repository** | Tokens (`app/globals.css`), components in `components/ui/` (Alert, Badge, Button, Card, PageHeader, Field with linked label/hint/error, EmptyState, Skeleton), one definition of the five message tones, menu with a "you are here" marker, manager-area error page, reduced-motion support, and a living style guide at `/design-system` (hidden from search). 6 unit tests and 3 browser tests (x 3 screen sizes), accessibility scan clean. Existing screens moved onto the components where it was a like-for-like swap (banners, status badges, import alerts); the rest move over as each is redesigned in Wave E. Colours unchanged (the marketing palette is aligned in M5.8). |
 
 ## Next (after the owner approves the plan)
 

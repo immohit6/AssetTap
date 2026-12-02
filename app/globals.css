@@ -6,6 +6,8 @@
   --color-brand-600: #0f766e;
   --color-brand-700: #0b5f58;
   --color-brand-900: #0a3d39;
+  --color-focus: #0f766e;
+  --radius-card: 0.75rem;
   --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 }
 
@@ -13,7 +15,7 @@ html { -webkit-text-size-adjust: 100%; }
 body { @apply bg-slate-50 text-slate-900 antialiased; }
 
 :where(a, button, input, select, textarea, summary):focus-visible {
-  outline: 3px solid #0f766e;
+  outline: 3px solid var(--color-focus);
   outline-offset: 2px;
 }
 
@@ -24,6 +26,11 @@ body { @apply bg-slate-50 text-slate-900 antialiased; }
 .field { @apply block min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base text-slate-900; }
 .label { @apply mb-1 block text-sm font-medium text-slate-700; }
 .card { @apply rounded-xl border border-slate-200 bg-white p-4 shadow-sm; }
+
+/* People who ask their device for less motion get none. */
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+}
 
 /* A4 label sheet */
 .label-sheet { display: grid; grid-template-columns: repeat(3, 70mm); grid-auto-rows: 42mm; justify-content: center; }

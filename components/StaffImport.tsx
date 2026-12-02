@@ -1,5 +1,6 @@
 "use client";
 import { useActionState, useState } from "react";
+import { Alert } from "@/components/ui";
 import Link from "next/link";
 import { SubmitButton } from "@/components/SubmitButton";
 import { toCsv } from "@/lib/csv";
@@ -26,7 +27,7 @@ function StaffImportInner({ onClear }: { onClear: () => void }) {
 
   return (
     <div className="space-y-6">
-      {done.stage === "idle" && done.error && <p role="alert" className="rounded-lg bg-red-50 p-3 font-medium text-red-800">{done.error}</p>}
+      {done.stage === "idle" && done.error && <Alert tone="danger">{done.error}</Alert>}
       <form action={previewAction} className="card space-y-3">
         <div>
           <label htmlFor="file" className="label">Spreadsheet (.xlsx or .csv)</label>
@@ -58,7 +59,7 @@ function StaffImportInner({ onClear }: { onClear: () => void }) {
           ) : (
             <>
               {preview.warnings.map((w, k) => (
-                <p key={k} role="status" className="rounded-lg border border-amber-500 bg-amber-50 p-3 text-sm text-amber-900"><strong>Check your IDs:</strong> {w}</p>
+                <Alert key={k} tone="warning" title="Check your IDs">{w}</Alert>
               ))}
               <p><strong>{preview.newCount}</strong> {preview.newCount === 1 ? "person" : "people"} will be added.{preview.rows.length - preview.newCount > 0 && <> <strong>{preview.rows.length - preview.newCount}</strong> already {preview.rows.length - preview.newCount === 1 ? "exists" : "exist"} (same Employee ID) and will be left as they are.</>}</p>
               <div className="overflow-x-auto rounded-lg border border-slate-200">
@@ -117,7 +118,7 @@ function Done({ state, onClear }: { state: Extract<ImportState, { stage: "done" 
           <p className="text-emerald-900">On a QR label or the shared tablet, they enter their own Employee ID (capital letters don&apos;t matter). If an ID is ever shared or leaked, use <strong>Reset PIN</strong> on the Staff page to switch that person to a random PIN.</p>
         </div>
       )}
-      {state.error && <p role="alert" className="rounded-lg bg-red-50 p-3 font-medium text-red-800">{state.error}</p>}
+      {state.error && <Alert tone="danger">{state.error}</Alert>}
       <p className="font-medium">
         {n} {n === 1 ? "person" : "people"} added.
         {state.skipped.length > 0 && ` ${state.skipped.length} skipped because they already existed.`}
