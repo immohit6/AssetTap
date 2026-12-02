@@ -23,9 +23,11 @@ export default async function AssetDetail({ params, searchParams }: { params: Pr
   const sp = await searchParams;
   if (!uuidSchema.safeParse(id).success) notFound();
   const { supabase, facility } = await getManagerContext();
-  const { data: asset } = await supabase.from("asset_board").select("id, name, category, short_code, status, display_status, holder_name").eq("id", id).maybeSingle();
+  const [{ data: asset }, { data: events }] = await Promise.all([
+    supabase.from("asset_board").select("id, name, category, short_code, status, display_status, holder_name").eq("id", id).maybeSingle(),
+    supabase.from("event_log").select("id, type, note, staff_name, by_manager, created_at").eq("asset_id", id).order("created_at", { ascending: false }).limit(15),
+  ]);
   if (!asset) notFound();
-  const { data: events } = await supabase.from("event_log").select("id, type, note, staff_name, by_manager, created_at").eq("asset_id", id).order("created_at", { ascending: false }).limit(15);
   const back = `/manage/assets/${id}`;
   const hidden = (action: string) => (<><input type="hidden" name="assetId" value={id} /><input type="hidden" name="action" value={action} /><input type="hidden" name="returnTo" value={back} /></>);
 

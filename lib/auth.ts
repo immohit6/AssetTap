@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 
@@ -12,14 +13,15 @@ export interface Facility {
 /**
  * The logged-in manager, their organisation and facility. Everything is derived server-side from the
  * session and RLS: no organisation or facility id is ever accepted from the browser.
+ *
+ * Wrapped in React's per-request cache: the layout and the page both call this, and without the cache each
+ * call repeated the same round trips to the database. Row level security only returns facilities the user
+ * belongs to, so no separate membership lookup is needed (the facility carries its org_id).
  */
-export async function getManagerContext() {
+export const getManagerContext = cache(async () => {
   const supabase = await createClient();
   const { data: auth } = await supabase.auth.getUser();
   if (!auth.user) redirect("/login");
-
-  const { data: membership } = await supabase.from("memberships").select("org_id, role").limit(1).maybeSingle();
-  if (!membership) redirect("/onboarding");
 
   const { data: facility } = await supabase
     .from("facilities")
@@ -29,8 +31,17 @@ export async function getManagerContext() {
     .maybeSingle<Facility>();
   if (!facility) redirect("/onboarding");
 
-  return { supabase, user: auth.user, orgId: membership.org_id as string, facility };
-}
+  return { supabase, user: auth.user, orgId: facility.org_id, facility };
+});
+
+export interface PinStatus { failed_15m: number; failed_24h: number; locked: boolean }
+
+/** Wrong-PIN pressure for the manager's facility. Cached per request so the banner and the Staff page share one call. */
+export const getPinStatus = cache(async (): Promise<PinStatus> => {
+  const { supabase, facility } = await getManagerContext();
+  const { data } = await supabase.rpc("facility_pin_status", { p_facility_id: facility.id });
+  return (data ?? { failed_15m: 0, failed_24h: 0, locked: false }) as PinStatus;
+});
 
 /** Friendly message for database errors raised by our manager functions. */
 export function friendlyDbError(message: string | undefined): string {

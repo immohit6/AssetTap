@@ -1,5 +1,6 @@
+import { Suspense } from "react";
 import Link from "next/link";
-import { getManagerContext } from "@/lib/auth";
+import { getManagerContext, getPinStatus } from "@/lib/auth";
 import { logoutAction } from "../auth-actions";
 
 export const dynamic = "force-dynamic";
@@ -14,9 +15,7 @@ const NAV = [
 ];
 
 export default async function ManageLayout({ children }: { children: React.ReactNode }) {
-  const { facility, supabase } = await getManagerContext();
-  const { data: pin } = await supabase.rpc("facility_pin_status", { p_facility_id: facility.id });
-  const locked = Boolean((pin as { locked?: boolean } | null)?.locked);
+  const { facility } = await getManagerContext();
   return (
     <div className="min-h-screen">
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-10 focus:rounded focus:bg-white focus:p-2">Skip to content</a>
@@ -32,15 +31,22 @@ export default async function ManageLayout({ children }: { children: React.React
           {NAV.map((n) => <Link key={n.href} href={n.href} className="whitespace-nowrap rounded-lg px-3 py-2 font-medium text-slate-800 hover:bg-slate-100">{n.label}</Link>)}
         </nav>
       </header>
-      {locked && (
-        <div role="alert" className="no-print border-b-2 border-red-700 bg-red-50">
-          <p className="mx-auto max-w-6xl px-4 py-3 font-medium text-red-900">
-            PIN entry is locked because of too many wrong PIN attempts. Staff can&apos;t collect or return until it clears.{" "}
-            <Link className="underline" href="/manage/staff">Review and unlock</Link>
-          </p>
-        </div>
-      )}
+      {/* Streams in on its own so a slow lookup never holds up the page */}
+      <Suspense fallback={null}><PinLockBanner /></Suspense>
       <main id="main" className="mx-auto max-w-6xl px-4 py-6">{children}</main>
+    </div>
+  );
+}
+
+async function PinLockBanner() {
+  const pin = await getPinStatus();
+  if (!pin.locked) return null;
+  return (
+    <div role="alert" className="no-print border-b-2 border-red-700 bg-red-50">
+      <p className="mx-auto max-w-6xl px-4 py-3 font-medium text-red-900">
+        PIN entry is locked because of too many wrong PIN attempts. Staff can&apos;t collect or return until it clears.{" "}
+        <Link className="underline" href="/manage/staff">Review and unlock</Link>
+      </p>
     </div>
   );
 }

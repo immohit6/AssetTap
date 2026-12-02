@@ -3,7 +3,7 @@ import Link from "next/link";
 import { AddStaffForm, ResetPinForm } from "@/components/ManageForms";
 import { Flash } from "@/components/Flash";
 import { SubmitButton } from "@/components/SubmitButton";
-import { getManagerContext } from "@/lib/auth";
+import { getManagerContext, getPinStatus } from "@/lib/auth";
 import { clearPinLockoutAction, setStaffActiveAction } from "../actions";
 
 export const dynamic = "force-dynamic";
@@ -11,10 +11,12 @@ export const metadata: Metadata = { title: "Staff" };
 
 export default async function StaffPage({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string }> }) {
   const sp = await searchParams;
-  const { supabase, facility } = await getManagerContext();
-  const { data: pinData } = await supabase.rpc("facility_pin_status", { p_facility_id: facility.id });
-  const pin = (pinData ?? { failed_15m: 0, failed_24h: 0, locked: false }) as { failed_15m: number; failed_24h: number; locked: boolean };
-  const { data } = await supabase.from("staff").select("id, display_name, active, employee_ref").order("active", { ascending: false }).order("display_name");
+  const { supabase } = await getManagerContext();
+  // Independent lookups run side by side, not one after the other
+  const [pin, { data }] = await Promise.all([
+    getPinStatus(),
+    supabase.from("staff").select("id, display_name, active, employee_ref").order("active", { ascending: false }).order("display_name"),
+  ]);
   const staff = data ?? [];
   return (
     <>
