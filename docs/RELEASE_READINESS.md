@@ -84,7 +84,7 @@ Separate register in `docs/MARKETING_REVIEW.md` (MK-1 to MK-11). Blocking: MK-1,
 | --- | --- | --- |
 | T-1 | `getManagerContext` assumes one facility (`limit(1)`); one organisation per user | M4.1 |
 | T-2 | ~~Roles identical; no facility scope~~ Fixed in repository (M2.1: four roles, facility grants, `set_member_role`, `set_facility_grant`). Still open: invitations and removing members | M2.3 |
-| T-3 | Lists are unpaginated (PostgREST caps at 1,000 rows silently); CSV export built in memory, capped at 10,000 rows | M3.8 |
+| T-3 | ~~Equipment list unpaginated~~ now searched and paged (M3.8). Still open: the live board, history and staff lists are unpaged; CSV exports are built in memory and capped at 10,000 rows | M5 |
 | T-4 | A staff action costs four round trips (page lookup, action lookup, action, plus the hash lookup); fold the facility lookup into the database call | M2.2 |
 | T-5 | ~~RLS calls a function per row~~ Fixed in repository: policies use uncorrelated `in (select …)` helpers evaluated once per statement. Not yet measured on large data | M2.1 |
 | T-6 | Live board refreshes with a full `router.refresh()` every 30 s per open tab | M5.3 |

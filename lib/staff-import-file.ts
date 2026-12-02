@@ -35,3 +35,6 @@ export async function readStaffFile(file: { name: string; size: number; arrayBuf
   if (!/\.(csv|tsv|txt)$/.test(name)) throw new ImportFileError("Please upload an Excel .xlsx file or a .csv file.");
   return parseDelimited(buf.toString("utf8"));
 }
+
+/** The same safe reader (size limit, zip-bomb guard, formats) for any one-sheet import, such as equipment lists. */
+export const readSheetFile = readStaffFile;

@@ -60,6 +60,8 @@ Also pending (owner approval needed, apply AFTER `20261207000100`): `20261208000
 
 Also pending (owner approval needed, apply AFTER `20261208000100`): `20261209000100_missing.sql`. Adds the `missing` asset status and two manager functions, and replaces `perform_asset_action`.
 
+Also pending (owner approval needed, apply AFTER `20261209000100`): `20261210000100_asset_import_reports.sql`. Adds two indexes on assets, `create_assets_bulk` and `utilisation_report`. Safe and additive.
+
 Never run `supabase/seed.sql` outside a disposable local database (it now refuses unless `assettap.allow_seed=yes` is set and the database holds no real organisations): it creates a demo manager login and uses a known development pepper.
 
 ## 5. Backups and recovery

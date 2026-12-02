@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { assetState, expectNoA11yViolations, idBox, newAsset, newPerson, signIn } from "./support";
+import { assetState, expectNoA11yViolations, newAsset, newPerson, signIn } from "./support";
 
 // Fresh people each time, so runs at different screen sizes never share sign-in counters or hand-overs.
 async function twoColleagues() {
