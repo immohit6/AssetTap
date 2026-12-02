@@ -34,6 +34,7 @@ Status key: **Active** = in force. **Superseded** = replaced (see pointer). **Pe
 | D-019 | Production function region `syd1` in `vercel.json`. | DB calls fell from ~700 ms to ~26 ms (Supabase logs). | **Active.** |
 | D-020 | Migrations applied to hosted projects through the Supabase API. | CLI not available in the sandbox. | **Active, with a caveat:** recorded versions differ from repo filenames; see `docs/DEPLOYMENT.md`. |
 | D-021 | CSP uses `'unsafe-inline'` for scripts/styles. | Next.js inline bootstrap; nonce CSP needs per-request rendering. | **Active, weak.** Nonce-based CSP is a Phase 2/9 item. |
+| D-022 | Browser and accessibility tests use `@playwright/test` 1.63.0 and `@axe-core/playwright` 4.14.1 (dev only, pinned; `playwright-core` pinned with an npm override so only one copy installs). The staff pages run for real (production build) against a throw-away database on real Postgres through a tiny stand-in for Supabase's REST layer (`e2e/stack.mjs`, service-role calls to `public` functions only). | Staff flows are the product's core and need real browser checks for focus, timers and network failure; no cheaper tool gives that. Manager pages need real Supabase sign-in, so they wait for staging (M1.6). | **Active.** Dev-only; nothing ships to users. |
 
 ## Proposed decisions awaiting owner approval (see `docs/MASTER_ROADMAP.md` section 2)
 

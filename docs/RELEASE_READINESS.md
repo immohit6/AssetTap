@@ -19,7 +19,7 @@ Honest status of testing and commercial readiness. Updated at the end of every m
 | Supabase security advisor (production) | no errors; INFO `pin_attempts` has RLS with no policy (intentional); WARN x14 manager functions are SECURITY DEFINER callable by `authenticated` (intentional, each checks membership) |
 | Supabase performance advisor | INFO: 11 composite foreign keys without covering index; 4 unused indexes (irrelevant at current size) |
 
-Coverage gaps (verified): **no browser, end-to-end, accessibility or visual tests exist in the repository** (earlier Playwright runs were scratch scripts outside the repo and are gone); no tests for server actions or pages beyond what the database tests exercise; no Stripe, email or job tests because those features do not exist yet.
+Coverage gaps (verified at baseline; M1.4 has since added staff-flow and public-page browser and accessibility tests in `e2e/`, run with `npm run test:e2e` and `E2E_DATABASE_URL`; manager pages and the PIN sheet screen (B-1) remain untested in a browser until staging exists): no tests for server actions or pages beyond what the database tests exercise; no Stripe, email or job tests because those features do not exist yet.
 
 ## 2. Findings register
 
@@ -84,7 +84,7 @@ Separate register in `docs/MARKETING_REVIEW.md` (MK-1 to MK-11). Blocking: MK-1,
 | T-4 | A staff action costs four round trips (page lookup, action lookup, action, plus the hash lookup); fold the facility lookup into the database call | M2.2 |
 | T-5 | RLS calls a SECURITY DEFINER function per row (cannot inline) | M2.1 |
 | T-6 | Live board refreshes with a full `router.refresh()` every 30 s per open tab | M5.3 |
-| T-7 | No browser/e2e/accessibility tests in the repo | M1.4 |
+| T-7 | ~~No browser/e2e/accessibility tests in the repo~~ Staff flows and public pages done (M1.4); manager pages need staging | M1.6 |
 | T-8 | GitHub Actions pinned by tag, not commit SHA; no secret scanning or CodeQL in CI | M1.5 |
 | T-9 | Six open Dependabot PRs (TypeScript 7 fails CI; `@types/node` 26 mismatches the Node 22 runtime; ESLint 10, `pg`, and two action bumps pass CI) | M1.5 |
 | T-10 | Composite foreign keys lack covering indexes | M1.3 |

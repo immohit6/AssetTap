@@ -75,6 +75,16 @@ TEST_DATABASE_URL=postgres://postgres@127.0.0.1:5432/postgres npm test
 
 It creates and drops its own temporary database and creates the roles `anon`, `authenticated`, `service_role` if missing. Never point it at a shared or production server.
 
+Browser and accessibility tests (Playwright + axe) run the real production build against a throw-away database on the same kind of local Postgres:
+
+```bash
+npm run build
+npx playwright install chromium     # once
+E2E_DATABASE_URL=postgres://postgres@127.0.0.1:5432/postgres npm run test:e2e
+```
+
+They cover the staff QR flow, the shared tablet and the public pages at phone, tablet and desktop sizes. Manager pages need real Supabase sign-in and are not covered yet.
+
 ## How it fits together
 
 - All staff actions call one `SECURITY DEFINER` function, `perform_asset_action`, granted only to `service_role` and called only from server code. In one transaction it does the rate-limit check, resolves the person by PIN, validates state, and writes custody, the event and the asset status.

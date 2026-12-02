@@ -34,5 +34,16 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+      - name: Browser and accessibility tests (real build, real Postgres)
+        run: |
+          npx playwright install --with-deps chromium
+          E2E_DATABASE_URL="$TEST_DATABASE_URL" npm run test:e2e
+      - name: Keep the browser test report if it failed
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: playwright-report
+          retention-days: 7
       - name: Dependency audit (high and critical only)
         run: npm audit --audit-level=high

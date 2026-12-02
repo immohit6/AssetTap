@@ -1,0 +1,137 @@
+/**
+ * Test stack for the browser tests: a throw-away database on a real Postgres server (the repository's own
+ * migrations) plus a tiny stand-in for Supabase's REST layer, so the real, built app can run against it.
+ *
+ *   E2E_DATABASE_URL=postgres://postgres@127.0.0.1:5432/postgres   (a server where creating databases is fine;
+ *                                                                    never a shared or production one)
+ *
+ * It only answers `POST /rest/v1/rpc/<function>` for functions in the `public` schema, as the service role,
+ * which is all the staff pages (QR flow and shared tablet) use. Manager pages need real Supabase sign-in and
+ * are covered once a staging project exists (M1.6).
+ */
+import http from "node:http";
+import { createHash, createHmac, randomBytes } from "node:crypto";
+import { readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import pg from "pg";
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
+const PORT = Number(process.env.E2E_STUB_PORT ?? 54399);
+const PEPPER = "e2e-pepper-0123456789abcdef0123456789";
+const baseUrl = process.env.E2E_DATABASE_URL;
+if (!baseUrl) {
+  console.error("Set E2E_DATABASE_URL to a Postgres server where creating a throw-away database is fine.");
+  process.exit(1);
+}
+
+const hash = (facilityId, credential) => createHmac("sha256", PEPPER).update(`${facilityId}:${credential.toLowerCase()}`).digest("hex");
+const sha256 = (s) => createHash("sha256").update(s).digest("hex");
+
+const dbName = `assettap_e2e_${randomBytes(4).toString("hex")}`;
+const admin = new pg.Client({ connectionString: baseUrl });
+await admin.connect();
+await admin.query(`create database ${dbName}`);
+const u = new URL(baseUrl);
+u.pathname = `/${dbName}`;
+const pool = new pg.Pool({ connectionString: u.toString(), max: 10 });
+pool.on("error", () => {});
+
+await pool.query(readFileSync(join(ROOT, "tests/db/bootstrap.sql"), "utf8"));
+const dir = join(ROOT, "supabase/migrations");
+for (const f of readdirSync(dir).filter((x) => x.endsWith(".sql")).sort()) await pool.query(readFileSync(join(dir, f), "utf8"));
+
+const one = async (sql, p = []) => (await pool.query(sql, p)).rows[0];
+const orgId = (await one(`insert into public.organizations (name) values ('E2E Aged Care') returning id`)).id;
+const facilityId = (await one(`insert into public.facilities (org_id, name, timezone) values ($1, 'Sunrise Lodge', 'Australia/Melbourne') returning id`, [orgId])).id;
+const PEOPLE = { alice: ["Alice Nguyen", "alice0001"], bob: ["Bob Smith", "bob00002"] };
+const staff = {};
+for (const [k, [name, credential]] of Object.entries(PEOPLE)) {
+  await pool.query(`insert into public.staff (org_id, facility_id, display_name, employee_ref, pin_hash) values ($1,$2,$3,$4,$5)`, [orgId, facilityId, name, credential, hash(facilityId, credential)]);
+  staff[k] = { name, credential };
+}
+const kioskId = (await one(`insert into public.kiosks (org_id, facility_id, name) values ($1,$2,'Ward tablet') returning id`, [orgId, facilityId])).id;
+const kioskToken = randomBytes(32).toString("hex");
+await pool.query(`update public.kiosks set token_hash = $2, enrolled_at = now() where id = $1`, [kioskId, sha256(kioskToken)]);
+
+let n = 0;
+async function newAsset(name) {
+  n += 1;
+  const code = `E2E${String(Date.now() % 1_000_000).padStart(6, "0")}${n}`.slice(0, 12);
+  return one(`insert into public.assets (org_id, facility_id, name, short_code, qr_token) values ($1,$2,$3,$4, public._new_qr_token()) returning id, qr_token as qr`, [orgId, facilityId, name, code]);
+}
+
+writeFileSync(join(ROOT, "e2e/.fixture.json"), JSON.stringify({ facilityId, staff, kioskToken, pepper: PEPPER }, null, 2));
+
+const sigCache = new Map();
+async function signature(fn) {
+  if (!sigCache.has(fn)) {
+    const r = await pool.query(
+      `select p.proargnames as names, array(select format_type(t, null) from unnest(p.proargtypes) t) as types
+         from pg_proc p join pg_namespace s on s.oid = p.pronamespace where s.nspname = 'public' and p.proname = $1 limit 1`, [fn]);
+    sigCache.set(fn, r.rows[0] ?? null);
+  }
+  return sigCache.get(fn);
+}
+
+async function rpc(fn, body) {
+  if (!/^[a-z_][a-z0-9_]*$/.test(fn)) return [404, { message: "not found" }];
+  const sig = await signature(fn);
+  if (!sig) return [404, { message: "not found" }];
+  const args = sig.names.map((name, i) => {
+    const t = sig.types[i];
+    return `${name} => ${t === "jsonb" ? `($1::jsonb->'${name}')` : `($1::jsonb->>'${name}')::${t}`}`;
+  }).join(", ");
+  const c = await pool.connect();
+  try {
+    await c.query("begin");
+    await c.query("set local role service_role");
+    const r = await c.query(`select to_jsonb(public.${fn}(${args})) as r`, [JSON.stringify(body)]);
+    await c.query("commit");
+    return [200, r.rows[0].r];
+  } catch (e) {
+    await c.query("rollback").catch(() => {});
+    return [400, { code: e.code, message: e.message }];
+  } finally { c.release(); }
+}
+
+const readBody = (req) => new Promise((res) => { let b = ""; req.on("data", (d) => (b += d)); req.on("end", () => res(b)); });
+const send = (res, code, obj) => { res.writeHead(code, { "content-type": "application/json" }); res.end(JSON.stringify(obj)); };
+
+const server = http.createServer(async (req, res) => {
+  try {
+    const url = new URL(req.url, "http://x");
+    if (req.method === "GET" && url.pathname === "/__health") return send(res, 200, { ok: true });
+    // Test-only helpers (this server only ever runs beside the tests).
+    if (req.method === "POST" && url.pathname === "/__asset") {
+      const { name } = JSON.parse((await readBody(req)) || "{}");
+      return send(res, 200, await newAsset(String(name ?? "Test phone").slice(0, 100)));
+    }
+    if (req.method === "GET" && url.pathname === "/__asset") {
+      const r = await one(
+        `select a.status, (select count(*)::int from public.custody c where c.asset_id = a.id and c.returned_at is null) as open,
+                coalesce((select json_agg(e.type order by e.created_at, e.id) from public.asset_events e where e.asset_id = a.id), '[]') as events
+           from public.assets a where a.id = $1`, [url.searchParams.get("id")]);
+      return send(res, 200, r);
+    }
+    const m = /^\/rest\/v1\/rpc\/([a-z_0-9]+)$/.exec(url.pathname);
+    if (req.method === "POST" && m) {
+      const [code, body] = await rpc(m[1], JSON.parse((await readBody(req)) || "{}"));
+      return send(res, code, body);
+    }
+    return send(res, 404, { message: "not found" });
+  } catch (e) {
+    return send(res, 500, { message: String(e?.message ?? e) });
+  }
+});
+server.listen(PORT, "127.0.0.1", () => console.log(`e2e stack ready on ${PORT} (database ${dbName})`));
+
+async function stop() {
+  server.close();
+  await pool.end().catch(() => {});
+  await admin.query(`drop database if exists ${dbName} with (force)`).catch(() => {});
+  await admin.end().catch(() => {});
+  process.exit(0);
+}
+process.on("SIGTERM", stop);
+process.on("SIGINT", stop);
