@@ -101,3 +101,7 @@ Operational notes: the migrations were applied through the Supabase API, not the
 ## Next (after this PR)
 
 Stripe test-mode subscriptions with server-side plan limits, custody transfers, overdue email alerts, multi-facility switching, platform owner dashboard, staging on Vercel after approval.
+
+## Marketing website branch (2 Dec 2026)
+
+Premium forest-green/ivory public homepage, fictional interactive custody demo, pricing preview and existing account navigation. Styles scoped to marketing components using existing Tailwind; no new dependencies. Billing contract in docs/MARKETING_BILLING_HANDOFF.md; no checkout or live payments. Full build, lint, tests and browser review still required. No production changes. Coordinate merge with parallel application development.

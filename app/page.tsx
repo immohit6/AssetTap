@@ -1,79 +1,55 @@
 import Link from "next/link";
-import { CONTACT_EMAIL, SITE_NAME, TAGLINE } from "@/lib/site";
+import { Header, Footer, primary, secondary, frame } from "@/components/marketing/Chrome";
+import ProductDemo from "@/components/marketing/ProductDemo";
 
-const steps = [
-  { n: "1", title: "Scan", body: "Every phone, radio, key or tablet wears a QR label. Scan it with any phone camera, or tap the item on the shared ward tablet." },
-  { n: "2", title: "Collect", body: "Enter your own 6-digit PIN and tap Collect. No app to install, no password to remember. It takes about ten seconds." },
-  { n: "3", title: "Return", body: "At the end of the shift, scan again and tap Return. If something is broken, report the fault and it can't be handed out until a manager clears it." },
+const features = [
+  { n:"01", title:"Know who has what.", text:"See which items are available, checked out, overdue or faulty. Find the recorded holder without chasing an entire shift." },
+  { n:"02", title:"Make every handback count.", text:"A simple collect-and-return workflow records equipment movements and timestamps in one searchable history." },
+  { n:"03", title:"Keep equipment ready.", text:"Report a fault at the point of use. Managers can review and clear faults before the equipment is collected again." },
+  { n:"04", title:"Get set up, not bogged down.", text:"Import staff, print equipment QR labels and offer a shared tablet kiosk for teams without personal phones." },
 ];
-
+const steps = [
+  ["01", "Label your equipment", "Create assets, print their individual QR labels and attach them to shared items."],
+  ["02", "Scan and collect", "Staff scan the label or use a shared kiosk, verify their identity and collect an available item."],
+  ["03", "Return with confidence", "Staff return the item when finished. Managers can review the equipment history and overdue flags."],
+];
+const industries = [
+  ["Aged care", "Shift phones, shared tablets and radios", "Initial pilot focus"],
+  ["Security", "Radios, keys and shared devices", "Potential use case"],
+  ["Warehousing", "Handheld scanners and equipment", "Potential use case"],
+  ["Trades", "Shared tools and work devices", "Potential use case"],
+];
 export default function Home() {
-  return (
-    <div className="flex min-h-screen flex-col">
-      <header className="mx-auto flex w-full max-w-5xl items-center justify-between px-4 py-4">
-        <span className="text-xl font-bold text-brand-700">{SITE_NAME}</span>
-        <nav aria-label="Account" className="flex items-center gap-2">
-          <Link href="/login" className="btn btn-secondary">Manager log in</Link>
-        </nav>
-      </header>
-
-      <main id="main" className="flex-1">
-        <section className="mx-auto max-w-5xl px-4 py-12 text-center sm:py-20">
-          <h1 className="text-4xl font-extrabold tracking-tight text-brand-900 sm:text-6xl">{TAGLINE}</h1>
-          <p className="mx-auto mt-5 max-w-2xl text-lg text-slate-700">
-            Know who has the phone, the radio or the medication room key, on every shift. Built for Australian residential aged care.
-          </p>
-          <div className="mt-8 flex flex-wrap justify-center gap-3">
-            <a href={`mailto:${CONTACT_EMAIL}?subject=AssetTap%20pilot`} className="btn btn-primary">Ask about the pilot</a>
-            <Link href="/signup" className="btn btn-secondary">Manager sign up</Link>
+  return <div className="min-h-screen bg-[#fbfcf8] text-[#183b2e]">
+    <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:bg-white focus:p-3">Skip to content</a>
+    <Header/>
+    <main id="main">
+      <section className="relative overflow-hidden border-b border-[#dce5dc] bg-[radial-gradient(ellipse_at_top_right,#e2eee0_0%,#fbfcf8_55%)]">
+        <div className={frame + " grid items-center gap-12 py-16 sm:py-24 lg:grid-cols-[0.9fr_1.1fr] lg:gap-16 lg:py-28"}>
+          <div>
+            <p className="mb-6 inline-flex items-center gap-2 rounded-full border border-[#cdddcf] bg-white/70 px-3 py-1.5 text-xs font-semibold tracking-wide text-[#34654d]"><span className="h-2 w-2 rounded-full bg-[#438367]" aria-hidden="true"/> BUILT FOR SHARED EQUIPMENT</p>
+            <h1 className="text-[clamp(3rem,6vw,5.5rem)] font-semibold leading-[0.99] tracking-[-0.075em] text-[#123f37]">Know who<br className="hidden sm:block"/> has what.<br/><span className="text-[#56816a]">Every shift.</span></h1>
+            <p className="mt-7 max-w-lg text-lg leading-relaxed text-[#52685b]">Stop chasing phones, keys, radios and tablets. AssetTap gives shift-based teams one simple way to collect, track and return shared equipment.</p>
+            <div className="mt-8 flex flex-wrap gap-3"><Link href="/signup" className={primary}>Get started <span aria-hidden="true" className="ml-3">↗</span></Link><a href="#demo" className={secondary}>Try the demo <span aria-hidden="true" className="ml-3">↓</span></a></div>
+            <p className="mt-5 text-sm text-[#52685b]">No staff app download. No separate staff account.</p>
           </div>
-        </section>
-
-        <section aria-labelledby="how" className="bg-white py-12">
-          <div className="mx-auto max-w-5xl px-4">
-            <h2 id="how" className="text-center text-2xl font-bold">How it works</h2>
-            <ol className="mt-8 grid gap-4 sm:grid-cols-3">
-              {steps.map((s) => (
-                <li key={s.n} className="card">
-                  <span aria-hidden className="flex h-9 w-9 items-center justify-center rounded-full bg-brand-100 font-bold text-brand-700">{s.n}</span>
-                  <h3 className="mt-3 text-lg font-semibold">{s.title}</h3>
-                  <p className="mt-1 text-slate-700">{s.body}</p>
-                </li>
-              ))}
-            </ol>
-          </div>
-        </section>
-
-        <section aria-labelledby="managers" className="mx-auto max-w-5xl px-4 py-12">
-          <h2 id="managers" className="text-2xl font-bold">For the manager</h2>
-          <ul className="mt-4 grid gap-3 text-slate-700 sm:grid-cols-2">
-            <li className="card">A live board of every item: available, checked out, overdue or faulty, and who has it.</li>
-            <li className="card">Printable QR labels, a full history you can filter and export, and a PIN for every staff member.</li>
-            <li className="card">Overdue flags based on your own threshold, shown in your local time.</li>
-            <li className="card">An optional shared tablet for the ward, set up with a one-time link you can switch off at any time.</li>
-          </ul>
-        </section>
-
-        <section aria-labelledby="pricing" className="bg-white py-12">
-          <div className="mx-auto max-w-md px-4 text-center">
-            <h2 id="pricing" className="text-2xl font-bold">Pricing</h2>
-            <div className="card mt-4">
-              <p className="text-2xl font-bold text-brand-700">Pilot: contact us</p>
-              <p className="mt-2 text-slate-700">We are working with a small number of care homes. Get in touch and we will set you up.</p>
-              <a className="btn btn-primary mt-4" href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>
-            </div>
-          </div>
-        </section>
-      </main>
-
-      <footer className="border-t border-slate-200 bg-slate-100 py-6 text-center text-sm text-slate-600">
-        <p>
-          <a className="underline" href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>
-          {" · "}<Link className="underline" href="/privacy">Privacy (draft)</Link>
-          {" · "}<Link className="underline" href="/terms">Terms (draft)</Link>
-        </p>
-        <p className="mt-1">© {new Date().getFullYear()} {SITE_NAME}</p>
-      </footer>
-    </div>
-  );
+          <div id="demo" className="min-w-0 scroll-mt-6"><ProductDemo/></div>
+        </div>
+      </section>
+      <div className="border-b border-[#dce5dc] bg-white"><div className={frame + " grid gap-4 py-6 text-sm font-semibold text-[#40584d] sm:grid-cols-3 sm:text-center"}><p>01 / Scan or use a shared kiosk</p><p>02 / Record custody at collection</p><p>03 / See equipment status in one place</p></div></div>
+      <section id="product" className={frame + " scroll-mt-6 py-16 sm:py-24"}>
+        <p className="text-xs font-bold uppercase tracking-[0.17em] text-[#56816a]">The product</p>
+        <h2 className="mt-4 max-w-3xl text-4xl font-semibold leading-tight tracking-[-0.05em] sm:text-5xl">Less searching.<br/>More time for the work that matters.</h2>
+        <div className="mt-10 grid gap-4 sm:grid-cols-2">{features.map(f=><article key={f.n} className="rounded-2xl border border-[#dce5dc] bg-white p-6 sm:p-8"><p className="text-xs font-semibold tracking-widest text-[#56816a]">{f.n} /</p><h3 className="mt-8 text-2xl font-semibold tracking-tight">{f.title}</h3><p className="mt-3 max-w-md leading-relaxed text-[#52685b]">{f.text}</p></article>)}</div>
+      </section>
+      <section id="how-it-works" className="scroll-mt-6 bg-[#123f37] text-[#f5f8f1]">
+        <div className={frame + " py-16 sm:py-24"}><p className="text-xs font-bold uppercase tracking-[0.17em] text-[#b7d7bf]">How it works</p><h2 className="mt-4 text-4xl font-semibold tracking-[-0.05em] sm:text-5xl">Scan. Collect. Return.</h2>
+          <div className="mt-12 grid gap-8 md:grid-cols-3">{steps.map(([n,title,text])=><article key={n} className="border-t border-[#6c9580] pt-5"><p className="text-sm font-semibold text-[#b7d7bf]">{n}</p><h3 className="mt-5 text-2xl font-semibold tracking-tight">{title}</h3><p className="mt-3 leading-relaxed text-[#d5e6d9]">{text}</p></article>)}</div>
+        </div>
+      </section>
+      <section id="industries" className={frame + " scroll-mt-6 py-16 sm:py-24"}><p className="text-xs font-bold uppercase tracking-[0.17em] text-[#56816a]">Made for real workplaces</p><h2 className="mt-4 text-4xl font-semibold tracking-[-0.05em] sm:text-5xl">Equipment moves. Accountability should follow.</h2><p className="mt-4 max-w-2xl leading-relaxed text-[#52685b]">Starting with Australian residential aged care, AssetTap is designed around shared equipment rather than one particular device.</p><div className="mt-9 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{industries.map(([name,text,status])=><article key={name} className="rounded-2xl border border-[#dce5dc] bg-white p-6"><p className="text-xs font-semibold text-[#56816a]">{status}</p><h3 className="mt-5 text-xl font-semibold">{name}</h3><p className="mt-2 text-sm leading-relaxed text-[#52685b]">{text}</p></article>)}</div></section>
+      <section className={frame + " pb-16 sm:pb-24"}><div className="grid items-center gap-6 rounded-[28px] bg-[#e6eee2] p-7 sm:p-12 md:grid-cols-[1fr_auto]"><div><p className="text-xs font-bold uppercase tracking-widest text-[#56816a]">Get started</p><h2 className="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">Make your next shift simpler.</h2><p className="mt-3 max-w-xl text-[#52685b]">Explore the pilot account flow or see the proposed subscription options. Payments are not yet enabled.</p></div><div className="flex flex-wrap gap-3"><Link href="/signup" className={primary}>Create an account</Link><Link href="/pricing" className={secondary}>View pricing</Link></div></div></section>
+    </main>
+    <Footer/>
+  </div>;
 }
