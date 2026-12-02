@@ -32,6 +32,8 @@ TEST_DATABASE_URL=postgres://postgres@127.0.0.1:5432/postgres npm test   # adds 
 npm run build         # also runs the secret scan (prebuild)
 ```
 
+**Do not run `next dev` in the main checkout.** Next 16 appends a block of agent rules to `AGENTS.md` on startup. Use `npm run build && npx next start`, or run `next dev` inside a throwaway worktree; if `AGENTS.md` shows as modified, `git checkout -- AGENTS.md` before committing. Also stop any old `next start` (`pkill -f next-server`) before rebuilding, or the old server keeps the port and serves stale files.
+
 Real Postgres for the concurrency suite: a throw-away local server (Postgres 14+ with `pgcrypto`). It creates and drops its own database. Never point `TEST_DATABASE_URL` at a shared or production server. CI runs it against a `postgres:16` service.
 
 Node >= 22.12. TypeScript is pinned to 5.9.x on purpose (7.x is a rewrite; Dependabot PR fails CI). `@types/node` stays on the 22 line to match the runtime.

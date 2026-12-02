@@ -27,6 +27,8 @@ Single source of truth for "what is done, what is next, what is blocked". Update
 | Production database reviewed read-only (Sydney, healthy, RLS on all tables; plan tier and backups could not be verified) | `docs/DEPLOYMENT.md` |
 | Two independent read-only reviews (SQL and application code); every claim cross-checked against the code | findings register |
 | Conflicting documentation identified and reconciled | this commit |
+| Marketing website branch (draft PR #9) reviewed in an isolated worktree: lint pass, **typecheck and production build fail (MK-1)**, 167 existing tests pass, 12 browser checks failed on the branch as committed, 4 accessibility scans pass with the proposed fixes; Vercel's own preview for the PR also failed | `docs/MARKETING_REVIEW.md` |
+| Billing architecture designed against the marketing contract (design only; nothing implemented) | `docs/BILLING_ARCHITECTURE.md` |
 | Memory documents created: `CLAUDE.md`, `ARCHITECTURE`, `MASTER_ROADMAP`, `PROGRESS`, `DECISION_LOG`, `RELEASE_READINESS`, `DEPLOYMENT` | this branch |
 
 ## Next (after the owner approves the plan)
@@ -50,6 +52,7 @@ Wave A, in this order: **M1.3** database integrity patch (migration 0005, failin
 | O-11 | Condition-photo policy | M3.6 |
 | O-12 | Custom production domain (before printing real labels) | M9 |
 | O-13 | Legal review | go-live |
+| O-14 | Marketing site: fix MK-1 to MK-3 on `feat/marketing-website`, decide plan limits and GST wording, optionally allow a Vercel preview of a fixed copy | marketing merge, M5.8 |
 
 ## Environment notes for the next session
 

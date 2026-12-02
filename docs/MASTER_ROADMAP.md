@@ -39,6 +39,7 @@ I will make routine technical decisions myself and log them. These need you, bec
 | O-10 | **Pricing assumptions** for plans and limits. I will build configurable plans with clearly labelled placeholder values | Decide before launch, not before building | final plan table only |
 | O-11 | **Condition photos policy**: optional per facility, off by default | Approve (D-P8) | M3.6 |
 | O-12 | **Custom production domain** | Buy before printing any real QR labels | M9, real label printing |
+| O-14 | **Marketing website (draft PR #9).** Author fixes MK-1 (build-breaking type error), MK-2 (contrast), MK-3 (heading) on that branch, then it merges first; decide plan limits and GST wording (MK-5); allow a Vercel preview deployment of a fixed copy if you want a clickable preview | Recommend: fix, then merge before Wave E | M5.8, M6.2 |
 | O-13 | **Legal review** of privacy policy, terms, data-breach procedure by an Australian lawyer | Engage before first paying customer | go-live |
 
 Design proposals that need your explicit nod because they change security behaviour are in `docs/DECISION_LOG.md` (D-P1 credential redesign, D-P2 roles, D-P5 jobs, D-P7 billing). I will not change production access controls until you approve them.
@@ -132,6 +133,7 @@ All of Phase 3 preserves: one transaction per action, idempotency keys, row lock
 | M5.4 | Guided onboarding wizard; search, filters and reporting polish | M4.1 | M |
 | M5.5 | Printable branded QR labels (logo, colours, formats) | M3.8 | S |
 | M5.6 | Isolated fictional demo environment (separate data, scheduled reset, no real email) | M1.6 | M |
+| M5.8 | **Marketing site integration:** merge the reviewed marketing branch (after MK-1 to MK-3), adopt shared design tokens so the jump from marketing pages to `/login`, `/signup` and `/manage` is seamless, replace `components/marketing/plans.ts` with an adapter over the shared plan registry, real contact path, Open Graph metadata, Playwright tests for the demo and pricing toggle, demo gets a simulated sign-in step so it matches the real flow | M5.1, M6.2, M1.4 | S-M |
 | M5.7 | Accessibility and responsive audit (axe, manual keyboard and screen-reader pass, phone/tablet/desktop) | M5.1 to M5.5 | M |
 
 ## 10. Phase 6: Commercial SaaS infrastructure
@@ -139,7 +141,7 @@ All of Phase 3 preserves: one transaction per action, idempotency keys, row lock
 | ID | Deliverable | Depends | Proof | Size |
 | --- | --- | --- | --- | --- |
 | M6.1 | **Platform admin foundation:** separate `platform_admins` table, separate `/platform` route group, MFA required, server-only service-role use after an admin check, platform audit log | M2.1, M2.3 | auth tests: tenants can never reach it | L |
-| M6.2 | **Plans and entitlements:** configurable `plans` (assumptions documented), `subscriptions`, limits enforced in database functions (facilities, assets, staff); **returns are never blocked** | M2.1 | limit tests; expired/suspended org can still return | M |
+| M6.2 | **Plans and entitlements** (design in `docs/BILLING_ARCHITECTURE.md`; plan keys and intervals shared with the marketing site): configurable `plans` (assumptions documented), `subscriptions`, limits enforced in database functions (facilities, assets, staff); **returns are never blocked** | M2.1 | limit tests; expired/suspended org can still return | M |
 | M6.3 | **Stripe test mode:** products/prices, Checkout, free trials, billing portal, signature-verified idempotent webhooks (`stripe_events`), payment-failure states, cancellation, billing event history | M6.2, M1.6, O-8 | lifecycle tests with Stripe test clocks/CLI; replay and out-of-order webhook tests | XL |
 | M6.4 | **Platform owner dashboard:** customers, facilities, asset counts, trials, revenue metrics, onboarding status, suspension/reactivation, support requests, platform health, audited admin actions | M6.1 to M6.3, M6.5 | access and audit tests | L |
 | M6.5 | Support requests (in-app form → table → email) | M7.1 | delivery test | S |

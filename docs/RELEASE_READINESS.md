@@ -62,6 +62,10 @@ Verification: **V** = verified by me in the code or data; **R** = reported by an
 | B-9 | Low | Sign-up confirmation email returns to `/login` without exchanging the code, so people must log in again | R | M2.3 |
 | B-10 | Med | Deactivated staff keep open custody; items stay checked out until a manager force-returns | K | M2.2 |
 
+### Marketing website branch (draft PR #9)
+
+Separate register in `docs/MARKETING_REVIEW.md` (MK-1 to MK-11). Blocking: MK-1, the production build fails on a strict-TypeScript error; Vercel's preview deployment and the PR's CI check both failed for it.
+
 ### Technical debt
 
 | ID | Finding | Fix |
