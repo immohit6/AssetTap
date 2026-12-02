@@ -3,7 +3,7 @@ import { Flash } from "@/components/Flash";
 import { SubmitButton } from "@/components/SubmitButton";
 import { Alert, Card, PageHeader } from "@/components/ui";
 import { getManagerContext } from "@/lib/auth";
-import { saveRulesAction } from "../actions";
+import { saveAlertSettingsAction, saveNotificationPrefsAction, saveRulesAction } from "../actions";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Settings" };
@@ -16,6 +16,8 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   const { data } = await supabase.from("shifts").select("name, starts_at, ends_at").order("starts_at");
   const shifts = (data ?? []).map((s) => ({ name: String(s.name), start: String(s.starts_at).slice(0, 5), end: String(s.ends_at).slice(0, 5) }));
   const canEdit = can("manage_shifts");
+  const { data: prefRows } = await supabase.from("notification_prefs").select("kind, enabled");
+  const pref = (kind: string) => (prefRows ?? []).find((p) => p.kind === kind)?.enabled ?? true;
 
   return (
     <>
@@ -52,6 +54,28 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
             <p className="mt-2 text-sm text-slate-600">Columns: name, starts, ends. Changing these only affects equipment collected from now on.</p>
           </fieldset>
           {canEdit && <SubmitButton pendingText="Saving…">Save rules</SubmitButton>}
+        </form>
+      </Card>
+
+      <Card title="Alerts by email" className="mt-6">
+        <Alert tone="warning" className="mb-3">Alerts are prepared and queued, but <strong>no emails are sent yet</strong>: sending starts once an email service is connected to AssetTap. Turning this on now means alerts are ready the day it is.</Alert>
+        {!canEdit && <Alert tone="info" className="mb-3">Your role can see these settings but not change them.</Alert>}
+        <form action={saveAlertSettingsAction} className="space-y-3">
+          <fieldset className="space-y-3" disabled={!canEdit}>
+            <label className="flex items-start gap-2"><input type="checkbox" name="enabled" defaultChecked={facility.alerts_enabled} className="mt-1.5 h-4 w-4" />
+              <span><strong>Tell managers when equipment is overdue or a fault is reported.</strong> Owners and administrators, and facility managers for their own facility, are told once per item.</span></label>
+            <div className="max-w-xs"><label htmlFor="escalate" className="label">Tell the owners too if it is still out after (minutes)</label>
+              <input id="escalate" name="escalate" type="number" min={5} max={10080} required defaultValue={facility.escalate_after_minutes} className="field" /></div>
+          </fieldset>
+          {canEdit && <SubmitButton pendingText="Saving…">Save alert settings</SubmitButton>}
+        </form>
+      </Card>
+
+      <Card title="Your own email choices" className="mt-6">
+        <form action={saveNotificationPrefsAction} className="space-y-3">
+          <label className="flex items-center gap-2"><input type="checkbox" name="overdue" defaultChecked={pref("overdue")} className="h-4 w-4" /> Overdue equipment</label>
+          <label className="flex items-center gap-2"><input type="checkbox" name="fault" defaultChecked={pref("fault")} className="h-4 w-4" /> Fault reports</label>
+          <SubmitButton pendingText="Saving…">Save my choices</SubmitButton>
         </form>
       </Card>
     </>

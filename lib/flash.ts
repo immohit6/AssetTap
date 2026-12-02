@@ -16,6 +16,8 @@ export const OK_MESSAGES = {
   item_missing: "Marked as missing. Staff cannot collect it until it is found.",
   item_recovered: "Recorded as found.",
   item_moved: "Item moved to the chosen person. Any waiting hand-over was cancelled.",
+  alerts_saved: "Alert settings saved.",
+  prefs_saved: "Your email choices were saved.",
   rules_saved: "Saved. New collections use these rules; equipment already out keeps its due time.",
 } as const;
 

@@ -1,0 +1,23 @@
+import "server-only";
+import { adminClient } from "@/lib/supabase/admin";
+import type { Outbox } from "./drain";
+import type { QueuedNotification } from "./templates";
+
+/** The real queue: the two worker functions and the alert sweep, called with the server-only service role. */
+export const dbOutbox: Outbox = {
+  async claim(limit, now) {
+    const { data, error } = await adminClient().rpc("claim_notifications", { p_limit: limit, p_now: now.toISOString() });
+    if (error) throw new Error("claim_notifications failed");
+    return (data ?? []) as QueuedNotification[];
+  },
+  async complete(id, ok, err, now) {
+    const { error } = await adminClient().rpc("complete_notification", { p_id: id, p_ok: ok, p_error: err, p_now: now.toISOString() });
+    if (error) throw new Error("complete_notification failed");
+  },
+};
+
+export async function sweepAlerts(now: Date) {
+  const { data, error } = await adminClient().rpc("sweep_alerts", { p_now: now.toISOString() });
+  if (error) throw new Error("sweep_alerts failed");
+  return data as { overdue: number; escalated: number; faults: number };
+}

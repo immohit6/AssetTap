@@ -6,6 +6,8 @@ const schema = z.object({
   NEXT_PUBLIC_SUPABASE_ANON_KEY: z.string().min(1),
   SUPABASE_SERVICE_ROLE_KEY: z.string().min(1),
   PIN_PEPPER: z.string().min(16, "PIN_PEPPER must be at least 16 characters"),
+  /** Shared secret for scheduled jobs (at least 32 random characters). Without it the job routes refuse everyone. */
+  CRON_SECRET: z.string().min(32).optional(),
   APP_URL: z.string().url().transform((u) => u.replace(/\/+$/, "")),
 });
 

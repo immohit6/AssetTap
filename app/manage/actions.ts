@@ -205,6 +205,27 @@ export async function managerTransferAction(formData: FormData) {
   backOk(back, "item_moved");
 }
 
+// --------------------------------------------------------------- alerts
+
+export async function saveAlertSettingsAction(formData: FormData) {
+  const minutes = z.coerce.number().int().min(5).max(10080).safeParse(formData.get("escalate"));
+  if (!minutes.success) backError("/manage/settings", "rules_invalid");
+  const { supabase, facility } = await getManagerContext();
+  const { error } = await supabase.rpc("set_alert_settings", { p_facility_id: facility.id, p_enabled: formData.get("enabled") === "on", p_escalate_minutes: minutes.data! });
+  if (error) backError("/manage/settings", errorCodeFromDb(error.message));
+  revalidatePath("/manage", "layout");
+  backOk("/manage/settings", "alerts_saved");
+}
+
+export async function saveNotificationPrefsAction(formData: FormData) {
+  const { supabase } = await getManagerContext();
+  for (const kind of ["overdue", "fault"] as const) {
+    const { error } = await supabase.rpc("set_notification_pref", { p_kind: kind, p_enabled: formData.get(kind) === "on" });
+    if (error) backError("/manage/settings", errorCodeFromDb(error.message));
+  }
+  backOk("/manage/settings", "prefs_saved");
+}
+
 // ----------------------------------------------------------- shifts and due times
 
 const rulesSchema = z.object({

@@ -223,4 +223,46 @@ suite("real Postgres: concurrent staff actions", () => {
     }
     expect((await one(`select count(*)::int n from public.custody where returned_at < checked_out_at`)).n).toBe(0);
   });
+
+  it("notifications: eight workers claiming at once never receive the same message, and none is lost", async () => {
+    await pool.query(`delete from public.notification_outbox`);
+    const owner = "eeeeeeee-0000-4000-8000-00000000000e";
+    await pool.query(`insert into public.memberships (user_id, org_id, role) values ($1, $2, 'owner') on conflict do nothing`, [owner, orgId]);
+    await pool.query(`insert into public.notification_outbox (org_id, facility_id, kind, dedupe_key, recipient_user_id, recipient_email, payload, next_attempt_at)
+                      select $1, $2, 'fault', 'conc:' || g, $3, 'e@example.test', '{}'::jsonb, '2026-01-01T00:00:00Z' from generate_series(1, 200) g`, [orgId, facilityId, owner]);
+    const claims = await Promise.all(Array.from({ length: 8 }, async () => {
+      const c = await pool.connect();
+      try {
+        await c.query("begin"); await c.query("set local role service_role");
+        const r = await c.query(`select id from public.claim_notifications(50, '2026-06-01T00:00:00Z')`);
+        await c.query("commit");
+        return r.rows.map((x) => x.id as string);
+      } catch (e) { await c.query("rollback").catch(() => {}); throw e; } finally { c.release(); }
+    }));
+    const all = claims.flat();
+    expect(all).toHaveLength(200);
+    expect(new Set(all).size).toBe(200);
+    expect((await one(`select count(*)::int n from public.notification_outbox where status = 'sending' and attempts = 1`)).n).toBe(200);
+  });
+
+  it("alerts: parallel sweeps queue each alert once per person", async () => {
+    await pool.query(`delete from public.notification_outbox`);
+    await pool.query(`insert into public.memberships (user_id, org_id, role) values ('eeeeeeee-0000-4000-8000-00000000000e', $1, 'owner') on conflict do nothing`, [orgId]);
+    await pool.query(`update public.facilities set alerts_enabled = true, grace_minutes = 0 where id = $1`, [facilityId]);
+    await pool.query(`update public.custody set returned_at = now() where returned_at is null and asset_id in ($1, $2)`, [assets[0]!.id, assets[1]!.id]);
+    await pool.query(`update public.assets set status = 'available' where id in ($1, $2)`, [assets[0]!.id, assets[1]!.id]);
+    for (const [i, asset] of [assets[0]!, assets[1]!].entries()) {
+      expect((await act({ pin: staff[18 + i]!.pin, qr: asset.qr, source: `src:sweep${i}` })).ok).toBe(true);
+    }
+    await pool.query(`update public.custody set due_at = '2026-01-01T00:00:00Z' where returned_at is null and asset_id in ($1, $2)`, [assets[0]!.id, assets[1]!.id]);
+    await Promise.all(Array.from({ length: 6 }, async () => {
+      const c = await pool.connect();
+      try { await c.query("begin"); await c.query("set local role service_role"); await c.query(`select public.sweep_alerts('2026-06-01T00:00:00Z')`); await c.query("commit"); }
+      catch (e) { await c.query("rollback").catch(() => {}); throw e; } finally { c.release(); }
+    }));
+    const dup = await one(`select count(*)::int n from (select dedupe_key, recipient_user_id from public.notification_outbox group by 1, 2 having count(*) > 1) x`);
+    expect(dup.n).toBe(0);
+    const total = await one(`select count(*)::int n from public.notification_outbox where kind like 'overdue%'`);
+    expect(total.n).toBeGreaterThan(0);
+  });
 });

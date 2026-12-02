@@ -62,6 +62,8 @@ Also pending (owner approval needed, apply AFTER `20261208000100`): `20261209000
 
 Also pending (owner approval needed, apply AFTER `20261209000100`): `20261210000100_asset_import_reports.sql`. Adds two indexes on assets, `create_assets_bulk` and `utilisation_report`. Safe and additive.
 
+Also pending (owner approval needed, apply AFTER `20261210000100`): `20261211000100_notifications.sql`. Adds alert settings (off by default), the notification queue and the sweep/claim/complete functions (service role only). New optional environment variable `CRON_SECRET` (32+ random characters, Vercel Sensitive) for the job route; without it the route answers 404 to everyone. Nothing is sent until an e-mail provider is added.
+
 Never run `supabase/seed.sql` outside a disposable local database (it now refuses unless `assettap.allow_seed=yes` is set and the database holds no real organisations): it creates a demo manager login and uses a known development pepper.
 
 ## 5. Backups and recovery

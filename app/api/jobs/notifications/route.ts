@@ -1,0 +1,29 @@
+import { NextResponse, type NextRequest } from "next/server";
+import { serverEnv } from "@/lib/env";
+import { verifyBearer } from "@/lib/job-auth";
+import { logServerError } from "@/lib/log";
+import { drainOutbox } from "@/lib/notifications/drain";
+import { dbOutbox, sweepAlerts } from "@/lib/notifications/db-outbox";
+import { configuredSender } from "@/lib/notifications/sender";
+
+export const dynamic = "force-dynamic";
+
+/**
+ * Scheduled job: look for overdue equipment and new faults (queued once per person), then send what is due.
+ * Protected by a shared secret; with no secret configured it refuses everyone. With no e-mail provider connected it
+ * still queues alerts, but sends nothing, and says so.
+ */
+export async function POST(request: NextRequest) {
+  const env = serverEnv();
+  if (!verifyBearer(request.headers.get("authorization"), env.CRON_SECRET)) return new NextResponse("Not found", { status: 404 });
+  try {
+    const queued = await sweepAlerts(new Date());
+    const sender = configuredSender();
+    if (!sender) return NextResponse.json({ ok: true, queued, sent: 0, note: "No e-mail provider is connected, so nothing was sent." }, { status: 200 });
+    const result = await drainOutbox({ outbox: dbOutbox, sender, appUrl: env.APP_URL });
+    return NextResponse.json({ ok: true, queued, ...result });
+  } catch (e) {
+    logServerError("notification_job_failed", e);
+    return NextResponse.json({ ok: false }, { status: 500 });
+  }
+}
