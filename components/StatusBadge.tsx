@@ -5,6 +5,7 @@ const STYLES: Record<string, { label: string; tone: Tone }> = {
   checked_out: { label: "Checked out", tone: "info" },
   overdue: { label: "Overdue", tone: "danger" },
   faulty: { label: "Faulty", tone: "warning" },
+  missing: { label: "Missing", tone: "danger" },
   retired: { label: "Retired", tone: "neutral" },
 };
 export function StatusBadge({ status }: { status: string }) {

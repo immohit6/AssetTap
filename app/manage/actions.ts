@@ -166,6 +166,30 @@ export async function clearPinLockoutAction() {
   backOk("/manage/staff", "pin_unlocked");
 }
 
+// ------------------------------------------------------- missing equipment
+
+export async function markMissingAction(formData: FormData) {
+  const asset = uuidSchema.safeParse(formData.get("assetId"));
+  const back = safeReturn(formData.get("returnTo"), "/manage");
+  if (!asset.success) backError(back, "unknown_item");
+  const { supabase } = await getManagerContext();
+  const { error } = await supabase.rpc("mark_asset_missing", { p_asset_id: asset.data!, p_note: String(formData.get("note") ?? "").slice(0, 200) || null });
+  if (error) backError(back, errorCodeFromDb(error.message));
+  revalidatePath("/manage", "layout");
+  backOk(back, "item_missing");
+}
+
+export async function recoverAssetAction(formData: FormData) {
+  const asset = uuidSchema.safeParse(formData.get("assetId"));
+  const back = safeReturn(formData.get("returnTo"), "/manage");
+  if (!asset.success) backError(back, "unknown_item");
+  const { supabase } = await getManagerContext();
+  const { error } = await supabase.rpc("recover_asset", { p_asset_id: asset.data!, p_condition: String(formData.get("condition") ?? ""), p_note: String(formData.get("note") ?? "").slice(0, 200) || null });
+  if (error) backError(back, errorCodeFromDb(error.message));
+  revalidatePath("/manage", "layout");
+  backOk(back, "item_recovered");
+}
+
 // ----------------------------------------------------------- hand-overs
 
 /** A manager moves an item to someone directly (for example when the holder has gone home). Audited. */

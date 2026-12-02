@@ -63,7 +63,7 @@ export default function DesignSystem() {
 
       <Card title="Badges and equipment status">
         <div className="flex flex-wrap gap-2">{TONES.map((t) => <Badge key={t} tone={t}>{t}</Badge>)}</div>
-        <div className="mt-3 flex flex-wrap gap-2">{["available", "checked_out", "overdue", "faulty", "retired"].map((s) => <StatusBadge key={s} status={s} />)}</div>
+        <div className="mt-3 flex flex-wrap gap-2">{["available", "checked_out", "overdue", "faulty", "missing", "retired"].map((s) => <StatusBadge key={s} status={s} />)}</div>
       </Card>
 
       <Card title="Empty and loading states">

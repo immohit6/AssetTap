@@ -135,6 +135,7 @@ export function AssetFlow({ token, assetName, facilityName, timezone }: {
           {state === "held_by_other" && <p className="card text-center">Someone else has this item right now.</p>}
           {state === "faulty" && <p className="card text-center">This item is reported faulty. A manager needs to clear it before it can be used.</p>}
           {state === "retired" && <p className="card text-center">This item has been retired.</p>}
+          {state === "missing" && <p className="card text-center">This item is reported missing. If you have found it, please tell a manager.</p>}
           {(state === "available" || state === "held_by_you") && (
             <button className="btn btn-secondary h-12 w-full" disabled={busy} onClick={() => { setError(null); setStep("note"); }}>Report fault</button>
           )}

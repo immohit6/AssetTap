@@ -9,7 +9,7 @@ import { getManagerContext } from "@/lib/auth";
 import { formatInTimeZone } from "@/lib/time";
 import { uuidSchema } from "@/lib/validators";
 import { TYPE_LABEL, whoLabel } from "@/lib/history";
-import { manageAssetAction, managerTransferAction } from "../../actions";
+import { manageAssetAction, managerTransferAction, markMissingAction, recoverAssetAction } from "../../actions";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Edit equipment" };
@@ -62,6 +62,31 @@ export default async function AssetDetail({ params, searchParams }: { params: Pr
                   <SubmitButton pendingText="Moving…">Move it</SubmitButton>
                 </form>
               </details>
+            )}
+            {canManage && asset.status !== "retired" && asset.status !== "missing" && (
+              <details className="rounded-lg border border-slate-300 p-3">
+                <summary className="cursor-pointer font-medium">Mark as missing</summary>
+                <form action={markMissingAction} className="mt-3 space-y-2">
+                  <input type="hidden" name="assetId" value={id} /><input type="hidden" name="returnTo" value={back} />
+                  <p className="text-sm text-slate-700">Use this when the item can&apos;t be found. If someone held it, their holding ends now and the history keeps who last had it. Staff can&apos;t collect it until you record that it was found.</p>
+                  <label className="label" htmlFor="miss-note">What happened? (optional)</label>
+                  <input id="miss-note" name="note" maxLength={200} className="field" />
+                  <SubmitButton className="btn btn-danger" pendingText="Saving…">Mark as missing</SubmitButton>
+                </form>
+              </details>
+            )}
+            {canManage && asset.status === "missing" && (
+              <form action={recoverAssetAction} className="space-y-2 rounded-lg border-2 border-emerald-600 p-3">
+                <input type="hidden" name="assetId" value={id} /><input type="hidden" name="returnTo" value={back} />
+                <h3 className="font-semibold">This item is missing. Found it?</h3>
+                <fieldset className="space-y-1"><legend className="label">Condition when found</legend>
+                  <label className="flex items-center gap-2"><input type="radio" name="condition" value="ok" required className="h-4 w-4" /> Checked and fine: put it back in service</label>
+                  <label className="flex items-center gap-2"><input type="radio" name="condition" value="damaged" className="h-4 w-4" /> Damaged: mark it faulty</label>
+                </fieldset>
+                <label className="label" htmlFor="rec-note">Where was it? (optional)</label>
+                <input id="rec-note" name="note" maxLength={200} className="field" />
+                <SubmitButton pendingText="Saving…">Record as found</SubmitButton>
+              </form>
             )}
             {canManage && asset.status !== "retired" && (
               <details className="rounded-lg border border-slate-300 p-3">

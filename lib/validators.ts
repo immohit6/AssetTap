@@ -61,5 +61,5 @@ export const historyFilterSchema = z.object({
   staff: uuidSchema.optional().catch(undefined),
 });
 
-export const boardStatuses = ["available", "checked_out", "overdue", "faulty", "retired"] as const;
+export const boardStatuses = ["available", "checked_out", "overdue", "faulty", "missing", "retired"] as const;
 export type BoardStatus = (typeof boardStatuses)[number];
