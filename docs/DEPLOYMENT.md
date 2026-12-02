@@ -7,10 +7,10 @@ Facts marked **[verified]** were checked directly on 2 Dec 2026 (headers, logs, 
 | | Production | Staging | Old test |
 | --- | --- | --- | --- |
 | Purpose | Live service (currently test data only) | Pre-release verification, e2e, Stripe test mode | Legacy scratch project |
-| App host | Vercel, `https://assettap.vercel.app`, built from `main` **[verified]** | **To create (Phase 1, needs owner approval)** | n/a |
+| App host | Vercel, `https://assettap.vercel.app`, built from `main` **[verified]** **Not yet created** (database only so far; no Vercel staging environment) | n/a |
 | Function region | `syd1` via `vercel.json` **[verified]** (`x-vercel-id: iad1::syd1::…`) | `syd1` | n/a |
-| Database | Supabase `assettap-prod`, ap-southeast-2 (Sydney), Postgres 17.12, healthy **[verified]** | **To create** (Sydney, separate project) | Supabase "ASSET TAP", ap-northeast-1 (Tokyo) |
-| Contents | 1 organisation, 1 staff, 6 assets, 6 events, 5 audit rows (test) **[verified]** | fictional pilot data | test only; do not use for real data |
+| Database | Supabase `assettap-prod`, ap-southeast-2 (Sydney), Postgres 17.12, healthy **[verified]** | Supabase `assettap-staging` (`nzpdleornpwpovtthebb`), ap-southeast-2 (Sydney), created 2 Dec 2026 **[verified]** | Supabase "ASSET TAP", ap-northeast-1 (Tokyo), **paused** 2 Dec 2026 to free a slot on the free plan |
+| Contents | 1 organisation, 1 staff, 6 assets, 6 events, 5 audit rows (test) **[verified]** | all 13 migrations applied in order; no data yet (fictional pilot data not loaded) **[verified]** | test only; do not use for real data |
 | Domain | `assettap.vercel.app` (free Vercel address). **Custom domain not set up.** QR labels embed this address: do not print real labels until the final domain is live. | `staging.<domain>` | n/a |
 
 A third Supabase project ("immohit6's Project", Singapore) exists and is paused; it is unrelated.
@@ -88,7 +88,11 @@ Never run `supabase/seed.sql` outside a disposable local database (it now refuse
 
 Supabase Auth: Site URL and redirect URLs equal to the production address (or domain); "Confirm email" on; custom SMTP configured (built-in sender is heavily rate-limited); password policy and leaked-password protection; MFA enabled; session time-box/inactivity settings. Vercel: plan suitable for commercial use (the free Hobby plan is non-commercial), environment variables set per environment, production branch `main`, custom domain, Node version >= 22.12. GitHub: branch protection on `main` (required status check `checks`), secret scanning and Dependabot alerts enabled (the API reported alerts disabled), repository visibility.
 
-## 7. Staging plan (Phase 1 task, needs owner approval)
+## 7. Staging (database created and loaded 2 Dec 2026; rest of the plan open)
+
+**Rehearsal result.** All 13 migrations were applied to `assettap-staging` in filename order through the Supabase API (the same route production uses), as a dry run of the production rollout of the eight pending migrations. Afterwards: 17 public tables, all with row-level security; 56 public functions; every `security definer` function has a pinned `search_path`; 28 role-permission rows. A behavioural smoke test (run inside a transaction that was rolled back, fictional data only) showed: first collect succeeds, a second person's collect is refused, hand-over offer and accept succeed, return succeeds, 4 ledger events written, no open custody left, nothing left behind in the tables. Caveats: staging loaded migration 3 (`security_hardening`) in its partial form, comments were not preserved, and the structural fingerprint comparison with the local test database has not been done yet.
+
+Plan:
 
 1. New Supabase project in Sydney named `assettap-staging` (separate keys; never reuse production secrets).
 2. Apply all migrations; load fictional pilot data (30 employees, 10 phones, 5 radios, 5 key sets) with a generator in the repo.
