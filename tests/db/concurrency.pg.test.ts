@@ -122,6 +122,44 @@ suite("real Postgres: concurrent staff actions", () => {
     expect(await act({ action: "lookup", pin: staff[0]!.pin, qr: assets[2]!.qr, source: "src:burst" })).toMatchObject({ code: "rate_limited" });
   });
 
+  it("S-4: eight parallel organisation sign-ups by one user create exactly one organisation", async () => {
+    const user = "ffffffff-0000-4000-8000-00000000000f";
+    await pool.query(`insert into auth.users (id, email) values ($1, 'race@example.test')`, [user]);
+    const attempt = async () => {
+      const c = await pool.connect();
+      try {
+        await c.query("begin");
+        await c.query("select set_config('request.jwt.claim.sub', $1, true)", [user]);
+        await c.query("set local role authenticated");
+        await c.query("select public.create_organization_with_facility('Race Org', 'Race Site')");
+        await c.query("commit");
+        return "created";
+      } catch (e) {
+        await c.query("rollback").catch(() => {});
+        return /already belong/.test((e as Error).message) ? "refused" : "ERROR: " + (e as Error).message;
+      } finally { c.release(); }
+    };
+    const out = await Promise.all(Array.from({ length: 8 }, attempt));
+    expect(out.filter((x) => x === "created")).toHaveLength(1);
+    expect(out.filter((x) => x === "refused")).toHaveLength(7);
+    expect((await one(`select count(*)::int n from public.memberships where user_id = $1`, [user])).n).toBe(1);
+  });
+
+  it("S-6: storms of overlapping collect and return from one person never raise a constraint error", async () => {
+    const asset = assets[5]!;
+    const who = staff[10]!;
+    await pool.query(`update public.custody set returned_at = greatest(now(), checked_out_at) where asset_id = $1 and returned_at is null`, [asset.id]);
+    await pool.query(`update public.assets set status = 'available' where id = $1`, [asset.id]);
+    const errors: string[] = [];
+    for (let round = 0; round < 6; round++) {
+      const ops = Array.from({ length: 16 }, (_, i) => act({ action: i % 2 === 0 ? "collect" : "return", pin: who.pin, qr: asset.qr, source: `src:storm-${i}` }).catch((e) => { errors.push(String(e.message)); return null; }));
+      await Promise.all(ops);
+    }
+    expect(errors).toEqual([]);
+    expect((await one(`select count(*)::int n from public.custody where returned_at < checked_out_at`)).n).toBe(0);
+    expect((await one(`select count(*)::int n from (select asset_id from public.custody where returned_at is null group by asset_id having count(*) > 1) x`)).n).toBe(0);
+  });
+
   it("parallel guesses spread over many sources are held by the facility-wide ceiling", async () => {
     await pool.query(`delete from public.pin_attempts`);
     const out = await Promise.all(Array.from({ length: 100 }, (_, i) =>

@@ -46,7 +46,9 @@ Procedure: write `supabase/migrations/<timestamp>_<name>.sql` and tests; run the
 
 **History-drift caveat [verified].** Production and the old test project received the four migrations through the Supabase API, which records its own version numbers (for example `core_schema`, `functions`, `security_hardening`, `staff_bulk_import`). The repository files are named `20261201000100_…`, `20261201000200_…`, `20261202000100_…`, `20261202000200_…`. If the Supabase CLI (`supabase db push`) is ever used, run `supabase migration repair` first or it will try to re-apply them. Until then apply new migrations through the same API route and keep the structural fingerprint check.
 
-Never run `supabase/seed.sql` outside a disposable local database: it creates a demo manager login and uses a known development pepper.
+Pending for production (owner approval needed): `20261203000100_integrity_patch.sql`. It adds three foreign keys and 13 indexes (all on small tables, fast), and replaces ten functions with `create or replace` (privileges are preserved). Apply it through the same API route and re-run the structural fingerprint comparison.
+
+Never run `supabase/seed.sql` outside a disposable local database (it now refuses unless `assettap.allow_seed=yes` is set and the database holds no real organisations): it creates a demo manager login and uses a known development pepper.
 
 ## 5. Backups and recovery
 

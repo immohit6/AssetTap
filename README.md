@@ -42,7 +42,7 @@ npx supabase db push
 
 or open **SQL Editor** in the dashboard and run, in order, every file in `supabase/migrations/`.
 
-`supabase/seed.sql` is **local-development only** (fictional "Wattle House" data with a known dev pepper). Never run it on a real project.
+`supabase/seed.sql` is **local-development only** (fictional "Wattle House" data, a known demo login and a known dev pepper). It **refuses to run** unless you opt in and the database holds no real organisations: run it with `PGOPTIONS="-c assettap.allow_seed=yes"` (or `set assettap.allow_seed = 'yes'` first). Never run it on a real project.
 
 ### Environment variables
 

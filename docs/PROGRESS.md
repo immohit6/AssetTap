@@ -31,6 +31,15 @@ Single source of truth for "what is done, what is next, what is blocked". Update
 | Billing architecture designed against the marketing contract (design only; nothing implemented) | `docs/BILLING_ARCHITECTURE.md` |
 | Memory documents created: `CLAUDE.md`, `ARCHITECTURE`, `MASTER_ROADMAP`, `PROGRESS`, `DECISION_LOG`, `RELEASE_READINESS`, `DEPLOYMENT` | this branch |
 
+## Wave A (approved 2 Dec 2026): in progress
+
+| Milestone | Status | Evidence |
+| --- | --- | --- |
+| **M1.3** database integrity patch (migration `20261203000100_integrity_patch.sql`) | **Done in the repository, NOT yet applied to any hosted database** (production apply needs owner approval) | 19 new tests, each seen failing first; 2 new real-Postgres concurrency tests (without the patch: 8 parallel sign-ups created 8 organisations and the collect/return storm raised 4 constraint errors; with it: 1 organisation, 0 errors). Full suite: 194 passed (173 before). |
+| M1.2 client bug fixes | next | |
+| M1.4 in-repo browser and accessibility tests | pending | |
+| M1.5 CI hardening | pending | |
+
 ## Next (after the owner approves the plan)
 
 Wave A, in this order: **M1.3** database integrity patch (migration 0005, failing tests first) → **M1.2** client bug fixes (stale PIN sheet, per-action idempotency keys, idle race, focus, error pages) → **M1.4** in-repo browser and accessibility tests → **M1.5** CI hardening. Then pause and report before Wave B.

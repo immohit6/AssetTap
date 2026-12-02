@@ -4,6 +4,19 @@
 -- Demo staff PINs (only valid when your .env has PIN_PEPPER=dev-only-pepper-not-a-secret):
 --   Alex Demo 111111, Sam Sample 222222, Jo Placeholder 333333
 
+-- SAFETY GUARD (audit finding S-9): this script creates a known demo login and uses a development pepper.
+-- It refuses to run unless you opt in explicitly AND the database holds no real organisations.
+--   psql ... -c "set assettap.allow_seed = 'yes'" -f supabase/seed.sql      (or PGOPTIONS="-c assettap.allow_seed=yes")
+do $$
+begin
+  if coalesce(current_setting('assettap.allow_seed', true), '') <> 'yes' then
+    raise exception 'Refusing to seed: this script creates a known demo login and uses a development pepper. Run it only on a disposable local database, with assettap.allow_seed set to yes.';
+  end if;
+  if exists (select 1 from public.organizations where id <> '00000000-0000-4000-8000-0000000000a1') then
+    raise exception 'Refusing to seed: this database already contains real organisations.';
+  end if;
+end $$;
+
 do $$
 declare
   v_user constant uuid := '00000000-0000-4000-8000-000000000001';

@@ -62,6 +62,10 @@ Verification: **V** = verified by me in the code or data; **R** = reported by an
 | B-9 | Low | Sign-up confirmation email returns to `/login` without exchanging the code, so people must log in again | R | M2.3 |
 | B-10 | Med | Deactivated staff keep open custody; items stay checked out until a manager force-returns | K | M2.2 |
 
+### Fixed in the repository by Wave A M1.3 (awaiting production apply)
+
+S-4 (organisation-creation race and the real race reproduced on Postgres), S-5 (idempotent replay now matches action and asset), S-6 (timestamps taken after locks and never before the checkout time; storm test reproduced the original constraint errors), S-7 (authorise before locking), S-8 (hash-format validation; a bad call can no longer consume an enrolment link; purge in small non-blocking batches), S-9 (seed refuses to run unless opted in and on an empty database), S-12 (`org_id` now foreign-keyed to the facility on custody, asset_events, audit_log), T-10 (every foreign key has a covering index; asserted by a test), and retired labels no longer resolve (S-13 part). Remaining open from the register: S-1 to S-3 and S-17 (M2.2), S-11 (M2.4), S-10, S-14 to S-16, B-1 to B-10, T-1 to T-9, T-11, T-12.
+
 ### Marketing website branch (draft PR #9)
 
 Separate register in `docs/MARKETING_REVIEW.md` (MK-1 to MK-11). Blocking: MK-1, the production build fails on a strict-TypeScript error; Vercel's preview deployment and the PR's CI check both failed for it.

@@ -88,19 +88,22 @@ describe("board statuses", () => {
 });
 
 describe("seed.sql", () => {
-  it("loads cleanly, is fictional, and its staff PINs verify against the dev pepper", async () => {
-    await db.exec(seedSql());
-    const orgs = await db.query<{ name: string }>(`select name from public.organizations where name = 'Demo Care Group'`);
+  it("loads cleanly on a fresh database, is fictional, and its staff PINs verify against the dev pepper", async () => {
+    const seedDb = await createDb();   // the seed guard refuses databases that already hold organisations
+    await seedDb.exec(`set assettap.allow_seed = 'yes'`);
+    await seedDb.exec(seedSql());
+    const orgs = await seedDb.query<{ name: string }>(`select name from public.organizations where name = 'Demo Care Group'`);
     expect(orgs.rows).toHaveLength(1);
-    const fac = (await db.query<{ id: string }>(`select id from public.facilities where name = 'Wattle House'`)).rows[0]!.id;
-    const staff = await db.query<{ display_name: string }>(`select display_name from public.staff where facility_id = $1 order by display_name`, [fac]);
+    const fac = (await seedDb.query<{ id: string }>(`select id from public.facilities where name = 'Wattle House'`)).rows[0]!.id;
+    const staff = await seedDb.query<{ display_name: string }>(`select display_name from public.staff where facility_id = $1 order by display_name`, [fac]);
     expect(staff.rows.map((s) => s.display_name)).toEqual(["Alex Demo", "Jo Placeholder", "Sam Sample"]);
-    const asset = (await db.query<{ qr_token: string }>(`select qr_token from public.assets where short_code = 'WPH001'`)).rows[0]!;
+    const asset = (await seedDb.query<{ qr_token: string }>(`select qr_token from public.assets where short_code = 'WPH001'`)).rows[0]!;
 
     const { createHmac } = await import("node:crypto");
     const hash = createHmac("sha256", "dev-only-pepper-not-a-secret").update(`${fac}:111111`).digest("hex");
-    const r = await db.query<{ r: { ok: boolean; staff_name: string } }>(
+    const r = await seedDb.query<{ r: { ok: boolean; staff_name: string } }>(
       `select public.perform_asset_action('lookup', $1, 'seed-check-key', 'src:t', $2) as r`, [hash, asset.qr_token]);
     expect(r.rows[0]!.r).toMatchObject({ ok: true, staff_name: "Alex Demo" });
+    await seedDb.close();
   });
 });

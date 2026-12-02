@@ -330,8 +330,9 @@ describe("kiosk", () => {
     expect(col).toMatchObject({ ok: true, action: "collect" });
     const ret = await act(db, { action: "return", pin: alex().pin, facilityId: a.facilityId, kioskId: kiosk, assetId: phone().id });
     expect(ret.ok).toBe(true);
-    const ev = await db.query<{ kiosk_id: string }>(`select kiosk_id from public.asset_events where asset_id = $1 and type = 'collected'`, [radio().id]);
-    expect(ev.rows[0]!.kiosk_id).toBe(kiosk);
+    // a collection made at the tablet records WHICH tablet (no ORDER BY reliance: row order is not guaranteed)
+    const ev = await db.query<{ n: number }>(`select count(*)::int n from public.asset_events where asset_id = $1 and type = 'collected' and kiosk_id = $2`, [radio().id, kiosk]);
+    expect(ev.rows[0]!.n).toBeGreaterThanOrEqual(1);
   });
 
   it("kiosk PIN failures are rate limited per kiosk and ignore a client-supplied source", async () => {
