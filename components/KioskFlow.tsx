@@ -16,14 +16,20 @@ export function KioskFlow({ facilityName, timezone }: { facilityName: string; ti
   const [error, setError] = useState<string | null>(null);
   const pinRef = useRef("");
   const keys = useRef(new Map<string, string>());
+  const session = useRef(0);   // bumped on every clear: late responses for an earlier person are dropped
+  const heading = useRef<HTMLHeadingElement>(null);
 
   // "session clears": drop the PIN, the person's name and every item list from memory and from the screen.
   const clear = useCallback(() => {
+    session.current += 1;
     pinRef.current = ""; keys.current.clear();
     setData(null); setDone(null); setBusy(false);
   }, []);
 
-  useIdleReset(IDLE_MS, clear, data !== null || done !== null);
+  const signedIn = data !== null || done !== null;
+  const secondsLeft = useIdleReset(IDLE_MS, clear, signedIn, 10_000);
+  const showingDone = done !== null;
+  useEffect(() => { if (signedIn) heading.current?.focus(); }, [signedIn, showingDone]);
   useEffect(() => {
     if (!done) return;
     const t = setTimeout(clear, DONE_MS);
@@ -31,29 +37,37 @@ export function KioskFlow({ facilityName, timezone }: { facilityName: string; ti
   }, [done, clear]);
 
   async function submitPin(pin: string) {
+    const s = session.current;
     setBusy(true); setError(null);
     try {
       const r = await kioskLookup(pin);
+      if (s !== session.current) return;
       if (!r.ok) { setError(r.message ?? "That didn't work."); return; }
       pinRef.current = pin; setData(r);
-    } catch { setError("No connection. Please try again."); }
-    finally { setBusy(false); }
+    } catch { if (s === session.current) setError("No connection. Please try again."); }
+    finally { if (s === session.current) setBusy(false); }
   }
 
   async function tap(assetId: string, action: "collect" | "return") {
     if (busy) return;
+    const s = session.current;
     setBusy(true); setError(null);
     const k = `${action}:${assetId}`;
     const key = keys.current.get(k) ?? crypto.randomUUID();
     keys.current.set(k, key);
     try {
       const r = await kioskAct({ pin: pinRef.current, assetId, action, idempotencyKey: key });
+      if (s !== session.current) return;
       keys.current.delete(k);
       if (r.ok) { pinRef.current = ""; setData(null); setDone(r); }
       else if (r.code === "rate_limited" || r.code === "kiosk_invalid") { clear(); setError(r.message ?? null); }
-      else { setError(r.message ?? "That didn't work."); const again = await kioskLookup(pinRef.current).catch(() => null); if (again?.ok) setData(again); }
-    } catch { setError("No connection. Tap again to retry. It won't be counted twice."); }
-    finally { setBusy(false); }
+      else {
+        setError(r.message ?? "That didn't work.");
+        const again = await kioskLookup(pinRef.current).catch(() => null);
+        if (s === session.current && again?.ok) setData(again);
+      }
+    } catch { if (s === session.current) setError("No connection. Tap again to retry. It won't be counted twice."); }
+    finally { if (s === session.current) setBusy(false); }
   }
 
   return (
@@ -63,12 +77,18 @@ export function KioskFlow({ facilityName, timezone }: { facilityName: string; ti
         <h1 className="text-3xl font-extrabold text-brand-900">Shared tablet</h1>
       </header>
 
+      {secondsLeft !== null && (
+        <p role="status" className="mb-3 rounded-lg bg-amber-100 p-2 text-center text-sm font-medium text-amber-900">
+          This screen will clear in {secondsLeft} seconds. Touch it to keep going.
+        </p>
+      )}
+
       {!data && !done && <CredentialEntry onSubmit={submitPin} disabled={busy} error={error} label="Enter your Employee ID or PIN to start" />}
 
       {done && (
         <section role="status" className="card mx-auto max-w-md space-y-2 text-center">
           <p className="text-5xl" aria-hidden>✓</p>
-          <h2 className="text-2xl font-bold">{done.action === "collect" ? "Collected" : "Returned"}</h2>
+          <h2 ref={heading} tabIndex={-1} className="text-2xl font-bold outline-none">{done.action === "collect" ? "Collected" : "Returned"}</h2>
           <p className="text-lg">{done.asset?.name}</p>
           <p className="text-slate-600">{done.at ? formatInTimeZone(done.at, done.timezone ?? timezone) : ""}</p>
           <button className="btn btn-primary mt-3" onClick={clear}>Done</button>
@@ -78,7 +98,7 @@ export function KioskFlow({ facilityName, timezone }: { facilityName: string; ti
       {data && (
         <div className="space-y-6">
           <div className="flex items-center justify-between">
-            <h2 className="text-xl font-semibold">Hi {data.staff_name}</h2>
+            <h2 ref={heading} tabIndex={-1} className="text-xl font-semibold outline-none">Hi {data.staff_name}</h2>
             <button className="btn btn-secondary" onClick={clear}>Finish</button>
           </div>
           <p aria-live="assertive" className="min-h-6 font-medium text-red-700">{error ?? ""}</p>

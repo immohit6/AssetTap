@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { CredentialEntry } from "@/components/CredentialEntry";
 import { useIdleReset } from "@/components/useIdle";
 import { formatInTimeZone } from "@/lib/time";
@@ -19,37 +19,54 @@ export function AssetFlow({ token, assetName, facilityName, timezone }: {
   const [result, setResult] = useState<StaffActionResult | null>(null);
   const [note, setNote] = useState("");
   const pinRef = useRef("");      // memory only: never stored, cleared on reset
-  const keyRef = useRef<string | null>(null);
+  // One idempotency key per kind of action, reused only to retry that same action after a network error.
+  const keys = useRef(new Map<string, string>());
+  // Bumped on every reset. A response that arrives for an earlier session is dropped, so the next person
+  // never sees a stale success or a stale name.
+  const session = useRef(0);
+  const heading = useRef<HTMLHeadingElement>(null);
 
   const reset = useCallback(() => {
-    pinRef.current = ""; keyRef.current = null;
+    session.current += 1;
+    pinRef.current = ""; keys.current.clear();
     setStep("pin"); setLookup(null); setResult(null); setError(null); setNote(""); setBusy(false);
   }, []);
-  useIdleReset(60_000, reset, step !== "pin");
+  const secondsLeft = useIdleReset(60_000, reset, step !== "pin", 10_000);
+
+  // Keyboard and screen-reader focus follows the step, and does not stay on a button that has disappeared.
+  useEffect(() => { if (step !== "pin") heading.current?.focus(); }, [step]);
 
   async function submitPin(pin: string) {
+    const s = session.current;
     setBusy(true); setError(null);
     try {
       const r = await assetAction({ token, pin, action: "lookup" });
+      if (s !== session.current) return;
       if (!r.ok) { setError(r.message ?? "That didn't work."); return; }
       pinRef.current = pin; setLookup(r); setStep("choose");
     } catch {
-      setError("No connection. Check your signal and try again.");
-    } finally { setBusy(false); }
+      if (s === session.current) setError("No connection. Check your signal and try again.");
+    } finally { if (s === session.current) setBusy(false); }
   }
 
   async function run(action: "collect" | "return" | "report_fault") {
+    if (busy) return;
+    const s = session.current;
     setBusy(true); setError(null);
-    keyRef.current ??= crypto.randomUUID();   // reused on retries so a double tap or flaky signal never doubles up
+    // Reused only when the same action is retried, so a double tap or flaky signal never doubles up,
+    // while a different action never inherits an earlier key.
+    const key = keys.current.get(action) ?? crypto.randomUUID();
+    keys.current.set(action, key);
     try {
-      const r = await assetAction({ token, pin: pinRef.current, action, idempotencyKey: keyRef.current, note: note || undefined });
-      keyRef.current = null;
+      const r = await assetAction({ token, pin: pinRef.current, action, idempotencyKey: key, note: note || undefined });
+      if (s !== session.current) return;
+      keys.current.delete(action);
       if (r.ok) { setResult(r); setStep("done"); pinRef.current = ""; }
       else if (r.code === "rate_limited" || r.code === "invalid_pin" || r.code === "label_invalid") { reset(); setError(r.message ?? "That didn't work."); }
       else { setError(r.message ?? "That didn't work."); setStep("choose"); }
     } catch {
-      setError("No connection. Tap the button again to retry. It won't be counted twice.");
-    } finally { setBusy(false); }
+      if (s === session.current) setError("No connection. Tap the button again to retry. It won't be counted twice.");
+    } finally { if (s === session.current) setBusy(false); }
   }
 
   const state = lookup?.state;
@@ -60,11 +77,17 @@ export function AssetFlow({ token, assetName, facilityName, timezone }: {
         <h1 className="text-3xl font-extrabold text-brand-900">{assetName}</h1>
       </header>
 
+      {secondsLeft !== null && (
+        <p role="status" className="mb-3 rounded-lg bg-amber-100 p-2 text-center text-sm font-medium text-amber-900">
+          This screen will clear in {secondsLeft} seconds. Touch it to keep going.
+        </p>
+      )}
+
       {step === "pin" && <CredentialEntry onSubmit={submitPin} disabled={busy} error={error} />}
 
       {step === "choose" && lookup && (
         <section aria-labelledby="hi" className="space-y-3">
-          <h2 id="hi" className="text-center text-xl font-semibold">Hi {lookup.staff_name}</h2>
+          <h2 id="hi" ref={heading} tabIndex={-1} className="text-center text-xl font-semibold outline-none">Hi {lookup.staff_name}</h2>
           <p aria-live="assertive" className="min-h-6 text-center font-medium text-red-700">{error ?? ""}</p>
           {state === "available" && <button className="btn btn-primary h-16 w-full text-xl" disabled={busy} onClick={() => run("collect")}>{busy ? "Working…" : "Collect"}</button>}
           {state === "held_by_you" && <button className="btn btn-primary h-16 w-full text-xl" disabled={busy} onClick={() => run("return")}>{busy ? "Working…" : "Return"}</button>}
@@ -80,7 +103,7 @@ export function AssetFlow({ token, assetName, facilityName, timezone }: {
 
       {step === "note" && (
         <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); void run("report_fault"); }}>
-          <h2 className="text-center text-xl font-semibold">Report a fault</h2>
+          <h2 ref={heading} tabIndex={-1} className="text-center text-xl font-semibold outline-none">Report a fault</h2>
           <label className="label" htmlFor="note">What is wrong? (optional)</label>
           <textarea id="note" className="field" rows={3} maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} />
           <p aria-live="assertive" className="min-h-6 font-medium text-red-700">{error ?? ""}</p>
@@ -92,7 +115,7 @@ export function AssetFlow({ token, assetName, facilityName, timezone }: {
       {step === "done" && result && (
         <section role="status" className="card space-y-2 text-center">
           <p className="text-5xl" aria-hidden>✓</p>
-          <h2 className="text-2xl font-bold">{ACTION_LABEL[result.action ?? "lookup"]}</h2>
+          <h2 ref={heading} tabIndex={-1} className="text-2xl font-bold outline-none">{ACTION_LABEL[result.action ?? "lookup"]}</h2>
           <p className="text-lg">{result.asset?.name}</p>
           <p className="text-slate-600">{result.at ? formatInTimeZone(result.at, result.timezone ?? timezone) : ""}</p>
           <button className="btn btn-primary mt-4 w-full" onClick={reset}>Done</button>

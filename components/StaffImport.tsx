@@ -9,17 +9,25 @@ import { commitImportAction, previewImportAction } from "@/app/manage/staff/impo
 const IDLE: ImportState = { stage: "idle" };
 const PREVIEW_ROWS = 50;
 
+/**
+ * The wrapper's `key` changes when someone clears the PIN screen, which throws away every piece of state in the
+ * inner component (the previous batch's PINs and names, and the old preview), so nothing can reappear later.
+ */
 export function StaffImport() {
+  const [round, setRound] = useState(0);
+  return <StaffImportInner key={round} onClear={() => setRound((n) => n + 1)} />;
+}
+
+function StaffImportInner({ onClear }: { onClear: () => void }) {
   const [preview, previewAction] = useActionState(previewImportAction, IDLE);
   const [done, commitAction] = useActionState(commitImportAction, IDLE);
-  const [dismissed, setDismissed] = useState(false);
 
-  if (done.stage === "done" && !dismissed) return <Done state={done} onClear={() => setDismissed(true)} />;
+  if (done.stage === "done") return <Done state={done} onClear={onClear} />;
 
   return (
     <div className="space-y-6">
       {done.stage === "idle" && done.error && <p role="alert" className="rounded-lg bg-red-50 p-3 font-medium text-red-800">{done.error}</p>}
-      <form action={previewAction} className="card space-y-3" onSubmit={() => setDismissed(false)}>
+      <form action={previewAction} className="card space-y-3">
         <div>
           <label htmlFor="file" className="label">Spreadsheet (.xlsx or .csv)</label>
           <input id="file" name="file" type="file" required accept=".xlsx,.csv,.tsv,.txt" className="field file:mr-3 file:rounded file:border-0 file:bg-brand-100 file:px-3 file:py-1" />
@@ -49,6 +57,9 @@ export function StaffImport() {
             </>
           ) : (
             <>
+              {preview.warnings.map((w, k) => (
+                <p key={k} role="status" className="rounded-lg border border-amber-500 bg-amber-50 p-3 text-sm text-amber-900"><strong>Check your IDs:</strong> {w}</p>
+              ))}
               <p><strong>{preview.newCount}</strong> {preview.newCount === 1 ? "person" : "people"} will be added.{preview.rows.length - preview.newCount > 0 && <> <strong>{preview.rows.length - preview.newCount}</strong> already {preview.rows.length - preview.newCount === 1 ? "exists" : "exist"} (same Employee ID) and will be left as they are.</>}</p>
               <div className="overflow-x-auto rounded-lg border border-slate-200">
                 <table className="w-full min-w-[22rem] text-left text-sm">
@@ -68,7 +79,7 @@ export function StaffImport() {
                 </p>
               )}
               {preview.newCount > 0 && (
-                <form action={commitAction} className="space-y-2" onSubmit={() => setDismissed(false)}>
+                <form action={commitAction} className="space-y-2">
                   <input type="hidden" name="mode" value={preview.mode} />
                   <input type="hidden" name="rows" value={JSON.stringify(preview.rows.map(({ employeeId, name }) => ({ employeeId, name })))} />
                   <SubmitButton pendingText="Creating…">{preview.mode === "employee_id" ? `Add ${preview.newCount} ${preview.newCount === 1 ? "person" : "people"}` : `Add ${preview.newCount} ${preview.newCount === 1 ? "person" : "people"} and create PINs`}</SubmitButton>

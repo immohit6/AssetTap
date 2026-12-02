@@ -1,0 +1,49 @@
+/**
+ * Banner messages shown after a button action. The address carries only a short code (`?ok=…` / `?error=…`),
+ * never text, so nobody can craft a link that shows a trusted-looking message of their own (S-15).
+ * Unknown codes show nothing.
+ */
+export const OK_MESSAGES = {
+  fault_resolved: "Fault marked as resolved.",
+  item_retired: "Item retired.",
+  qr_rotated: "New QR token created. Print a new label: the old one no longer works.",
+  item_returned: "Item marked as returned.",
+  staff_reactivated: "Reactivated.",
+  staff_deactivated: "Deactivated. Their sign-in no longer works.",
+  kiosk_revoked: "Tablet switched off.",
+  pin_unlocked: "Sign-in unlocked. The wrong attempts stay in the record.",
+} as const;
+
+export const ERROR_MESSAGES = {
+  unknown_item: "Unknown item.",
+  unknown_person: "Unknown person.",
+  unknown_tablet: "Unknown tablet.",
+  no_access: "You don't have access to that.",
+  not_faulty: "That item is not marked faulty.",
+  already_retired: "That item is already retired.",
+  not_checked_out: "That item is not checked out.",
+  retired_item: "Retired items cannot be changed.",
+  already_member: "You already belong to an organisation.",
+  bad_time_zone: "That time zone isn't valid.",
+  generic: "Something went wrong. Please try again.",
+} as const;
+
+export type OkCode = keyof typeof OK_MESSAGES;
+export type ErrorCode = keyof typeof ERROR_MESSAGES;
+
+const has = (o: object, k: string) => Object.prototype.hasOwnProperty.call(o, k);
+export const okMessage = (code: string | undefined): string | null => (code && has(OK_MESSAGES, code) ? OK_MESSAGES[code as OkCode] : null);
+export const errorMessage = (code: string | undefined): string | null => (code && has(ERROR_MESSAGES, code) ? ERROR_MESSAGES[code as ErrorCode] : null);
+
+/** Maps a raw database message to a safe code. Anything unrecognised becomes "generic". */
+export function errorCodeFromDb(message: string | undefined): ErrorCode {
+  if (!message) return "generic";
+  if (/Not authorised/i.test(message)) return "no_access";
+  if (/not marked faulty/i.test(message)) return "not_faulty";
+  if (/already retired/i.test(message)) return "already_retired";
+  if (/not checked out/i.test(message)) return "not_checked_out";
+  if (/Retired items cannot/i.test(message)) return "retired_item";
+  if (/already belong/i.test(message)) return "already_member";
+  if (/time zone/i.test(message)) return "bad_time_zone";
+  return "generic";
+}

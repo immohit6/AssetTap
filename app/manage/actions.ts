@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { friendlyDbError, getManagerContext } from "@/lib/auth";
+import { errorCodeFromDb, type ErrorCode, type OkCode } from "@/lib/flash";
 import type { FormState } from "@/lib/form-state";
 import { createStaffWithPin, resetStaffPin } from "@/lib/staff-service";
 import { newToken, sha256Hex } from "@/lib/tokens";
@@ -14,9 +15,8 @@ function safeReturn(value: FormDataEntryValue | null, fallback: string): string 
   const v = typeof value === "string" ? value : "";
   return /^\/manage(\/[A-Za-z0-9_\-/]*)?$/.test(v) ? v : fallback;
 }
-function backWith(path: string, key: "error" | "ok", text: string): never {
-  redirect(`${path}?${key}=${encodeURIComponent(text)}`);
-}
+function backOk(path: string, code: OkCode): never { redirect(`${path}?ok=${code}`); }
+function backError(path: string, code: ErrorCode): never { redirect(`${path}?error=${code}`); }
 
 // ------------------------------------------------------------------ assets
 
@@ -50,13 +50,13 @@ const assetActionSchema = z.object({
 export async function manageAssetAction(formData: FormData) {
   const back = safeReturn(formData.get("returnTo"), "/manage");
   const parsed = assetActionSchema.safeParse({ assetId: formData.get("assetId"), action: formData.get("action"), note: formData.get("note") || undefined });
-  if (!parsed.success) backWith(back, "error", "Unknown item.");
+  if (!parsed.success) backError(back, "unknown_item");
   const { supabase } = await getManagerContext();
   const { error } = await supabase.rpc("manager_asset_action", { p_asset_id: parsed.data!.assetId, p_action: parsed.data!.action, p_note: parsed.data!.note ?? null });
-  if (error) backWith(back, "error", friendlyDbError(error.message));
+  if (error) backError(back, errorCodeFromDb(error.message));
   revalidatePath("/manage", "layout");
-  const done = { resolve_fault: "Fault marked as resolved.", retire: "Item retired.", rotate_qr: "New QR token created. Print a new label: the old one no longer works.", force_return: "Item marked as returned." } as const;
-  backWith(back, "ok", done[parsed.data!.action]);
+  const done = { resolve_fault: "fault_resolved", retire: "item_retired", rotate_qr: "qr_rotated", force_return: "item_returned" } as const;
+  backOk(back, done[parsed.data!.action]);
 }
 
 // ------------------------------------------------------------------- staff
@@ -85,12 +85,12 @@ export async function resetPinAction(_prev: FormState, formData: FormData): Prom
 export async function setStaffActiveAction(formData: FormData) {
   const id = uuidSchema.safeParse(formData.get("staffId"));
   const active = formData.get("active") === "true";
-  if (!id.success) backWith("/manage/staff", "error", "Unknown person.");
+  if (!id.success) backError("/manage/staff", "unknown_person");
   const { supabase } = await getManagerContext();
   const { error } = await supabase.rpc("set_staff_active", { p_staff_id: id.data!, p_active: active });
-  if (error) backWith("/manage/staff", "error", friendlyDbError(error.message));
+  if (error) backError("/manage/staff", errorCodeFromDb(error.message));
   revalidatePath("/manage/staff");
-  backWith("/manage/staff", "ok", active ? "Reactivated." : "Deactivated. Their PIN no longer works.");
+  backOk("/manage/staff", active ? "staff_reactivated" : "staff_deactivated");
 }
 
 // ----------------------------------------------------------------- kiosks
@@ -123,12 +123,12 @@ export async function reissueKioskAction(_prev: FormState, formData: FormData): 
 
 export async function revokeKioskAction(formData: FormData) {
   const id = uuidSchema.safeParse(formData.get("kioskId"));
-  if (!id.success) backWith("/manage/kiosks", "error", "Unknown tablet.");
+  if (!id.success) backError("/manage/kiosks", "unknown_tablet");
   const { supabase } = await getManagerContext();
   const { error } = await supabase.rpc("revoke_kiosk", { p_kiosk_id: id.data! });
-  if (error) backWith("/manage/kiosks", "error", friendlyDbError(error.message));
+  if (error) backError("/manage/kiosks", errorCodeFromDb(error.message));
   revalidatePath("/manage/kiosks");
-  backWith("/manage/kiosks", "ok", "Tablet switched off.");
+  backOk("/manage/kiosks", "kiosk_revoked");
 }
 
 // -------------------------------------------------------------- PIN lockout
@@ -136,7 +136,7 @@ export async function revokeKioskAction(formData: FormData) {
 export async function clearPinLockoutAction() {
   const { supabase, facility } = await getManagerContext();
   const { error } = await supabase.rpc("clear_pin_lockout", { p_facility_id: facility.id });
-  if (error) backWith("/manage/staff", "error", friendlyDbError(error.message));
+  if (error) backError("/manage/staff", errorCodeFromDb(error.message));
   revalidatePath("/manage", "layout");
-  backWith("/manage/staff", "ok", "PIN entry unlocked. The wrong attempts stay in the record.");
+  backOk("/manage/staff", "pin_unlocked");
 }

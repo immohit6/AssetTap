@@ -36,7 +36,7 @@ Single source of truth for "what is done, what is next, what is blocked". Update
 | Milestone | Status | Evidence |
 | --- | --- | --- |
 | **M1.3** database integrity patch (migration `20261203000100_integrity_patch.sql`) | **Done in the repository, NOT yet applied to any hosted database** (production apply needs owner approval) | 19 new tests, each seen failing first; 2 new real-Postgres concurrency tests (without the patch: 8 parallel sign-ups created 8 organisations and the collect/return storm raised 4 constraint errors; with it: 1 organisation, 0 errors). Full suite: 194 passed (173 before). |
-| M1.2 client bug fixes | next | |
+| **M1.2** client bug fixes | **Done in the repository** (browser regression tests for B-1 to B-4 arrive in M1.4; until then these four are verified by reading the code and type checks only) | B-1 (PIN sheet screen is rebuilt from scratch when cleared), B-2 (one idempotency key per action), B-3 (late replies for an earlier person are dropped), B-4 (focus follows each step; "about to clear" warning; scrolling counts as activity; sign-in box stays focusable while checking), B-5 (leading-zero warning, 2 tests), B-7 (`data as never` removed), B-8 (`error.tsx`, `global-error.tsx`, `not-found.tsx`), S-14 (spreadsheet that expands past 20 MB or 200 files is refused before unpacking, 4 tests incl. a 60 MB bomb), S-15 (banners use fixed codes, 4 tests). Full suite 196 passed, 8 skipped; lint, typecheck, build pass. |
 | M1.4 in-repo browser and accessibility tests | pending | |
 | M1.5 CI hardening | pending | |
 

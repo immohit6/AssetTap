@@ -13,9 +13,9 @@ export interface BulkResult {
   failed: ImportRow[];
   error?: string;
 }
-type RpcOut = { created: { employee_ref: string }[]; skipped_existing: string[]; retry_pin: string[] };
+export type BulkRpcData = { created: { employee_ref: string }[]; skipped_existing: string[]; retry_pin: string[] };
 export type BulkRpc = (rows: { employee_ref: string; display_name: string; pin_hash: string }[]) =>
-  Promise<{ data: RpcOut | null; error: { message?: string } | null }>;
+  Promise<{ data: BulkRpcData | null; error: { message?: string } | null }>;
 
 /**
  * Creates people in as few database calls as possible. The database only ever receives hashes.

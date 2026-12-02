@@ -148,3 +148,16 @@ describe("readStaffFile", () => {
     await expect(readStaffFile(file("corrupt.xlsx", new Uint8Array([0x50, 0x4b, 0x03, 0x04, 9, 9, 9, 9])))).rejects.toThrow(/couldn't read that Excel/);
   });
 });
+
+describe("numeric Employee IDs from Excel (B-5)", () => {
+  it("warns when IDs arrive as numbers, because leading zeros may have been lost", () => {
+    const r = parseStaffRows([["Employee ID", "Name"], [123, "Sam Lee"], [4567, "Ana Cruz"], ["A-12", "Bo Chan"]]);
+    expect(r.issueCount).toBe(0);
+    expect(r.warnings).toHaveLength(1);
+    expect(r.warnings[0]).toMatch(/2 Employee IDs are stored as numbers/);
+    expect(r.warnings[0]).toMatch(/Text/);
+  });
+  it("does not warn for text IDs such as CSV rows", () => {
+    expect(parseStaffRows([["Employee ID", "Name"], ["00123", "Sam Lee"]]).warnings).toEqual([]);
+  });
+});

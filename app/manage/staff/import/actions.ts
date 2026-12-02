@@ -1,7 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { friendlyDbError, getManagerContext } from "@/lib/auth";
-import type { BulkRpc, ImportMode } from "@/lib/bulk-staff";
+import type { BulkRpc, BulkRpcData, ImportMode } from "@/lib/bulk-staff";
 import type { ImportState } from "@/lib/import-state";
 import { logServerError } from "@/lib/log";
 import { bulkCreateStaff } from "@/lib/staff-service";
@@ -24,7 +24,7 @@ export async function previewImportAction(_prev: ImportState, formData: FormData
     const { data } = await supabase.from("staff").select("employee_ref").eq("facility_id", facility.id).not("employee_ref", "is", null).range(0, 4999);
     const existing = new Set((data ?? []).map((r) => String(r.employee_ref).toLowerCase()));
     const rows = parsed.rows.map((r) => ({ ...r, exists: existing.has(r.employeeId.toLowerCase()) }));
-    return { stage: "preview", mode, rows, issues: parsed.issues, issueCount: parsed.issueCount, newCount: rows.filter((r) => !r.exists).length, fileName: file.name.slice(0, 120) };
+    return { stage: "preview", mode, rows, issues: parsed.issues, issueCount: parsed.issueCount, warnings: parsed.warnings, newCount: rows.filter((r) => !r.exists).length, fileName: file.name.slice(0, 120) };
   } catch (e) {
     if (e instanceof ImportFileError) return { stage: "idle", error: e.message };
     logServerError("staff_import_preview_failed", e);
@@ -44,7 +44,7 @@ export async function commitImportAction(_prev: ImportState, formData: FormData)
   const rpc: BulkRpc = async (rows) => {
     const { data, error } = await supabase.rpc("create_staff_bulk", { p_facility_id: facility.id, p_rows: rows });
     if (error) logServerError("staff_import_failed", error);
-    return { data: data as never, error: error ? { message: friendlyDbError(error.message) } : null };
+    return { data: data as BulkRpcData | null, error: error ? { message: friendlyDbError(error.message) } : null };
   };
   const result = await bulkCreateStaff(parsed.rows, facility.id, rpc, mode);
   revalidatePath("/manage/staff");
