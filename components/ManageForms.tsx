@@ -3,7 +3,7 @@ import { useActionState, useEffect, useRef } from "react";
 import { SubmitButton } from "@/components/SubmitButton";
 import type { FormState } from "@/lib/form-state";
 import {
-  createAssetAction, createKioskAction, createStaffAction, reissueKioskAction, resetPinAction, updateAssetAction,
+  createAssetAction, createKioskAction, createStaffAction, issueSetupCodeAction, reissueKioskAction, updateAssetAction,
 } from "@/app/manage/actions";
 
 type Action = (s: FormState, f: FormData) => Promise<FormState>;
@@ -67,20 +67,25 @@ export function AddStaffForm() {
   const ref = useRef<HTMLFormElement>(null);
   useEffect(() => { if (state.ok) ref.current?.reset(); }, [state]);
   return (
-    <form ref={ref} action={action} className="card grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end">
+    <form ref={ref} action={action} className="card grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
       <div><label className="label" htmlFor="s-name">Staff member&apos;s name</label><input id="s-name" name="displayName" required maxLength={80} className="field" placeholder="e.g. Alex Demo" /></div>
-      <SubmitButton pendingText="Adding…">Add and create PIN</SubmitButton>
-      <div className="sm:col-span-2"><Feedback state={state} /></div>
+      <div><label className="label" htmlFor="s-ref">Employee ID</label><input id="s-ref" name="employeeRef" required maxLength={40} className="field" autoComplete="off" autoCapitalize="none" spellCheck={false} placeholder="e.g. 10442 or A-1001" /></div>
+      <SubmitButton pendingText="Adding…">Add and create setup code</SubmitButton>
+      <div className="sm:col-span-3"><Feedback state={state} /></div>
     </form>
   );
 }
 
-export function ResetPinForm({ staffId, displayName }: { staffId: string; displayName: string }) {
-  const [state, action] = useActionState<FormState, FormData>(resetPinAction as Action, EMPTY);
+/** Creates a one-time setup code. Asks for an Employee ID only when the person has none yet. */
+export function SetupCodeForm({ staffId, displayName, needsId, label }: { staffId: string; displayName: string; needsId: boolean; label: string }) {
+  const [state, action] = useActionState<FormState, FormData>(issueSetupCodeAction as Action, EMPTY);
   return (
     <form action={action} className="space-y-2">
       <input type="hidden" name="staffId" value={staffId} /><input type="hidden" name="displayName" value={displayName} />
-      <SubmitButton className="btn btn-secondary min-h-10" pendingText="Resetting…">Reset PIN</SubmitButton>
+      {needsId && (
+        <div><label className="label" htmlFor={`ref-${staffId}`}>Employee ID</label><input id={`ref-${staffId}`} name="employeeRef" required maxLength={40} className="field" autoComplete="off" autoCapitalize="none" spellCheck={false} /></div>
+      )}
+      <SubmitButton className="btn btn-secondary min-h-10" pendingText="Creating…">{label}</SubmitButton>
       <Feedback state={state} />
     </form>
   );

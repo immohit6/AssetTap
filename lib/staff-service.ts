@@ -1,39 +1,49 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { serverEnv } from "@/lib/env";
-import { runBulkImport, type BulkRpc, type ImportMode } from "@/lib/bulk-staff";
-import { generatePin, hashPin } from "@/lib/pin";
+import { runBulkImport, type BulkRpc } from "@/lib/bulk-staff";
+import { formatSetupCode, generateSetupCode, hashSetupCode } from "@/lib/pin";
+import { normaliseEmployeeRef } from "@/lib/pin-format";
 import type { ImportRow } from "@/lib/staff-import";
 
-type Result = { ok: true; pin: string; staffId?: string } | { ok: false; error: string };
+type Result = { ok: true; code: string; staffId?: string } | { ok: false; error: string };
 
-/** PINs are unique per facility: on a collision (23505) just draw another random PIN. */
-async function withFreshPin(write: (hash: string) => Promise<{ error: { code?: string; message?: string } | null; id?: string }>, facilityId: string): Promise<Result> {
-  const pepper = serverEnv().PIN_PEPPER;
-  for (let attempt = 0; attempt < 12; attempt++) {
-    const pin = generatePin();
-    const { error, id } = await write(hashPin(pepper, facilityId, pin));
-    if (!error) return { ok: true, pin, staffId: id };
-    if (error.code !== "23505") return { ok: false, error: error.message ?? "Could not save the PIN." };
+/** Adds a person and returns the one-time setup code (shown to the manager once; only its hash is stored). */
+export async function createStaffWithSetupCode(supabase: SupabaseClient, orgId: string, facilityId: string, displayName: string, employeeRef: string): Promise<Result> {
+  const code = generateSetupCode();
+  const ref = normaliseEmployeeRef(employeeRef);
+  if (!ref) return { ok: false, error: "Invalid Employee ID" };
+  const { data, error } = await supabase.rpc("create_staff", {
+    p_facility_id: facilityId, p_display_name: displayName, p_employee_ref: employeeRef.trim(),
+    p_setup_hash: hashSetupCode(serverEnv().PIN_PEPPER, orgId, ref, code),
+  });
+  if (error) return { ok: false, error: error.message ?? "Could not add this person." };
+  return { ok: true, code: formatSetupCode(code), staffId: data as string };
+}
+
+/**
+ * Starts (or restarts) PIN setup for an existing person: ends any current PIN and returns a fresh one-time code.
+ * `newEmployeeRef` is only needed when the person has no Employee ID yet.
+ */
+export async function issueSetupCodeFor(supabase: SupabaseClient, orgId: string, staffId: string, newEmployeeRef?: string): Promise<Result> {
+  let ref = newEmployeeRef ? normaliseEmployeeRef(newEmployeeRef) : "";
+  if (newEmployeeRef && !ref) return { ok: false, error: "Invalid Employee ID" };
+  if (!ref) {
+    const { data: s } = await supabase.from("staff").select("person_id").eq("id", staffId).maybeSingle();
+    const { data: p } = s ? await supabase.from("people").select("employee_ref").eq("id", s.person_id).maybeSingle() : { data: null };
+    ref = p?.employee_ref ? normaliseEmployeeRef(p.employee_ref) : "";
+    if (!ref) return { ok: false, error: "This person needs an Employee ID first" };
   }
-  return { ok: false, error: "Could not find a free PIN. Please try again." };
+  const code = generateSetupCode();
+  const { error } = await supabase.rpc("issue_setup_code", {
+    p_staff_id: staffId, p_employee_ref: newEmployeeRef ? newEmployeeRef.trim() : null,
+    p_setup_hash: hashSetupCode(serverEnv().PIN_PEPPER, orgId, ref, code),
+  });
+  if (error) return { ok: false, error: error.message ?? "Could not create a setup code." };
+  return { ok: true, code: formatSetupCode(code) };
 }
 
-export function createStaffWithPin(supabase: SupabaseClient, facilityId: string, displayName: string) {
-  return withFreshPin(async (hash) => {
-    const { data, error } = await supabase.rpc("create_staff", { p_facility_id: facilityId, p_display_name: displayName, p_pin_hash: hash });
-    return { error, id: data as string | undefined };
-  }, facilityId);
-}
-
-export function resetStaffPin(supabase: SupabaseClient, facilityId: string, staffId: string) {
-  return withFreshPin(async (hash) => {
-    const { error } = await supabase.rpc("set_staff_pin", { p_staff_id: staffId, p_pin_hash: hash });
-    return { error };
-  }, facilityId);
-}
-
-/** Bulk create from a validated spreadsheet. PINs are generated and hashed here, with the server-only pepper. */
-export function bulkCreateStaff(rows: ImportRow[], facilityId: string, rpc: BulkRpc, mode: ImportMode) {
-  return runBulkImport({ rows, facilityId, pepper: serverEnv().PIN_PEPPER, rpc, mode });
+/** Bulk create from a validated spreadsheet. Setup codes are generated and hashed here, with the server-only pepper. */
+export function bulkCreateStaff(rows: ImportRow[], orgId: string, facilityId: string, rpc: BulkRpc) {
+  return runBulkImport({ rows, orgId, facilityId, pepper: serverEnv().PIN_PEPPER, rpc });
 }

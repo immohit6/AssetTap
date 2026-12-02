@@ -9,7 +9,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import pg from "pg";
 import { randomBytes } from "node:crypto";
 import { bootstrapSql, migrationSql, PEPPER, type ActionResult } from "./helpers";
-import { hashPin } from "@/lib/pin";
+import { hashSignIn } from "@/lib/pin";
 
 const url = process.env.TEST_DATABASE_URL;
 const suite = url ? describe : describe.skip;
@@ -20,16 +20,17 @@ suite("real Postgres: concurrent staff actions", () => {
   let pool: pg.Pool;
   let facilityId = "";
   let orgId = "";
-  const staff: { id: string; pin: string }[] = [];
+  const staff: { id: string; pin: string; ref: string }[] = [];
   const assets: { id: string; qr: string }[] = [];
 
-  async function act(a: { action?: string; pin: string; qr: string; key?: string; source?: string }): Promise<ActionResult> {
+  async function act(a: { action?: string; pin: string; ref?: string; qr: string; key?: string; source?: string }): Promise<ActionResult> {
+    const ref = a.ref ?? staff.find((x) => x.pin === a.pin)?.ref ?? "ghost";
     const c = await pool.connect();
     try {
       await c.query("begin");
       await c.query("set local role service_role");
-      const r = await c.query(`select public.perform_asset_action($1, $2, $3, $4, $5) as r`,
-        [a.action ?? "collect", hashPin(PEPPER, facilityId, a.pin), a.key ?? randomBytes(8).toString("hex"), a.source ?? "src:test", a.qr]);
+      const r = await c.query(`select public.perform_asset_action($1, $2, $3, $4, $5, $6) as r`,
+        [a.action ?? "collect", ref, hashSignIn(PEPPER, orgId, ref, a.pin), a.key ?? randomBytes(8).toString("hex"), a.source ?? "src:test", a.qr]);
       await c.query("commit");
       return r.rows[0].r;
     } catch (e) {
@@ -58,9 +59,12 @@ suite("real Postgres: concurrent staff actions", () => {
     facilityId = (await one(`insert into public.facilities (org_id, name) values ($1, 'Conc Facility') returning id`, [orgId])).id;
     for (let i = 0; i < 24; i++) {
       const pin = String(100000 + i);
-      const r = await one(`insert into public.staff (org_id, facility_id, display_name, pin_hash) values ($1, $2, $3, $4) returning id`,
-        [orgId, facilityId, `Staff ${i}`, hashPin(PEPPER, facilityId, pin)]);
-      staff.push({ id: r.id, pin });
+      const ref = `conc-${i}`;
+      const person = await one(`insert into public.people (org_id, employee_ref, credential_state, pin_hash, pin_set_at) values ($1, $2, 'active', $3, now()) returning id`,
+        [orgId, ref, hashSignIn(PEPPER, orgId, ref, pin)]);
+      const r = await one(`insert into public.staff (org_id, facility_id, display_name, person_id) values ($1, $2, $3, $4) returning id`,
+        [orgId, facilityId, `Staff ${i}`, person.id]);
+      staff.push({ id: r.id, pin, ref });
     }
     for (let i = 0; i < 6; i++) {
       const r = await one(
@@ -113,13 +117,14 @@ suite("real Postgres: concurrent staff actions", () => {
     }
   });
 
-  it("40 parallel wrong-PIN guesses from one source: exactly 5 counted, the rest rate limited", async () => {
+  it("40 parallel wrong-PIN guesses at one ID from one source: exactly 5 counted, the rest rate limited", async () => {
     const out = await Promise.all(Array.from({ length: 40 }, (_, i) =>
-      act({ action: "lookup", pin: String(900000 + i), qr: assets[2]!.qr, source: "src:burst" })));
+      act({ action: "lookup", pin: String(900000 + i), ref: staff[20]!.ref, qr: assets[2]!.qr, source: "src:burst" })));
     expect(out.filter((r) => r.code === "invalid_pin")).toHaveLength(5);
     expect(out.filter((r) => r.code === "rate_limited")).toHaveLength(35);
-    // and a correct PIN from that source is now refused too
-    expect(await act({ action: "lookup", pin: staff[0]!.pin, qr: assets[2]!.qr, source: "src:burst" })).toMatchObject({ code: "rate_limited" });
+    // and the correct PIN from that source is refused too, but a colleague from the same source is fine
+    expect(await act({ action: "lookup", pin: staff[20]!.pin, qr: assets[2]!.qr, source: "src:burst" })).toMatchObject({ code: "rate_limited" });
+    expect(await act({ action: "lookup", pin: staff[21]!.pin, qr: assets[2]!.qr, source: "src:burst" })).toMatchObject({ ok: true });
   });
 
   it("S-4: eight parallel organisation sign-ups by one user create exactly one organisation", async () => {
@@ -160,11 +165,21 @@ suite("real Postgres: concurrent staff actions", () => {
     expect((await one(`select count(*)::int n from (select asset_id from public.custody where returned_at is null group by asset_id having count(*) > 1) x`)).n).toBe(0);
   });
 
-  it("parallel guesses spread over many sources are held by the facility-wide ceiling", async () => {
+  it("parallel guesses at many different IDs from one source stop at exactly 20", async () => {
     await pool.query(`delete from public.pin_attempts`);
-    const out = await Promise.all(Array.from({ length: 100 }, (_, i) =>
-      act({ action: "lookup", pin: String(800000 + i), qr: assets[2]!.qr, source: `src:spread-${i}` })));
-    expect(out.filter((r) => r.code === "invalid_pin")).toHaveLength(60);
+    const out = await Promise.all(Array.from({ length: 60 }, (_, i) =>
+      act({ action: "lookup", pin: "123456", ref: `stuff-${i}`, qr: assets[2]!.qr, source: "src:stuffer" })));
+    expect(out.filter((r) => r.code === "invalid_pin")).toHaveLength(20);
     expect(out.filter((r) => r.code === "rate_limited")).toHaveLength(40);
+    expect(await act({ action: "lookup", pin: staff[0]!.pin, qr: assets[2]!.qr, source: "src:other" })).toMatchObject({ ok: true });
+  });
+
+  it("parallel guesses at one ID from many label sources stop at exactly 15, and the tablet path is untouched", async () => {
+    await pool.query(`delete from public.pin_attempts`);
+    const out = await Promise.all(Array.from({ length: 40 }, (_, i) =>
+      act({ action: "lookup", pin: String(700000 + i), ref: staff[22]!.ref, qr: assets[2]!.qr, source: `src:spread-${i}` })));
+    expect(out.filter((r) => r.code === "invalid_pin")).toHaveLength(15);
+    expect(out.filter((r) => r.code === "rate_limited")).toHaveLength(25);
+    expect(await act({ action: "lookup", pin: staff[23]!.pin, qr: assets[2]!.qr, source: "src:spread-new" })).toMatchObject({ ok: true });
   });
 });

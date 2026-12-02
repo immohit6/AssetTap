@@ -1,44 +1,42 @@
 import { createHmac, randomInt } from "node:crypto";
 
-import { CREDENTIAL_REGEX, normaliseCredential, PIN_REGEX } from "./pin-format";
+import { normaliseEmployeeRef, normaliseSetupCode, PIN_REGEX, SETUP_CODE_ALPHABET, SETUP_CODE_LENGTH } from "./pin-format";
 
-export { PIN_REGEX };
+export { PIN_REGEX, normaliseSetupCode };
 const MIN_PEPPER_LENGTH = 16;
+/** Bump when the pepper is rotated; stored beside every PIN so rotation can be gradual. */
+export const CURRENT_PEPPER_VERSION = 1;
+
+function mac(pepper: string, domain: string, orgId: string, employeeRef: string, secret: string): string {
+  if (pepper.length < MIN_PEPPER_LENGTH) throw new Error(`The PIN pepper must be at least ${MIN_PEPPER_LENGTH} characters`);
+  if (!orgId) throw new Error("orgId is required");
+  const ref = normaliseEmployeeRef(employeeRef);
+  if (!ref) throw new Error("Invalid Employee ID");
+  return createHmac("sha256", pepper).update(`${domain}:v${CURRENT_PEPPER_VERSION}:${orgId}:${ref}:${secret}`).digest("hex");
+}
 
 /**
- * HMAC-SHA256(pepper, facility_id + ":" + pin), hex encoded.
- * The pepper is a server-side secret, so a leaked database alone cannot be brute-forced back to PINs.
+ * Hash of a person's PIN: HMAC-SHA256(pepper, "pin:v1:<org>:<employee id>:<pin>"). Bound to the person, so two people
+ * with the same PIN have different hashes, and a leaked database alone cannot be brute-forced back to PINs.
  */
-export function hashPin(pepper: string, facilityId: string, pin: string): string {
-  if (pepper.length < MIN_PEPPER_LENGTH) {
-    throw new Error(`The PIN pepper must be at least ${MIN_PEPPER_LENGTH} characters`);
-  }
+export function hashSignIn(pepper: string, orgId: string, employeeRef: string, pin: string): string {
   if (!PIN_REGEX.test(pin)) throw new Error("PIN must be exactly 6 digits");
-  if (!facilityId) throw new Error("facilityId is required");
-  return createHmac("sha256", pepper).update(`${facilityId}:${pin}`).digest("hex");
+  return mac(pepper, "pin", orgId, employeeRef, pin);
 }
 
-/** Cryptographically random 6-digit PIN (leading zeros kept). */
-export function generatePin(): string {
-  return randomInt(0, 1_000_000).toString().padStart(6, "0");
+/** Hash of a one-time setup code. A different domain from PINs, so a code can never double as a PIN hash. */
+export function hashSetupCode(pepper: string, orgId: string, employeeRef: string, code: string): string {
+  const clean = normaliseSetupCode(code);
+  if (clean.length !== SETUP_CODE_LENGTH) throw new Error("Invalid setup code");
+  return mac(pepper, "setup", orgId, employeeRef, clean);
 }
 
-/** `count` distinct random PINs (no two the same within one batch). */
-export function generateUniquePins(count: number): string[] {
-  if (count > 100_000) throw new Error("Too many PINs requested");
-  const pins = new Set<string>();
-  while (pins.size < count) pins.add(generatePin());
-  return [...pins];
+/** Random one-time code from an alphabet without look-alike characters (no 0/O, 1/I/L). About 40 bits. */
+export function generateSetupCode(): string {
+  let out = "";
+  for (let i = 0; i < SETUP_CODE_LENGTH; i++) out += SETUP_CODE_ALPHABET[randomInt(0, SETUP_CODE_ALPHABET.length)];
+  return out;
 }
 
-/**
- * Hash for whatever a staff member types to sign in (6-digit PIN or Employee ID), same formula as hashPin:
- * HMAC-SHA256(pepper, facility_id + ":" + credential). Case-insensitive. For digits it equals hashPin.
- */
-export function hashCredential(pepper: string, facilityId: string, credential: string): string {
-  if (pepper.length < MIN_PEPPER_LENGTH) throw new Error("The PIN pepper must be at least 16 characters");
-  const normal = normaliseCredential(credential);
-  if (!CREDENTIAL_REGEX.test(normal)) throw new Error("Invalid sign-in");
-  if (!facilityId) throw new Error("facilityId is required");
-  return createHmac("sha256", pepper).update(`${facilityId}:${normal}`).digest("hex");
-}
+/** "ABCD-EFGH" for display. */
+export const formatSetupCode = (code: string) => `${code.slice(0, 4)}-${code.slice(4)}`;

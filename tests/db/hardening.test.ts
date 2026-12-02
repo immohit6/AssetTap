@@ -24,61 +24,51 @@ const failures = (n: number, hoursAgo: number, facilityId = a.facilityId) =>
 const mgr = <T,>(fn: (q: (sql: string, p?: unknown[]) => Promise<Record<string, unknown>[]>) => Promise<T>, org: Org = a) =>
   withRole(db, "authenticated", org.userId, (tx) => fn(async (sql, p) => (await tx.query(sql, p)).rows as Record<string, unknown>[]));
 
-describe("daily facility ceiling on wrong PINs", () => {
-  it("99 slow wrong PINs over the day are tolerated; the 100th locks PIN entry even for a correct PIN", async () => {
-    await failures(99, 3);
+describe("sign-in pressure (no facility-wide lock)", () => {
+  it("failures spread over the day and over many sources never lock the facility", async () => {
+    await failures(150, 3);
     expect((await collect("src:fine-1")).ok).toBe(true);
-    await db.exec(`update public.custody set returned_at = now() where returned_at is null; update public.assets set status='available'`);
-    await failures(1, 3);
-    expect(await collect("src:fine-2")).toMatchObject({ ok: false, code: "rate_limited" });
   });
 
-  it("failures older than 24 hours do not count", async () => {
-    await failures(150, 25);
-    expect((await collect()).ok).toBe(true);
-  });
-
-  it("is per facility: Org B is unaffected by pressure on Org A", async () => {
+  it("pressure on Org A has no effect on Org B", async () => {
     await failures(120, 2);
-    expect(await collect()).toMatchObject({ code: "rate_limited" });
     const b = f.b;
     expect((await act(db, { action: "collect", pin: b.staff[0]!.pin, facilityId: b.facilityId, qr: b.assets[2]!.qr })).ok).toBe(true);
   });
 });
 
 describe("manager visibility and unlock", () => {
-  it("facility_pin_status reports pressure and the locked state", async () => {
+  it("facility_pin_status reports pressure and raises an alert, never a lock", async () => {
     await failures(3, 0.01);
     await failures(10, 5);
     const s = await mgr(async (q) => (await q(`select public.facility_pin_status($1) as s`, [a.facilityId]))[0]!.s);
-    expect(s).toEqual({ failed_15m: 3, failed_24h: 13, locked: false });
-    await failures(100, 2);
-    const locked = await mgr(async (q) => (await q(`select public.facility_pin_status($1) as s`, [a.facilityId]))[0]!.s);
-    expect(locked).toMatchObject({ locked: true });
+    expect(s).toEqual({ failed_15m: 3, failed_24h: 13, locked: false, alert: false });
+    await failures(40, 0.05);
+    const alert = await mgr(async (q) => (await q(`select public.facility_pin_status($1) as s`, [a.facilityId]))[0]!.s);
+    expect(alert).toMatchObject({ locked: false, alert: true });
+    expect((await collect("src:still-works")).ok).toBe(true);
   });
 
-  it("clear_pin_lockout restores access, keeps the evidence and writes an audit entry", async () => {
-    await failures(120, 2);
-    expect(await collect()).toMatchObject({ code: "rate_limited" });
+  it("clear_pin_lockout clears the count, keeps the evidence and writes an audit entry", async () => {
+    await failures(40, 0.05);
     await mgr((q) => q(`select public.clear_pin_lockout($1)`, [a.facilityId]));
-    expect((await collect()).ok).toBe(true);
     const rows = await db.query<{ n: number; cleared: number }>(
       `select count(*)::int n, count(cleared_at)::int cleared from public.pin_attempts where facility_id = $1 and not success`, [a.facilityId]);
-    expect(rows.rows[0]).toEqual({ n: 120, cleared: 120 });
+    expect(rows.rows[0]).toEqual({ n: 40, cleared: 40 });
     const audit = await db.query<{ action: string; detail: string }>(
       `select action, detail from public.audit_log where action = 'pin_lockout_cleared' order by created_at desc limit 1`);
-    expect(audit.rows[0]).toEqual({ action: "pin_lockout_cleared", detail: "120 failed attempts cleared" });
+    expect(audit.rows[0]).toEqual({ action: "pin_lockout_cleared", detail: "40 failed attempts cleared" });
   });
 
-  it("another organisation's manager can neither see nor clear this facility's lockout", async () => {
-    await failures(120, 2);
+  it("another organisation's manager can neither see nor clear this facility's counts", async () => {
+    await failures(40, 0.05);
     await expect(mgr((q) => q(`select public.facility_pin_status($1)`, [a.facilityId]), f.b)).rejects.toThrow(/Not authorised/);
     await expect(mgr((q) => q(`select public.clear_pin_lockout($1)`, [a.facilityId]), f.b)).rejects.toThrow(/Not authorised/);
-    expect(await collect()).toMatchObject({ code: "rate_limited" });
+    await expect(mgr((q) => q(`select public.unlock_staff($1)`, [a.staff[0]!.id]), f.b)).rejects.toThrow(/Not authorised/);
   });
 
   it("anonymous users and staff-action callers cannot call them", async () => {
-    for (const sig of ["public.facility_pin_status(uuid)", "public.clear_pin_lockout(uuid)"]) {
+    for (const sig of ["public.facility_pin_status(uuid)", "public.clear_pin_lockout(uuid)", "public.unlock_staff(uuid)", "public.issue_setup_code(uuid,text,text)"]) {
       for (const [role, ok] of [["anon", false], ["service_role", false], ["authenticated", true]] as const) {
         const r = await db.query<{ ok: boolean }>(`select has_function_privilege($1, $2::regprocedure, 'execute') as ok`, [role, sig]);
         expect(r.rows[0]!.ok, `${role} ${sig}`).toBe(ok);
@@ -108,8 +98,9 @@ describe("pin_attempts retention", () => {
 describe("admin audit log", () => {
   it("records staff, PIN, tablet and lockout changes with the acting manager, and never a PIN or hash", async () => {
     const hash = "c".repeat(64);
-    const staffId = await mgr(async (q) => (await q(`select public.create_staff($1, 'Audit Person', $2) as id`, [a.facilityId, hash]))[0]!.id as string);
-    await mgr((q) => q(`select public.set_staff_pin($1, $2)`, [staffId, "d".repeat(64)]));
+    const staffId = await mgr(async (q) => (await q(`select public.create_staff($1, 'Audit Person', 'audit-person', $2) as id`, [a.facilityId, hash]))[0]!.id as string);
+    await mgr((q) => q(`select public.issue_setup_code($1, null, $2)`, [staffId, "d".repeat(64)]));
+    await mgr((q) => q(`select public.unlock_staff($1)`, [staffId]));
     await mgr((q) => q(`select public.set_staff_active($1, false)`, [staffId]));
     await mgr((q) => q(`select public.set_staff_active($1, true)`, [staffId]));
     const kioskId = await mgr(async (q) => (await q(`select public.create_kiosk($1, 'Audit tablet', $2) as id`, [a.facilityId, "9".repeat(63) + "1"]))[0]!.id as string);
@@ -118,7 +109,7 @@ describe("admin audit log", () => {
 
     const log = await mgr((q) => q(`select action, subject_id, detail, actor_user_id, actor_email from public.audit_log order by created_at, action`));
     const actions = log.map((r) => r.action);
-    for (const expected of ["staff_created", "staff_pin_reset", "staff_deactivated", "staff_reactivated", "kiosk_created", "kiosk_link_reissued", "kiosk_revoked"]) {
+    for (const expected of ["staff_created", "setup_code_issued", "staff_unlocked", "staff_deactivated", "staff_reactivated", "kiosk_created", "kiosk_link_reissued", "kiosk_revoked"]) {
       expect(actions, expected).toContain(expected);
     }
     expect(log.every((r) => r.actor_user_id === a.userId && r.actor_email === `${a.userId.slice(0, 8)}@example.test`)).toBe(true);
@@ -142,8 +133,8 @@ describe("admin audit log", () => {
 
   it("failed or unauthorised changes leave no audit entry", async () => {
     const before = (await db.query<{ n: number }>(`select count(*)::int n from public.audit_log`)).rows[0]!.n;
-    await expect(mgr((q) => q(`select public.create_staff($1, 'Intruder', $2)`, [f.b.facilityId, "e".repeat(64)]))).rejects.toThrow(/Not authorised/);
-    await expect(mgr((q) => q(`select public.create_staff($1, 'Dup', $2)`, [a.facilityId, a.staff[0]!.hash]))).rejects.toThrow(/duplicate key|unique/i);
+    await expect(mgr((q) => q(`select public.create_staff($1, 'Intruder', 'intruder-9', $2)`, [f.b.facilityId, "e".repeat(64)]))).rejects.toThrow(/Not authorised/);
+    await expect(mgr((q) => q(`select public.create_staff($1, 'Dup', $2, $3)`, [a.facilityId, a.staff[0]!.ref, "e".repeat(64)]))).rejects.toThrow(/duplicate key|unique/i);
     expect((await db.query<{ n: number }>(`select count(*)::int n from public.audit_log`)).rows[0]!.n).toBe(before);
   });
 });

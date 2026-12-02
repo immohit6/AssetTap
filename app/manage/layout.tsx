@@ -39,12 +39,12 @@ export default async function ManageLayout({ children }: { children: React.React
 
 async function PinLockBanner() {
   const pin = await getPinStatus();
-  if (!pin.locked) return null;
+  if (!pin.alert) return null;
   return (
     <div role="alert" className="no-print border-b-2 border-red-700 bg-red-50">
       <p className="mx-auto max-w-6xl px-4 py-3 font-medium text-red-900">
-        PIN entry is locked because of too many wrong PIN attempts. Staff can&apos;t collect or return until it clears.{" "}
-        <Link className="underline" href="/manage/staff">Review and unlock</Link>
+        There have been many wrong sign-in attempts in the last 15 minutes. Staff can still collect and return; individual people or places that are guessing are blocked automatically.{" "}
+        <Link className="underline" href="/manage/staff">Review</Link>
       </p>
     </div>
   );

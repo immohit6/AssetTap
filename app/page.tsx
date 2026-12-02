@@ -3,7 +3,7 @@ import { CONTACT_EMAIL, SITE_NAME, TAGLINE } from "@/lib/site";
 
 const steps = [
   { n: "1", title: "Scan", body: "Every phone, radio, key or tablet wears a QR label. Scan it with any phone camera, or tap the item on the shared ward tablet." },
-  { n: "2", title: "Collect", body: "Enter your Employee ID and tap Collect. No app to install, no account to create. It takes about ten seconds." },
+  { n: "2", title: "Collect", body: "Enter your Employee ID and PIN, then tap Collect. No app to install, no account to create. It takes about ten seconds." },
   { n: "3", title: "Return", body: "At the end of the shift, scan again and tap Return. If something is broken, report the fault and it can't be handed out until a manager clears it." },
 ];
 
@@ -48,7 +48,7 @@ export default function Home() {
           <h2 id="managers" className="text-2xl font-bold">For the manager</h2>
           <ul className="mt-4 grid gap-3 text-slate-700 sm:grid-cols-2">
             <li className="card">A live board of every item: available, checked out, overdue or faulty, and who has it.</li>
-            <li className="card">Printable QR labels, a full history you can filter and export, and a PIN for every staff member.</li>
+            <li className="card">Printable QR labels, a full history you can filter and export, and a personal PIN for every staff member.</li>
             <li className="card">Overdue flags based on your own threshold, shown in your local time.</li>
             <li className="card">An optional shared tablet for the ward, set up with a one-time link you can switch off at any time.</li>
           </ul>

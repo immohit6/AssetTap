@@ -50,6 +50,8 @@ Applied on 2 Dec 2026 with the owner's approval: `20261203000100_integrity_patch
 
 Pending for production (owner approval needed): `20261204000100_rbac.sql` (roles and permissions). It changes the memberships role constraint, converts `manager` members to `org_admin`, adds two tables, replaces 12 manager functions and 9 read policies. Rehearse on the Tokyo test project first, then verify as for the previous patch.
 
+Also pending (owner approval needed, apply AFTER `20261204000100`): `20261205000100_credentials.sql`. It adds the `people` table, links every staff row to a person (legacy state), replaces the staff sign-in functions (`perform_asset_action` has a new signature; `create_staff`, `create_staff_bulk`, `set_staff_pin` changed or removed), and drops the facility-wide lockout. **The app code and this migration must go live together**: old app code calls functions that no longer exist, and the new app code needs the new ones. Deploy order: apply the migration, deploy the app straight after (a few minutes of staff sign-in downtime), then issue setup codes. Rehearse on the Tokyo test project first.
+
 Never run `supabase/seed.sql` outside a disposable local database (it now refuses unless `assettap.allow_seed=yes` is set and the database holds no real organisations): it creates a demo manager login and uses a known development pepper.
 
 ## 5. Backups and recovery

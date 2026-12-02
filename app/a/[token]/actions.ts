@@ -1,20 +1,21 @@
 "use server";
 import { z } from "zod";
-import { performAssetAction, type StaffActionResult } from "@/lib/staff-api";
+import { completePinSetup, performAssetAction, type StaffActionResult } from "@/lib/staff-api";
 import { adminClient } from "@/lib/supabase/admin";
-import { credentialSchema, idempotencyKeySchema, noteSchema, qrTokenSchema } from "@/lib/validators";
+import { employeeRefSchema, idempotencyKeySchema, noteSchema, pinSchema, qrTokenSchema, setupCodeSchema } from "@/lib/validators";
 
 const inputSchema = z.object({
   token: qrTokenSchema,
-  pin: credentialSchema,
+  employeeRef: employeeRefSchema,
+  pin: pinSchema,
   action: z.enum(["lookup", "collect", "return", "report_fault"]),
   idempotencyKey: idempotencyKeySchema.optional(),
   note: noteSchema,
 });
 
-const BAD: StaffActionResult = { ok: false, code: "bad_request", message: "Please check the PIN and try again." };
+const BAD: StaffActionResult = { ok: false, code: "bad_request", message: "Please check your Employee ID and PIN and try again." };
 
-export interface AssetInfo { ok: boolean; message?: string; asset_name?: string; facility_name?: string; facility_id?: string; timezone?: string }
+export interface AssetInfo { ok: boolean; message?: string; asset_name?: string; facility_name?: string; facility_id?: string; org_id?: string; timezone?: string }
 
 /** Public, pre-PIN info: asset name and facility only. */
 export async function getAssetInfo(token: string): Promise<AssetInfo> {
@@ -28,14 +29,25 @@ export async function getAssetInfo(token: string): Promise<AssetInfo> {
 export async function assetAction(raw: unknown): Promise<StaffActionResult> {
   const parsed = inputSchema.safeParse(raw);
   if (!parsed.success) return BAD;
-  const { token, pin, action, idempotencyKey, note } = parsed.data;
+  const { token, employeeRef, pin, action, idempotencyKey, note } = parsed.data;
   if (action !== "lookup" && !idempotencyKey) return BAD;
 
   const info = await getAssetInfo(token);
-  if (!info.ok || !info.facility_id) return { ok: false, code: "label_invalid", message: info.message };
+  if (!info.ok || !info.org_id) return { ok: false, code: "label_invalid", message: info.message };
 
   return performAssetAction({
-    action, pin, qrToken: token, facilityIdForHash: info.facility_id,
+    action, employeeRef, pin, qrToken: token, orgId: info.org_id,
     idempotencyKey: idempotencyKey ?? "lookup-no-key", note,
   });
+}
+
+const setupSchema = z.object({ token: qrTokenSchema, employeeRef: employeeRefSchema, setupCode: setupCodeSchema, pin: pinSchema });
+
+/** First-time PIN setup from a label page. The label only tells us which facility we are in. */
+export async function setupPinAction(raw: unknown): Promise<StaffActionResult> {
+  const parsed = setupSchema.safeParse(raw);
+  if (!parsed.success) return { ok: false, code: "bad_request", message: "Check your Employee ID, setup code and a 6-digit PIN." };
+  const info = await getAssetInfo(parsed.data.token);
+  if (!info.ok || !info.facility_id || !info.org_id) return { ok: false, code: "label_invalid", message: info.message };
+  return completePinSetup({ facilityId: info.facility_id, orgId: info.org_id, employeeRef: parsed.data.employeeRef, setupCode: parsed.data.setupCode, pin: parsed.data.pin });
 }

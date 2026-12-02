@@ -100,9 +100,10 @@ describe("seed.sql", () => {
     const asset = (await seedDb.query<{ qr_token: string }>(`select qr_token from public.assets where short_code = 'WPH001'`)).rows[0]!;
 
     const { createHmac } = await import("node:crypto");
-    const hash = createHmac("sha256", "dev-only-pepper-not-a-secret").update(`${fac}:111111`).digest("hex");
+    const org = (await seedDb.query<{ org_id: string }>(`select org_id from public.facilities where id = $1`, [fac])).rows[0]!.org_id;
+    const hash = createHmac("sha256", "dev-only-pepper-not-a-secret").update(`pin:v1:${org}:alex-demo:111111`).digest("hex");
     const r = await seedDb.query<{ r: { ok: boolean; staff_name: string } }>(
-      `select public.perform_asset_action('lookup', $1, 'seed-check-key', 'src:t', $2) as r`, [hash, asset.qr_token]);
+      `select public.perform_asset_action('lookup', 'alex-demo', $1, 'seed-check-key', 'src:t', $2) as r`, [hash, asset.qr_token]);
     expect(r.rows[0]!.r).toMatchObject({ ok: true, staff_name: "Alex Demo" });
     await seedDb.close();
   });

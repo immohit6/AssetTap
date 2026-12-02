@@ -5,7 +5,8 @@ import { z } from "zod";
 import { friendlyDbError, getManagerContext } from "@/lib/auth";
 import { errorCodeFromDb, type ErrorCode, type OkCode } from "@/lib/flash";
 import type { FormState } from "@/lib/form-state";
-import { createStaffWithPin, resetStaffPin } from "@/lib/staff-service";
+import { createStaffWithSetupCode, issueSetupCodeFor } from "@/lib/staff-service";
+import { normaliseEmployeeRef } from "@/lib/pin-format";
 import { newToken, sha256Hex } from "@/lib/tokens";
 import { assetSchema, kioskSchema, staffSchema, uuidSchema } from "@/lib/validators";
 import { serverEnv } from "@/lib/env";
@@ -62,24 +63,37 @@ export async function manageAssetAction(formData: FormData) {
 // ------------------------------------------------------------------- staff
 
 export async function createStaffAction(_prev: FormState, formData: FormData): Promise<FormState> {
-  const parsed = staffSchema.safeParse({ displayName: formData.get("displayName") });
-  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Enter a name." };
-  const { supabase, facility } = await getManagerContext();
-  const r = await createStaffWithPin(supabase, facility.id, parsed.data.displayName);
-  if (!r.ok) return { error: friendlyDbError(r.error) };
+  const parsed = staffSchema.safeParse({ displayName: formData.get("displayName"), employeeRef: formData.get("employeeRef") });
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Enter a name and an Employee ID." };
+  const { supabase, facility, orgId } = await getManagerContext();
+  const r = await createStaffWithSetupCode(supabase, orgId, facility.id, parsed.data.displayName, parsed.data.employeeRef);
+  if (!r.ok) return { error: /duplicate key|unique/i.test(r.error) ? "That Employee ID is already used in your organisation." : friendlyDbError(r.error) };
   revalidatePath("/manage/staff");
-  return { ok: true, message: `${parsed.data.displayName} added.`, secret: { label: `PIN for ${parsed.data.displayName}`, value: r.pin } };
+  return { ok: true, message: `${parsed.data.displayName} added. Give them this code so they can choose their own PIN.`, secret: { label: `Setup code for ${parsed.data.displayName} (valid 7 days)`, value: r.code } };
 }
 
-export async function resetPinAction(_prev: FormState, formData: FormData): Promise<FormState> {
+/** Ends the person's current PIN (if any) and creates a new one-time setup code. Also how a missing Employee ID is added. */
+export async function issueSetupCodeAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const id = uuidSchema.safeParse(formData.get("staffId"));
   if (!id.success) return { error: "Unknown person." };
   const name = String(formData.get("displayName") ?? "").slice(0, 80);
-  const { supabase, facility } = await getManagerContext();
-  const r = await resetStaffPin(supabase, facility.id, id.data);
-  if (!r.ok) return { error: friendlyDbError(r.error) };
+  const rawRef = String(formData.get("employeeRef") ?? "").trim();
+  if (rawRef && !normaliseEmployeeRef(rawRef)) return { error: "Employee IDs use letters, numbers and . _ / # - (no spaces)." };
+  const { supabase, orgId } = await getManagerContext();
+  const r = await issueSetupCodeFor(supabase, orgId, id.data, rawRef || undefined);
+  if (!r.ok) return { error: /duplicate key|unique/i.test(r.error) ? "That Employee ID is already used in your organisation." : friendlyDbError(r.error) };
   revalidatePath("/manage/staff");
-  return { ok: true, secret: { label: `New PIN${name ? ` for ${name}` : ""}`, value: r.pin } };
+  return { ok: true, secret: { label: `Setup code${name ? ` for ${name}` : ""} (valid 7 days). Their old PIN no longer works`, value: r.code } };
+}
+
+export async function unlockStaffAction(formData: FormData) {
+  const id = uuidSchema.safeParse(formData.get("staffId"));
+  if (!id.success) backError("/manage/staff", "unknown_person");
+  const { supabase } = await getManagerContext();
+  const { error } = await supabase.rpc("unlock_staff", { p_staff_id: id.data! });
+  if (error) backError("/manage/staff", errorCodeFromDb(error.message));
+  revalidatePath("/manage/staff");
+  backOk("/manage/staff", "pin_unlocked");
 }
 
 export async function setStaffActiveAction(formData: FormData) {

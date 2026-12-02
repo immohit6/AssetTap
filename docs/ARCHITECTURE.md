@@ -77,7 +77,7 @@ Composite foreign keys `(x_id, facility_id)` / `(facility_id, org_id)` make cros
 6. Actions lock the asset row, re-verify the QR token, replay the stored response if the idempotency key was already used by the same person, then apply rules (collect only if available; return only by holder; fault by holder or on an available item; faulty/retired cannot be collected) and write custody + event + status in one transaction. A unique-index violation is converted to "already collected".
 7. Failures are **returned**, not raised, so failed attempts commit and count.
 
-**Credential today:** one typed string, either a 6-digit PIN or an Employee ID (lower-cased), hashed in Node as `HMAC-SHA256(PIN_PEPPER, facility_id + ":" + credential)` and stored in `staff.pin_hash`. The database never sees the plain value. This is a single factor (see Limits and `docs/DECISION_LOG.md` D-008).
+**Credentials (M2.2):** two parts. The Employee ID identifies a person (`people.employee_ref`, unique per organisation, case-insensitive, not secret) and a separate 6-digit PIN authenticates. The PIN hash is `HMAC-SHA256(PIN_PEPPER, "pin:v1:" + org_id + ":" + employee_id + ":" + pin)`, computed in Node and stored in `people.pin_hash` with a `pepper_version`; the database never sees a PIN. A person's first PIN is chosen with a one-time setup code a manager issues (`issue_setup_code`; code hashed the same way in its own domain, expires in 7 days, single use). `staff` rows are the facility assignment and point at a `people` row. Existing credentials migrated to state `legacy`: they cannot collect or return until a setup code is issued. Failure counters live in `pin_attempts` (with the tried ID as `subject`): per ID and source 5/15 min; per ID across public (QR) sources 15/15 min; per source 20/15 min for labels and 40/15 min for a tablet. There is no facility-wide lock; the facility sees an alert. Tablets and labels use separate source keys, so label flooding cannot lock a tablet, and one person's typos never block a colleague.
 
 ## 5. Manager path
 
@@ -100,7 +100,7 @@ CI (`.github/workflows/ci.yml`): on every PR and push to `main`: `npm ci`, lint 
 
 ## 8. Limits and known gaps (verified)
 
-- **Single factor for staff.** The typed Employee ID or PIN is the only secret; Employee IDs are guessable. Per-source and per-facility limits mitigate but do not remove this. A facility-wide lockout is also an abuse lever for anyone holding a label.
+- **Staff sign-in strength (after M2.2).** Two parts (ID + PIN) with per-person and per-source limits and no facility-wide lock. A 6-digit PIN is still short: it relies on the limits and on the pepper. A person can be temporarily blocked on labels by someone guessing their ID from many places (15 minutes, never on a tablet). Self-service PIN change, kiosk device-cookie rotation (S-17) and pepper-version migration are still open.
 - **One facility per manager context.** `getManagerContext` takes the first facility; one organisation per user; no facility switcher; `staff` belongs to exactly one facility.
 - **Roles:** `owner` and `manager` are identical in practice; no facility-scoped permissions, no read-only role.
 - **Manager account lifecycle missing:** no password recovery, MFA, invitations, session controls.

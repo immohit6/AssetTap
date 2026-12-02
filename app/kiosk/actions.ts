@@ -3,15 +3,15 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { adminClient } from "@/lib/supabase/admin";
-import { performAssetAction, type StaffActionResult } from "@/lib/staff-api";
+import { completePinSetup, performAssetAction, type StaffActionResult } from "@/lib/staff-api";
 import { newToken, sha256Hex } from "@/lib/tokens";
-import { credentialSchema, idempotencyKeySchema, uuidSchema } from "@/lib/validators";
+import { employeeRefSchema, idempotencyKeySchema, pinSchema, setupCodeSchema, uuidSchema } from "@/lib/validators";
 
 const KIOSK_COOKIE = "kiosk_device";
 
 export interface KioskDevice {
   ok: boolean; message?: string; kiosk_id?: string; kiosk_name?: string;
-  facility_id?: string; facility_name?: string; timezone?: string;
+  facility_id?: string; org_id?: string; facility_name?: string; timezone?: string;
 }
 
 /** Resolves the httpOnly device cookie to an active kiosk. Checked on every call, so revocation is immediate. */
@@ -27,27 +27,40 @@ export async function currentKiosk(): Promise<KioskDevice> {
 
 const BAD: StaffActionResult = { ok: false, code: "bad_request", message: "Please try again." };
 
-export async function kioskLookup(pin: unknown): Promise<StaffActionResult> {
-  const p = credentialSchema.safeParse(pin);
+const lookupSchema = z.object({ employeeRef: employeeRefSchema, pin: pinSchema });
+
+export async function kioskLookup(employeeRef: unknown, pin: unknown): Promise<StaffActionResult> {
+  const p = lookupSchema.safeParse({ employeeRef, pin });
   if (!p.success) return BAD;
   const kiosk = await currentKiosk();
-  if (!kiosk.ok || !kiosk.kiosk_id || !kiosk.facility_id) return { ok: false, code: "kiosk_invalid", message: kiosk.message };
-  return performAssetAction({ action: "lookup", pin: p.data, kioskId: kiosk.kiosk_id, facilityIdForHash: kiosk.facility_id, idempotencyKey: "lookup-no-key" });
+  if (!kiosk.ok || !kiosk.kiosk_id || !kiosk.org_id) return { ok: false, code: "kiosk_invalid", message: kiosk.message };
+  return performAssetAction({ action: "lookup", employeeRef: p.data.employeeRef, pin: p.data.pin, orgId: kiosk.org_id, kioskId: kiosk.kiosk_id, idempotencyKey: "lookup-no-key" });
 }
 
 const actSchema = z.object({
-  pin: credentialSchema, assetId: uuidSchema, action: z.enum(["collect", "return"]), idempotencyKey: idempotencyKeySchema,
+  employeeRef: employeeRefSchema, pin: pinSchema, assetId: uuidSchema, action: z.enum(["collect", "return"]), idempotencyKey: idempotencyKeySchema,
 });
 
 export async function kioskAct(raw: unknown): Promise<StaffActionResult> {
   const p = actSchema.safeParse(raw);
   if (!p.success) return BAD;
   const kiosk = await currentKiosk();
-  if (!kiosk.ok || !kiosk.kiosk_id || !kiosk.facility_id) return { ok: false, code: "kiosk_invalid", message: kiosk.message };
+  if (!kiosk.ok || !kiosk.kiosk_id || !kiosk.org_id) return { ok: false, code: "kiosk_invalid", message: kiosk.message };
   return performAssetAction({
-    action: p.data.action, pin: p.data.pin, kioskId: kiosk.kiosk_id, assetId: p.data.assetId,
-    facilityIdForHash: kiosk.facility_id, idempotencyKey: p.data.idempotencyKey,
+    action: p.data.action, employeeRef: p.data.employeeRef, pin: p.data.pin, orgId: kiosk.org_id, kioskId: kiosk.kiosk_id,
+    assetId: p.data.assetId, idempotencyKey: p.data.idempotencyKey,
   });
+}
+
+const setupSchema = z.object({ employeeRef: employeeRefSchema, setupCode: setupCodeSchema, pin: pinSchema });
+
+/** First-time PIN setup at a shared tablet. */
+export async function kioskSetup(raw: unknown): Promise<StaffActionResult> {
+  const p = setupSchema.safeParse(raw);
+  if (!p.success) return { ok: false, code: "bad_request", message: "Check your Employee ID, setup code and a 6-digit PIN." };
+  const kiosk = await currentKiosk();
+  if (!kiosk.ok || !kiosk.facility_id || !kiosk.org_id) return { ok: false, code: "kiosk_invalid", message: kiosk.message };
+  return completePinSetup({ facilityId: kiosk.facility_id, orgId: kiosk.org_id, employeeRef: p.data.employeeRef, setupCode: p.data.setupCode, pin: p.data.pin });
 }
 
 /** One-time enrolment (POST only, so link scanners/prefetchers cannot burn the token). Sets the httpOnly device cookie. */

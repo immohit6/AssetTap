@@ -8,7 +8,9 @@ export const metadata: Metadata = { title: "Admin log" };
 const LABEL: Record<string, string> = {
   staff_created: "Added a staff member", staff_pin_reset: "Reset a PIN", staff_deactivated: "Deactivated a staff member",
   staff_reactivated: "Reactivated a staff member", kiosk_created: "Created a tablet", kiosk_link_reissued: "New tablet setup link",
-  kiosk_revoked: "Switched off a tablet", pin_lockout_cleared: "Unlocked PIN entry",
+  kiosk_revoked: "Switched off a tablet", pin_lockout_cleared: "Cleared sign-in attempt counts",
+  setup_code_issued: "Created a PIN setup code", staff_unlocked: "Unblocked a staff member", staff_bulk_imported: "Imported staff",
+  member_role_changed: "Changed a manager's role", facility_grant_changed: "Changed a manager's facility access",
 };
 
 export default async function AuditPage() {

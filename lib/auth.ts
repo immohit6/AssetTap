@@ -39,13 +39,13 @@ export const getManagerContext = cache(async () => {
   return { supabase, user: auth.user, orgId: facility.org_id, facility, permissions, can };
 });
 
-export interface PinStatus { failed_15m: number; failed_24h: number; locked: boolean }
+export interface PinStatus { failed_15m: number; failed_24h: number; locked: boolean; alert: boolean }
 
 /** Wrong-PIN pressure for the manager's facility. Cached per request so the banner and the Staff page share one call. */
 export const getPinStatus = cache(async (): Promise<PinStatus> => {
   const { supabase, facility } = await getManagerContext();
   const { data } = await supabase.rpc("facility_pin_status", { p_facility_id: facility.id });
-  return (data ?? { failed_15m: 0, failed_24h: 0, locked: false }) as PinStatus;
+  return (data ?? { failed_15m: 0, failed_24h: 0, locked: false, alert: false }) as PinStatus;
 });
 
 /** Friendly message for database errors raised by our manager functions. */

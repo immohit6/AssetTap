@@ -6,8 +6,6 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { bootstrapSql, buildFixtures, createDb, makeKiosk, withRole, type Fixtures } from "./helpers";
 import { randomBytes } from "node:crypto";
-import { hashPin } from "@/lib/pin";
-import { PEPPER } from "./helpers";
 
 let db: PGlite;
 let f: Fixtures;
@@ -57,10 +55,11 @@ describe("permission matrix: manager functions by role", () => {
     ["create_asset", `select public.create_asset($1, 'RBAC thing', '')`, () => [f.a.facilityId], ["owner", "admin", "fmA1"]],
     ["update_asset", `select public.update_asset($1, 'Renamed', '')`, () => [asset()], ["owner", "admin", "fmA1"]],
     ["manager_asset_action", `select public.manager_asset_action($1, 'rotate_qr', null)`, () => [asset()], ["owner", "admin", "fmA1"]],
-    ["create_staff", `select public.create_staff($1, 'New Person', $2)`, () => [f.a.facilityId, hash()], ["owner", "admin", "fmA1"]],
-    ["set_staff_pin", `select public.set_staff_pin($1, $2)`, () => [staff(), hash()], ["owner", "admin", "fmA1"]],
+    ["create_staff", `select public.create_staff($1, 'New Person', $2, $3)`, () => [f.a.facilityId, "p" + randomBytes(5).toString("hex"), hash()], ["owner", "admin", "fmA1"]],
+    ["issue_setup_code", `select public.issue_setup_code($1, null, $2)`, () => [staff(), hash()], ["owner", "admin", "fmA1"]],
+    ["unlock_staff", `select public.unlock_staff($1)`, () => [staff()], ["owner", "admin", "fmA1"]],
     ["set_staff_active", `select public.set_staff_active($1, true)`, () => [staff()], ["owner", "admin", "fmA1"]],
-    ["create_staff_bulk", `select public.create_staff_bulk($1, $2::jsonb)`, () => [f.a.facilityId, JSON.stringify([{ employee_ref: "E" + randomBytes(4).toString("hex"), display_name: "Bulk Person", pin_hash: hash() }])], ["owner", "admin", "fmA1"]],
+    ["create_staff_bulk", `select public.create_staff_bulk($1, $2::jsonb)`, () => [f.a.facilityId, JSON.stringify([{ employee_ref: "E" + randomBytes(4).toString("hex"), display_name: "Bulk Person", setup_hash: hash() }])], ["owner", "admin", "fmA1"]],
     ["create_kiosk", `select public.create_kiosk($1, 'Tablet X', $2)`, () => [f.a.facilityId, hash()], ["owner", "admin", "fmA1"]],
     ["revoke_kiosk", `select public.revoke_kiosk($1)`, () => [kioskA], ["owner", "admin", "fmA1"]],
     ["clear_pin_lockout", `select public.clear_pin_lockout($1)`, () => [f.a.facilityId], ["owner", "admin", "fmA1"]],
@@ -214,7 +213,6 @@ describe("the permission table is the single source of truth", () => {
     expect(by("org_admin")).not.toContain("manage_billing");
     expect(by("facility_manager")).not.toContain("manage_members");
   });
-  it("unused: hashPin helper stays available for fixtures", () => { expect(hashPin(PEPPER, "x", "123456")).toHaveLength(64); });
 });
 
 describe("my_permissions (drives the interface)", () => {

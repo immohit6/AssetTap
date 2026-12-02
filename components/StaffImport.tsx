@@ -33,13 +33,6 @@ function StaffImportInner({ onClear }: { onClear: () => void }) {
           <label htmlFor="file" className="label">Spreadsheet (.xlsx or .csv)</label>
           <input id="file" name="file" type="file" required accept=".xlsx,.csv,.tsv,.txt" className="field file:mr-3 file:rounded file:border-0 file:bg-brand-100 file:px-3 file:py-1" />
         </div>
-        <fieldset className="space-y-2">
-          <legend className="label">How will these people sign in?</legend>
-          <label className="flex items-start gap-2"><input type="radio" name="mode" value="employee_id" defaultChecked className="mt-1.5 h-4 w-4" />
-            <span><strong>With their Employee ID</strong> (easy to remember). No PIN to hand out. IDs must be at least 4 characters.</span></label>
-          <label className="flex items-start gap-2"><input type="radio" name="mode" value="random_pin" className="mt-1.5 h-4 w-4" />
-            <span><strong>With a random 6-digit PIN</strong> (harder to guess). You&apos;ll get a one-time PIN sheet to hand out.</span></label>
-        </fieldset>
         {preview.stage === "idle" && preview.error && <p role="alert" className="font-medium text-red-700">{preview.error}</p>}
         <SubmitButton pendingText="Checking…">Check the file</SubmitButton>
         <p className="text-sm text-slate-600">Nothing is saved yet. You&apos;ll see a preview first.</p>
@@ -74,17 +67,11 @@ function StaffImportInner({ onClear }: { onClear: () => void }) {
                 </table>
               </div>
               {preview.rows.length > PREVIEW_ROWS && <p className="text-sm text-slate-600">Showing the first {PREVIEW_ROWS} of {preview.rows.length}.</p>}
-              {preview.mode === "employee_id" && preview.newCount > 0 && (
-                <p className="rounded-lg border border-amber-500 bg-amber-50 p-3 text-sm text-amber-900">
-                  <strong>Please note:</strong> Employee IDs aren&apos;t secret (they&apos;re on badges and rosters). Anyone who knows a colleague&apos;s ID can act as them, and the history will show that colleague&apos;s name. Choose random PINs instead if that worries you.
-                </p>
-              )}
               {preview.newCount > 0 && (
                 <form action={commitAction} className="space-y-2">
-                  <input type="hidden" name="mode" value={preview.mode} />
                   <input type="hidden" name="rows" value={JSON.stringify(preview.rows.map(({ employeeId, name }) => ({ employeeId, name })))} />
-                  <SubmitButton pendingText="Creating…">{preview.mode === "employee_id" ? `Add ${preview.newCount} ${preview.newCount === 1 ? "person" : "people"}` : `Add ${preview.newCount} ${preview.newCount === 1 ? "person" : "people"} and create PINs`}</SubmitButton>
-                  <p className="text-sm text-slate-600">{preview.mode === "employee_id" ? "They'll sign in by typing their Employee ID." : "Each person gets a random 6-digit PIN. You'll see all PINs once on the next screen."}</p>
+                  <SubmitButton pendingText="Creating…">{`Add ${preview.newCount} ${preview.newCount === 1 ? "person" : "people"} and create setup codes`}</SubmitButton>
+                  <p className="text-sm text-slate-600">Each person gets a one-time setup code and chooses their own PIN. You&apos;ll see all the codes once on the next screen.</p>
                 </form>
               )}
             </>
@@ -96,48 +83,38 @@ function StaffImportInner({ onClear }: { onClear: () => void }) {
 }
 
 function Done({ state, onClear }: { state: Extract<ImportState, { stage: "done" }>; onClear: () => void }) {
-  const withPins = state.mode === "random_pin";
   const download = () => {
-    const csv = toCsv(["Employee ID", "Name", "PIN"], state.created.map((c) => [c.employeeId, c.name, c.pin]));
+    const csv = toCsv(["Employee ID", "Name", "Setup code"], state.created.map((c) => [c.employeeId, c.name, c.code]));
     const url = URL.createObjectURL(new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8" }));
     const a = document.createElement("a");
-    a.href = url; a.download = "assettap-pin-sheet.csv"; a.click();
+    a.href = url; a.download = "assettap-setup-codes.csv"; a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
   const n = state.created.length;
   return (
     <div className="space-y-4">
-      {withPins ? (
-        <div role="alert" className="rounded-lg border-2 border-amber-500 bg-amber-50 p-4">
-          <p className="font-bold text-amber-900">These PINs are shown only once.</p>
-          <p className="text-amber-900">They can&apos;t be looked up later (only reset one by one). Download or print the sheet now, hand each person their own PIN privately, then delete the file. Don&apos;t email it or leave it on a shared computer.</p>
-        </div>
-      ) : (
-        <div role="status" className="rounded-lg border-2 border-emerald-600 bg-emerald-50 p-4">
-          <p className="font-bold text-emerald-900">Done. Tell your staff to type their Employee ID.</p>
-          <p className="text-emerald-900">On a QR label or the shared tablet, they enter their own Employee ID (capital letters don&apos;t matter). If an ID is ever shared or leaked, use <strong>Reset PIN</strong> on the Staff page to switch that person to a random PIN.</p>
-        </div>
-      )}
+      <Alert tone="warning" title="These setup codes are shown only once.">
+        They can&apos;t be looked up later (only replaced one by one). Download or print the sheet now and hand each person their own code privately. Each code works once and expires in 7 days; the person then chooses their own PIN. Don&apos;t email the sheet or leave it on a shared computer.
+      </Alert>
       {state.error && <Alert tone="danger">{state.error}</Alert>}
       <p className="font-medium">
         {n} {n === 1 ? "person" : "people"} added.
-        {state.skipped.length > 0 && ` ${state.skipped.length} skipped because they already existed.`}
-        {state.conflicts.length > 0 && ` ${state.conflicts.length} could not be added because their Employee ID is already someone else's sign-in (${state.conflicts.slice(0, 5).map((c) => c.employeeId).join(", ")}${state.conflicts.length > 5 ? ", …" : ""}). Import those with random PINs instead.`}
+        {state.skipped.length > 0 && ` ${state.skipped.length} skipped because that Employee ID already exists.`}
         {state.failed.length > 0 && ` ${state.failed.length} could not be added: upload the file again to retry them.`}
       </p>
       <div className="no-print flex flex-wrap gap-2">
-        {withPins && <button type="button" className="btn btn-primary" onClick={download} disabled={n === 0}>Download PIN sheet (CSV)</button>}
-        {withPins && <button type="button" className="btn btn-secondary" onClick={() => window.print()} disabled={n === 0}>Print</button>}
-        {withPins && <button type="button" className="btn btn-secondary" onClick={onClear}>I&apos;ve saved the PINs: clear this screen</button>}
-        <Link className="btn btn-primary" href="/manage/staff">{withPins ? "Back to staff" : "See the staff list"}</Link>
+        <button type="button" className="btn btn-primary" onClick={download} disabled={n === 0}>Download setup codes (CSV)</button>
+        <button type="button" className="btn btn-secondary" onClick={() => window.print()} disabled={n === 0}>Print</button>
+        <button type="button" className="btn btn-secondary" onClick={onClear}>I&apos;ve saved the codes: clear this screen</button>
+        <Link className="btn btn-primary" href="/manage/staff">Back to staff</Link>
       </div>
-      {withPins && n > 0 && (
+      {n > 0 && (
         <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
           <table className="w-full min-w-[22rem] text-left">
-            <caption className="sr-only">New PINs</caption>
-            <thead className="bg-slate-100 text-sm"><tr><th scope="col" className="p-3">Employee ID</th><th scope="col" className="p-3">Name</th><th scope="col" className="p-3">PIN</th></tr></thead>
+            <caption className="sr-only">New setup codes</caption>
+            <thead className="bg-slate-100 text-sm"><tr><th scope="col" className="p-3">Employee ID</th><th scope="col" className="p-3">Name</th><th scope="col" className="p-3">Setup code</th></tr></thead>
             <tbody className="divide-y divide-slate-200">
-              {state.created.map((c) => <tr key={c.employeeId}><td className="p-3 font-mono">{c.employeeId}</td><td className="p-3">{c.name}</td><td className="p-3 font-mono text-xl font-bold tracking-widest">{c.pin}</td></tr>)}
+              {state.created.map((c) => <tr key={c.employeeId}><td className="p-3 font-mono">{c.employeeId}</td><td className="p-3">{c.name}</td><td className="p-3 font-mono text-xl font-bold tracking-widest">{c.code}</td></tr>)}
             </tbody>
           </table>
         </div>

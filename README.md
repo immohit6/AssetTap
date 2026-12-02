@@ -3,7 +3,7 @@
 **Scan. Collect. Return.** AssetTap tracks who has which piece of shared equipment (phones, radios, keys, tablets) on every shift. First market: Australian residential aged care. This repository holds the working MVP now being upgraded into a commercial platform. Start with [`CLAUDE.md`](CLAUDE.md), then [`docs/PROGRESS.md`](docs/PROGRESS.md) (status), [`docs/MASTER_ROADMAP.md`](docs/MASTER_ROADMAP.md) (plan), [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) (how it works), [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) (environments and recovery). The original pilot spec and build log ([`docs/PRODUCT_SPEC.md`](docs/PRODUCT_SPEC.md), [`docs/BUILD_LOG.md`](docs/BUILD_LOG.md)) are historical.
 
 - **Managers** have real accounts (email + password): live board, assets, QR labels, staff PINs, history/CSV, shared tablets.
-- **Staff** have no account. They scan a QR label (or use the shared tablet) and sign in with their Employee ID or a 6-digit PIN. (A separate personal PIN on top of the Employee ID is planned; see `docs/MASTER_ROADMAP.md`.)
+- **Staff** have no account. They scan a QR label (or use the shared tablet) and sign in with their Employee ID plus their own 6-digit PIN, which they choose with a one-time setup code from a manager.
 
 ## Local setup
 
@@ -87,9 +87,9 @@ They cover the staff QR flow, the shared tablet and the public pages at phone, t
 
 ## How it fits together
 
-- All staff actions call one `SECURITY DEFINER` function, `perform_asset_action`, granted only to `service_role` and called only from server code. In one transaction it does the rate-limit check, resolves the person by PIN, validates state, and writes custody, the event and the asset status.
+- All staff actions call one `SECURITY DEFINER` function, `perform_asset_action`, granted only to `service_role` and called only from server code. In one transaction it does the rate-limit checks, resolves the person by Employee ID and checks their PIN, validates state, and writes custody, the event and the asset status.
 - Managers use their own session; RLS limits every read to their organisation, and writes go through functions that re-check membership.
-- PINs are hashed in Next.js with `HMAC-SHA256(PIN_PEPPER, facility_id:pin)`; the database never sees a PIN.
+- PINs are hashed in Next.js with `HMAC-SHA256(PIN_PEPPER, org:employee-id:pin)`; the database never sees a PIN.
 
 ## Not included yet
 

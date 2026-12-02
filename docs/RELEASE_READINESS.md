@@ -70,6 +70,10 @@ S-4 (organisation-creation race and the real race reproduced on Postgres), S-5 (
 
 B-1, B-2, B-3, B-4 (code only: no browser test yet, M1.4 adds them), B-5, B-7, B-8, S-14, S-15. Remaining open: B-6 copy follow-up in M2.2, B-9, B-10, S-1 to S-3, S-10, S-11, S-16, S-17.
 
+### Fixed in the repository by Wave C M2.2 (credential redesign; not applied to any hosted database)
+
+S-1 (label flooding can no longer lock anyone else out: limits are per ID, per ID on labels, per source, and there is no facility-wide lock), S-2 (a typo-prone person at a tablet is limited alone; the next person signs in; proven in the browser and by real-Postgres parallel tests with exact counts), S-3 (two parts instead of one; managers unblock one person without resetting a facility-wide daily budget; obvious PINs refused), B-6 (copy now says ID plus PIN). Still open: S-17 (kiosk cookie rotation), self-service PIN change, pepper-version migration, S-16 (production pepper rotation, owner action O-4: now cheap because migrating means issuing setup codes anyway).
+
 ### Marketing website branch (draft PR #9)
 
 Separate register in `docs/MARKETING_REVIEW.md` (MK-1 to MK-11). Blocking: MK-1, the production build fails on a strict-TypeScript error; Vercel's preview deployment and the PR's CI check both failed for it.
@@ -98,7 +102,7 @@ Legend: ✅ done and verified, ⚠️ partial or unverified, ❌ not done.
 | Area | Status | Evidence / gap |
 | --- | --- | --- |
 | Tenant isolation (RLS, composite FKs, membership checks) | ✅ | Tests + two independent reviews found no cross-tenant path; roles still coarse (T-2) |
-| Staff authentication strength | ❌ | Single factor (S-1 to S-3); target: M2.2 |
+| Staff authentication strength | ⚠️ | M2.2 done in the repository (ID + PIN, setup codes, scoped limits; 40+ new tests); NOT applied to hosted databases; self-service PIN change and cookie rotation open |
 | Manager authentication lifecycle (recovery, MFA, invites) | ❌ | M2.3 |
 | Role-based permissions | ⚠️ | M2.1 done in the repository (28 tests: matrix of 11 functions × 7 people, RLS scoping, role rules, data migration); NOT applied to any hosted database; interface only hides what would be refused |
 | Audit logging | ⚠️ | Append-only log exists for staff/tablet/lockout/import; roles, invites, exports not yet; contains manager emails (S-11) |

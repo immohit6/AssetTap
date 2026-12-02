@@ -25,7 +25,8 @@ if (!baseUrl) {
   process.exit(1);
 }
 
-const hash = (facilityId, credential) => createHmac("sha256", PEPPER).update(`${facilityId}:${credential.toLowerCase()}`).digest("hex");
+const pinHash = (orgId, ref, pin) => createHmac("sha256", PEPPER).update(`pin:v1:${orgId}:${ref.toLowerCase()}:${pin}`).digest("hex");
+const setupHash = (orgId, ref, code) => createHmac("sha256", PEPPER).update(`setup:v1:${orgId}:${ref.toLowerCase()}:${code}`).digest("hex");
 const sha256 = (s) => createHash("sha256").update(s).digest("hex");
 
 const dbName = `assettap_e2e_${randomBytes(4).toString("hex")}`;
@@ -44,11 +45,12 @@ for (const f of readdirSync(dir).filter((x) => x.endsWith(".sql")).sort()) await
 const one = async (sql, p = []) => (await pool.query(sql, p)).rows[0];
 const orgId = (await one(`insert into public.organizations (name) values ('E2E Aged Care') returning id`)).id;
 const facilityId = (await one(`insert into public.facilities (org_id, name, timezone) values ($1, 'Sunrise Lodge', 'Australia/Melbourne') returning id`, [orgId])).id;
-const PEOPLE = { alice: ["Alice Nguyen", "alice0001"], bob: ["Bob Smith", "bob00002"] };
+const PEOPLE = { alice: ["Alice Nguyen", "alice0001", "482915"], bob: ["Bob Smith", "bob00002", "718264"] };
 const staff = {};
-for (const [k, [name, credential]] of Object.entries(PEOPLE)) {
-  await pool.query(`insert into public.staff (org_id, facility_id, display_name, employee_ref, pin_hash) values ($1,$2,$3,$4,$5)`, [orgId, facilityId, name, credential, hash(facilityId, credential)]);
-  staff[k] = { name, credential };
+for (const [k, [name, ref, pin]] of Object.entries(PEOPLE)) {
+  const person = await one(`insert into public.people (org_id, employee_ref, credential_state, pin_hash, pin_set_at) values ($1,$2,'active',$3, now()) returning id`, [orgId, ref, pinHash(orgId, ref, pin)]);
+  await pool.query(`insert into public.staff (org_id, facility_id, display_name, person_id) values ($1,$2,$3,$4)`, [orgId, facilityId, name, person.id]);
+  staff[k] = { name, ref, pin };
 }
 const kioskId = (await one(`insert into public.kiosks (org_id, facility_id, name) values ($1,$2,'Ward tablet') returning id`, [orgId, facilityId])).id;
 const kioskToken = randomBytes(32).toString("hex");
@@ -61,7 +63,19 @@ async function newAsset(name) {
   return one(`insert into public.assets (org_id, facility_id, name, short_code, qr_token) values ($1,$2,$3,$4, public._new_qr_token()) returning id, qr_token as qr`, [orgId, facilityId, name, code]);
 }
 
-writeFileSync(join(ROOT, "e2e/.fixture.json"), JSON.stringify({ facilityId, staff, kioskToken, pepper: PEPPER }, null, 2));
+let people = 0;
+/** A new person who has not set a PIN yet, with a manager-issued setup code. */
+async function newPerson(name, code, pin) {
+  people += 1;
+  const ref = `newbie${Date.now() % 100000}${people}`;
+  const person = pin
+    ? await one(`insert into public.people (org_id, employee_ref, credential_state, pin_hash, pin_set_at) values ($1,$2,'active',$3, now()) returning id`, [orgId, ref, pinHash(orgId, ref, pin)])
+    : await one(`insert into public.people (org_id, employee_ref, credential_state, setup_hash, setup_expires_at) values ($1,$2,'setup_pending',$3, now() + interval '7 days') returning id`, [orgId, ref, setupHash(orgId, ref, code)]);
+  await pool.query(`insert into public.staff (org_id, facility_id, display_name, person_id) values ($1,$2,$3,$4)`, [orgId, facilityId, name, person.id]);
+  return { ref };
+}
+
+writeFileSync(join(ROOT, "e2e/.fixture.json"), JSON.stringify({ orgId, facilityId, staff, kioskToken, pepper: PEPPER }, null, 2));
 
 const sigCache = new Map();
 async function signature(fn) {
@@ -106,6 +120,10 @@ const server = http.createServer(async (req, res) => {
     if (req.method === "POST" && url.pathname === "/__asset") {
       const { name } = JSON.parse((await readBody(req)) || "{}");
       return send(res, 200, await newAsset(String(name ?? "Test phone").slice(0, 100)));
+    }
+    if (req.method === "POST" && url.pathname === "/__person") {
+      const { name, code, pin } = JSON.parse((await readBody(req)) || "{}");
+      return send(res, 200, await newPerson(String(name ?? "New Person").slice(0, 60), String(code), pin ? String(pin) : undefined));
     }
     if (req.method === "GET" && url.pathname === "/__asset") {
       const r = await one(
