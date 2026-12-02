@@ -1,0 +1,59 @@
+# Progress
+
+Single source of truth for "what is done, what is next, what is blocked". Update at the end of every milestone. Plan: `docs/MASTER_ROADMAP.md`. Findings: `docs/RELEASE_READINESS.md`. Decisions: `docs/DECISION_LOG.md`.
+
+**Current position (2 Dec 2026):** Phase 1 audit and planning complete. **Waiting for the owner to approve the plan** (`docs/MASTER_ROADMAP.md`, decision O-1). No implementation beyond documentation and a copy fix has started.
+
+## Completed
+
+### Pilot MVP and production foundations (before the programme)
+
+| What | Evidence |
+| --- | --- |
+| Staff collect/return/fault via QR and kiosk; manager board, assets, QR labels, staff, history/CSV, tablets | PR #1 (merged) |
+| Security hardening: daily wrong-attempt cap, manager lockout banner/unlock, append-only admin audit log, retention purge, CSP/HSTS, CI with real Postgres, Dependabot, `SECURITY.md` | migration 3, PR #1 |
+| Spreadsheet staff import (xlsx/csv, 500 rows, preview, re-upload safe) and Employee ID sign-in | migration 4, PR #1 |
+| Production database: new Supabase project in Sydney, all four migrations applied, structural fingerprint identical to the tested build | `docs/DEPLOYMENT.md` |
+| Production hosting on Vercel (`assettap.vercel.app`), region pinned to Sydney; DB call latency 703 ms to 26 ms; page round trips cut from about 9 to about 4 | PR #8 (merged) |
+| Live-site verification via headers, a browser run and Supabase logs | this session |
+
+### Programme Phase 1 (audit and plan)
+
+| What | Evidence |
+| --- | --- |
+| Repository audit against real code, not documentation | `docs/ARCHITECTURE.md` |
+| Test baseline and dependency check (173 tests pass; 0 vulnerabilities; 6 open Dependabot PRs triaged) | `docs/RELEASE_READINESS.md` |
+| GitHub Actions reviewed (green; gaps listed) | T-8 |
+| Production database reviewed read-only (Sydney, healthy, RLS on all tables; plan tier and backups could not be verified) | `docs/DEPLOYMENT.md` |
+| Two independent read-only reviews (SQL and application code); every claim cross-checked against the code | findings register |
+| Conflicting documentation identified and reconciled | this commit |
+| Memory documents created: `CLAUDE.md`, `ARCHITECTURE`, `MASTER_ROADMAP`, `PROGRESS`, `DECISION_LOG`, `RELEASE_READINESS`, `DEPLOYMENT` | this branch |
+
+## Next (after the owner approves the plan)
+
+Wave A, in this order: **M1.3** database integrity patch (migration 0005, failing tests first) → **M1.2** client bug fixes (stale PIN sheet, per-action idempotency keys, idle race, focus, error pages) → **M1.4** in-repo browser and accessibility tests → **M1.5** CI hardening. Then pause and report before Wave B.
+
+## Blockers and owner actions
+
+| ID | Item | Blocks |
+| --- | --- | --- |
+| O-1 | Approve the plan | all implementation |
+| O-2 | Approve staging environment (Supabase + Vercel) | M1.6, Stripe, manager e2e |
+| O-3 | Confirm production Supabase plan, backups, PITR | M1.6, go-live |
+| O-4 | Rotate production `PIN_PEPPER` (exposed in a chat transcript) | go-live |
+| O-5 | Repository visibility (currently public) | none |
+| O-6 | Enable branch protection, secret scanning, Dependabot alerts | none |
+| O-7 | Sending domain + transactional email account | M2.3 recovery emails, M3.3, M6.5, M7.1 |
+| O-8 | Stripe test-mode account and keys (in secrets, never in chat) | M6.3 |
+| O-9 | Fresh Sentry handoff code when asked (expires in 5 minutes). The earlier attempt reached Sentry successfully but the code had expired. | M7.3 |
+| O-10 | Pricing assumptions | final plan table |
+| O-11 | Condition-photo policy | M3.6 |
+| O-12 | Custom production domain (before printing real labels) | M9 |
+| O-13 | Legal review | go-live |
+
+## Environment notes for the next session
+
+- The agent environment `assettap` allows these extra hosts: `assettap.vercel.app`, `sentry.io`, `us.sentry.io`, `cli.sentry.dev`, `release-registry.services.sentry.io`, `ghcr.io`, `pkg-containers.githubusercontent.com`. Sentry hosts can be removed if Sentry is abandoned.
+- A local Postgres 16 for the real-Postgres suite is started with `pg_ctl` from `/var/tmp/assettap-pg` on port 54329 (ephemeral; recreate if the container is new).
+- Browser end-to-end checks must use a proxy-aware Chromium (`proxy: { server: process.env.HTTPS_PROXY }`) and the CA bundle already trusted by the browser store.
+- The Sentry CLI installer needs `NODE_USE_ENV_PROXY=1` to reach Sentry through the sandbox proxy.

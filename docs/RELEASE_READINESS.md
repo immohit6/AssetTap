@@ -1,0 +1,123 @@
+# Release readiness
+
+Honest status of testing and commercial readiness. Updated at the end of every milestone. "Verified" means I observed it directly (command output, database query, logs, or reading the code). Nothing here is assumed from documentation.
+
+## 1. Test baseline (2 Dec 2026, `main` at `1b1cac1`, clean `npm ci`)
+
+| Check | Result |
+| --- | --- |
+| `npm run lint` (ESLint + server-secret scan) | pass |
+| `npm run typecheck` (strict) | pass |
+| `npm test` (default: unit + SQL on PGlite) | 13 files passed, 1 skipped; **167 passed, 6 skipped** |
+| `npm test` with `TEST_DATABASE_URL` (real Postgres 16, separate connections) | **14 files, 173 passed** |
+| `npm run build` | pass |
+| `npm audit` | **0 vulnerabilities** |
+| Secret names in client bundle | 0 files |
+| GitHub Actions on `main` (lint, typecheck, tests with `postgres:16` service, build, audit) | success |
+| Production site | pages 200; `/manage` redirects to login; invalid QR shows "Label not valid" (proves server key + database function); CSP/HSTS/frame-deny/nosniff present; dynamic pages report `syd1`; DB call latency 26 ms average after region fix (was 703 ms) |
+| Production database | Sydney, Postgres 17.12, healthy; 10 of 10 tables with RLS; 28 public functions, all with pinned `search_path`; anon has no table or function access; structural fingerprint identical to the tested build |
+| Supabase security advisor (production) | no errors; INFO `pin_attempts` has RLS with no policy (intentional); WARN x14 manager functions are SECURITY DEFINER callable by `authenticated` (intentional, each checks membership) |
+| Supabase performance advisor | INFO: 11 composite foreign keys without covering index; 4 unused indexes (irrelevant at current size) |
+
+Coverage gaps (verified): **no browser, end-to-end, accessibility or visual tests exist in the repository** (earlier Playwright runs were scratch scripts outside the repo and are gone); no tests for server actions or pages beyond what the database tests exercise; no Stripe, email or job tests because those features do not exist yet.
+
+## 2. Findings register
+
+Verification: **V** = verified by me in the code or data; **R** = reported by an independent read-only reviewer and plausible after I read the code, not yet reproduced by a failing test; **K** = already known. Severity is for a commercial launch, not the current pilot. Every item gets a failing test first when it is fixed.
+
+### Security
+
+| ID | Sev | Finding | Ver | Fix |
+| --- | --- | --- | --- | --- |
+| S-1 | High | Anyone who has photographed one asset label can submit wrong sign-ins; about 12 sources trip the 60/15-min facility cap and one source reaches 100/day, locking **all** staff sign-in until a manager unlocks | V+R | M2.2 |
+| S-2 | Med | A kiosk's 5-failure limit is shared by every person at that tablet; ordinary typos at handover can lock it for 15 minutes | V+R | M2.2 |
+| S-3 | Med | Single factor; guessable Employee IDs; manager unlock zeroes the daily counter, so each unlock grants a fresh 100 guesses | V+R | M2.2 |
+| S-4 | Med | `create_organization_with_facility` is racy (two concurrent calls create two orgs for one user), has no quotas, and open sign-up depends on Supabase settings | V+R | M1.3, M2.3, M6.2 |
+| S-5 | Low-Med | Idempotent replay returns the cached response of a *different* earlier action by the same person on the same asset; one race path does not compare the asset | V (code) | M1.3 |
+| S-6 | Low | Timestamps use transaction start; after a lock wait `returned_at` can precede `checked_out_at`, surfacing a check-constraint error | R | M1.3 |
+| S-7 | Low | Manager functions take a row lock before authorising (timing probe of foreign ids) | V (code) | M1.3 |
+| S-8 | Low | No hash-format validation in `create_kiosk`/`enrol_kiosk`; purge deletes globally while holding one facility's lock | V (code) | M1.3 |
+| S-9 | Low | `supabase/seed.sql` has no production guard (known demo login and pepper) | V | M1.3 |
+| S-10 | Low | CSP allows `'unsafe-inline'`, so XSS protection is limited | K | M9 (nonce CSP) |
+| S-11 | Med | Immutable ledgers hold staff names (`asset_events.response`) and manager emails (`audit_log`): conflicts with correction/deletion duties | V+R | M2.4 |
+| S-12 | Low | `org_id` is not foreign-keyed to the facility on `custody`, `asset_events`, `audit_log` (defence in depth) | R | M1.3 |
+| S-13 | Info | `qr_token` readable by every manager (needed to print labels); `public_asset_info` still resolves retired assets | R | M2.1, M1.3 |
+| S-14 | Low | A small `.xlsx` can inflate when decompressed (memory DoS by an authenticated manager) | R | M1.2 |
+| S-15 | Low | `?ok=` / `?error=` text is rendered verbatim in a trusted-looking banner (phishing-style message injection; React escapes, so no XSS) | V (code) | M1.2 |
+| S-16 | Med | Production `PIN_PEPPER` appeared in a chat transcript; production holds one test staff member, so rotation is cheap now | V | O-4 |
+| S-17 | Low | Kiosk device cookie lives one year with no rotation | V | M2.2 |
+
+### Bugs
+
+| ID | Sev | Finding | Ver | Fix |
+| --- | --- | --- | --- | --- |
+| B-1 | Med | After "I've saved the PINs: clear this screen", uploading another file re-displays the previous batch's PINs and names (`dismissed` is reset on submit while `done` state persists) | **V** | M1.2 |
+| B-2 | Med | The idempotency key survives a network error and is reused for a different action, so the screen can show "Collected" after the person tapped "Report fault" | **V** | M1.2 |
+| B-3 | Med | The idle reset does not cancel in-flight requests; a late response can show a stale success to the next person | R | M1.2 |
+| B-4 | Med | Focus is lost on step changes and disabled inputs; no "about to clear" warning; scrolling does not count as activity (WCAG 2.4.3 / 2.2.1 / 4.1.3 risk) | R | M1.2, M5.7 |
+| B-5 | Low | Numeric `.xlsx` Employee IDs lose leading zeros silently | V | M1.2 (warning) |
+| B-6 | Low | Landing page, README and original spec still say "6-digit PIN" although sign-in accepts an Employee ID | **V** | this milestone (copy), M2.2 |
+| B-7 | Low | `data as never` type escape in `app/manage/staff/import/actions.ts` | V | M1.2 |
+| B-8 | Med | No `error.tsx`, `global-error.tsx` or `not-found.tsx` | **V** | M1.2, M5.1 |
+| B-9 | Low | Sign-up confirmation email returns to `/login` without exchanging the code, so people must log in again | R | M2.3 |
+| B-10 | Med | Deactivated staff keep open custody; items stay checked out until a manager force-returns | K | M2.2 |
+
+### Technical debt
+
+| ID | Finding | Fix |
+| --- | --- | --- |
+| T-1 | `getManagerContext` assumes one facility (`limit(1)`); one organisation per user | M4.1 |
+| T-2 | Roles `owner` and `manager` are identical; no facility scope; no invite/remove-member functions | M2.1 |
+| T-3 | Lists are unpaginated (PostgREST caps at 1,000 rows silently); CSV export built in memory, capped at 10,000 rows | M3.8 |
+| T-4 | A staff action costs four round trips (page lookup, action lookup, action, plus the hash lookup); fold the facility lookup into the database call | M2.2 |
+| T-5 | RLS calls a SECURITY DEFINER function per row (cannot inline) | M2.1 |
+| T-6 | Live board refreshes with a full `router.refresh()` every 30 s per open tab | M5.3 |
+| T-7 | No browser/e2e/accessibility tests in the repo | M1.4 |
+| T-8 | GitHub Actions pinned by tag, not commit SHA; no secret scanning or CodeQL in CI | M1.5 |
+| T-9 | Six open Dependabot PRs (TypeScript 7 fails CI; `@types/node` 26 mismatches the Node 22 runtime; ESLint 10, `pg`, and two action bumps pass CI) | M1.5 |
+| T-10 | Composite foreign keys lack covering indexes | M1.3 |
+| T-11 | Production migration history uses API-generated versions, not the repo's filenames | `docs/DEPLOYMENT.md` |
+| T-12 | `perform_asset_action` is one large function; transfers and shifts will need it split into smaller internal functions | M3.2 |
+
+## 3. Commercial readiness checklist
+
+Legend: ✅ done and verified, ⚠️ partial or unverified, ❌ not done.
+
+| Area | Status | Evidence / gap |
+| --- | --- | --- |
+| Tenant isolation (RLS, composite FKs, membership checks) | ✅ | Tests + two independent reviews found no cross-tenant path; roles still coarse (T-2) |
+| Staff authentication strength | ❌ | Single factor (S-1 to S-3); target: M2.2 |
+| Manager authentication lifecycle (recovery, MFA, invites) | ❌ | M2.3 |
+| Role-based permissions | ❌ | M2.1 |
+| Audit logging | ⚠️ | Append-only log exists for staff/tablet/lockout/import; roles, invites, exports not yet; contains manager emails (S-11) |
+| Append-only equipment history | ✅ | Privileges + triggers; tested for every role |
+| Concurrency and idempotency | ⚠️ | Strong (real-Postgres tests); two replay/timestamp edge cases open (S-5, S-6) |
+| Equipment features (transfers, shifts, overdue alerts, missing, maintenance, photos, analytics) | ❌ | Phase 3 |
+| Multi-facility | ❌ | Phase 4 |
+| UI/UX quality and accessibility | ⚠️ | Functional and labelled; no audit, no automated checks, known focus issues (B-4) |
+| Notifications / email / scheduled jobs | ❌ | Phases 3 and 7; blocked on O-7 |
+| Error and uptime monitoring | ❌ | Sentry pending a fresh handoff code (O-9); uptime monitor not set up |
+| Staging environment | ❌ | M1.6 (needs O-2) |
+| Backups and recovery | ⚠️ | Unverified plan tier; no restore drill yet (O-3, M1.6) |
+| Billing (Stripe test mode), plan limits | ❌ | Phase 6 (needs O-8) |
+| Platform owner dashboard and support tooling | ❌ | Phase 6 |
+| Legal drafts (privacy, terms, retention, incident response) | ⚠️ | Placeholder pages marked DRAFT; real drafts in M7.5; **require professional review** |
+| Dependency and secret hygiene | ⚠️ | 0 vulnerabilities, server-only secret guard; secret scanning/CodeQL not in CI; branch protection unverified |
+| Security headers | ⚠️ | CSP/HSTS/nosniff/frame-deny present; CSP uses `'unsafe-inline'` |
+| Custom domain, final QR addresses | ❌ | O-12 |
+| Independent penetration test | ❌ | Recommended before first paying customer |
+
+## 4. Gates before the first paying customer
+
+1. M2.2 (credential redesign) and M2.1 (roles) live and independently re-reviewed.
+2. Staging in use; backups confirmed; restore drill passed (record below).
+3. Monitoring and alerts live; support contact real.
+4. Legal documents professionally reviewed.
+5. Production pepper rotated; no real data until all of the above.
+6. Owner sign-off for each production deployment.
+
+## 5. Restore drill log
+
+| Date | Environment | Result |
+| --- | --- | --- |
+| _none yet_ | | |

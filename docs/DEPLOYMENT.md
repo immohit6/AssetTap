@@ -1,0 +1,79 @@
+# Deployment, migration and recovery
+
+Facts marked **[verified]** were checked directly on 2 Dec 2026 (headers, logs, database queries). Facts marked **[unverified]** could not be checked from the development environment and must be confirmed by the owner in the provider dashboards. Nothing here authorises a production change: see "Approvals" in `CLAUDE.md`.
+
+## 1. Environments
+
+| | Production | Staging | Old test |
+| --- | --- | --- | --- |
+| Purpose | Live service (currently test data only) | Pre-release verification, e2e, Stripe test mode | Legacy scratch project |
+| App host | Vercel, `https://assettap.vercel.app`, built from `main` **[verified]** | **To create (Phase 1, needs owner approval)** | n/a |
+| Function region | `syd1` via `vercel.json` **[verified]** (`x-vercel-id: iad1::syd1::…`) | `syd1` | n/a |
+| Database | Supabase `assettap-prod`, ap-southeast-2 (Sydney), Postgres 17.12, healthy **[verified]** | **To create** (Sydney, separate project) | Supabase "ASSET TAP", ap-northeast-1 (Tokyo) |
+| Contents | 1 organisation, 1 staff, 6 assets, 6 events, 5 audit rows (test) **[verified]** | fictional pilot data | test only; do not use for real data |
+| Domain | `assettap.vercel.app` (free Vercel address). **Custom domain not set up.** QR labels embed this address: do not print real labels until the final domain is live. | `staging.<domain>` | n/a |
+
+A third Supabase project ("immohit6's Project", Singapore) exists and is paused; it is unrelated.
+
+## 2. Environment variables
+
+| Name | Where set | Notes |
+| --- | --- | --- |
+| `NEXT_PUBLIC_SUPABASE_URL` | Vercel | Project URL (public). |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Vercel | Publishable key (public by design; RLS protects data). |
+| `SUPABASE_SERVICE_ROLE_KEY` | Vercel, **Sensitive** | The project's secret key. Server only. The build fails if client code references it. Holds the value of the Supabase `sb_secret_…` key. |
+| `PIN_PEPPER` | Vercel, **Sensitive** | 16+ chars, ideally 64 random. Server only. **Changing it invalidates every stored staff credential** (see rotation). |
+| `APP_URL` | Vercel | Public base URL, no trailing slash; used for QR labels and kiosk links. Changing it breaks printed labels. |
+
+Planned additions are tracked per phase (Resend key, Stripe keys and webhook secret, cron secret, Sentry DSN). Never commit values; `.env.example` holds placeholders only.
+
+**Pepper rotation.** The production pepper was generated in a chat session and appears in that transcript. It protects against database theft only, and production currently holds a single test staff member, so rotation is cheap **now** and expensive later. Procedure today: set a new `PIN_PEPPER` in Vercel, redeploy, then reset or re-import staff credentials (existing hashes stop matching). Phase 2 adds a stored `pepper_version` per credential so future rotations can be gradual.
+
+## 3. Deploy procedure
+
+1. Work on a branch; open a PR. CI must pass: lint (+secret scan), typecheck, tests (including real Postgres), build, `npm audit --audit-level=high`.
+2. Merge to `main` (owner approval). Vercel builds and deploys automatically; check that the commit status "Vercel" is `success`.
+3. Verify: pages return 200, `/manage` redirects to login when signed out, an invalid QR URL shows "Label not valid" (proves the app reaches the database), headers present (CSP, HSTS, nosniff, frame deny), dynamic pages report `syd1`.
+4. **Rollback (app):** Vercel dashboard, Deployments, previous good deployment, "Promote to Production" (instant). Re-run the checks above.
+
+Once staging exists, every change deploys to staging first and production only after staging verification and owner approval.
+
+## 4. Database migrations
+
+Rules: additive, forward-only, tested first (PGlite suite with emulated Supabase roles plus the real-Postgres suite). Never edit an applied migration. No destructive statements against production without explicit owner approval and a verified backup.
+
+Procedure: write `supabase/migrations/<timestamp>_<name>.sql` and tests; run the full suite; apply to staging; verify (including a structural fingerprint comparison of tables, columns, indexes, constraints, policies, triggers, functions and privileges against the test run); apply to production with approval; record the result in `docs/PROGRESS.md`.
+
+**History-drift caveat [verified].** Production and the old test project received the four migrations through the Supabase API, which records its own version numbers (for example `core_schema`, `functions`, `security_hardening`, `staff_bulk_import`). The repository files are named `20261201000100_…`, `20261201000200_…`, `20261202000100_…`, `20261202000200_…`. If the Supabase CLI (`supabase db push`) is ever used, run `supabase migration repair` first or it will try to re-apply them. Until then apply new migrations through the same API route and keep the structural fingerprint check.
+
+Never run `supabase/seed.sql` outside a disposable local database: it creates a demo manager login and uses a known development pepper.
+
+## 5. Backups and recovery
+
+**Current state [unverified]:** the Supabase plan tier of `assettap-prod` and whether daily backups or point-in-time recovery (PITR) are enabled could not be read from the development environment. Free-tier projects have no usable backups and pause after inactivity. This is the first thing the owner must confirm.
+
+**Required before real customer data:**
+
+| Item | Target |
+| --- | --- |
+| Plan | A paid Supabase plan with daily backups; PITR add-on recommended |
+| Recovery point objective | <= 15 minutes with PITR (else <= 24 hours, which is not recommended for custody records) |
+| Recovery time objective | <= 4 hours |
+| Independent copy | Weekly encrypted `pg_dump` stored outside Supabase (owner provides storage) |
+| Restore drill | Quarterly, and before launch: restore into an **isolated** project or local Postgres, run the structural fingerprint and a record-count/checksum comparison, record the result in `docs/RELEASE_READINESS.md` |
+
+**Restore drill procedure (works today on a local database, no production access needed):** create a scratch Postgres, apply the emulated-role bootstrap (`tests/db/bootstrap.sql`) and the migrations, restore the dump, verify `custody` has no asset with two open rows, `asset_events` row count matches, RLS enabled on all tables, and the append-only triggers exist.
+
+**Incident basics:** (1) stop the harm (Vercel rollback; revoke a kiosk; rotate a leaked key), (2) preserve evidence (do not delete logs or ledgers), (3) assess whether personal information was exposed (staff names and timestamps are personal information), (4) notify as required (Australian Notifiable Data Breaches scheme: written procedure to be completed in Phase 7 with professional review), (5) record in `docs/DECISION_LOG.md`.
+
+## 6. Provider configuration still to be verified in dashboards [unverified]
+
+Supabase Auth: Site URL and redirect URLs equal to the production address (or domain); "Confirm email" on; custom SMTP configured (built-in sender is heavily rate-limited); password policy and leaked-password protection; MFA enabled; session time-box/inactivity settings. Vercel: plan suitable for commercial use (the free Hobby plan is non-commercial), environment variables set per environment, production branch `main`, custom domain, Node version >= 22.12. GitHub: branch protection on `main` (required status check `checks`), secret scanning and Dependabot alerts enabled (the API reported alerts disabled), repository visibility.
+
+## 7. Staging plan (Phase 1 task, needs owner approval)
+
+1. New Supabase project in Sydney named `assettap-staging` (separate keys; never reuse production secrets).
+2. Apply all migrations; load fictional pilot data (30 employees, 10 phones, 5 radios, 5 key sets) with a generator in the repo.
+3. Vercel: add a staging environment (preview deployments pointed at staging variables, or a separate project) with its own `PIN_PEPPER`, `APP_URL`, Stripe **test** keys.
+4. Run the Playwright manager-flow suite against staging in CI (nightly and on release branches).
+5. Production deploys are promoted from a verified staging build only.
