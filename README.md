@@ -1,9 +1,9 @@
 # AssetTap
 
-**Scan. Collect. Return.** AssetTap tracks who has which piece of shared equipment (phones, radios, keys, tablets) on every shift. First market: Australian residential aged care. This repository is the **pilot MVP**; see [`docs/PRODUCT_SPEC.md`](docs/PRODUCT_SPEC.md) for scope and [`docs/BUILD_LOG.md`](docs/BUILD_LOG.md) for decisions, status and risks.
+**Scan. Collect. Return.** AssetTap tracks who has which piece of shared equipment (phones, radios, keys, tablets) on every shift. First market: Australian residential aged care. This repository holds the working MVP now being upgraded into a commercial platform. Start with [`CLAUDE.md`](CLAUDE.md), then [`docs/PROGRESS.md`](docs/PROGRESS.md) (status), [`docs/MASTER_ROADMAP.md`](docs/MASTER_ROADMAP.md) (plan), [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) (how it works), [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) (environments and recovery). The original pilot spec and build log ([`docs/PRODUCT_SPEC.md`](docs/PRODUCT_SPEC.md), [`docs/BUILD_LOG.md`](docs/BUILD_LOG.md)) are historical.
 
 - **Managers** have real accounts (email + password): live board, assets, QR labels, staff PINs, history/CSV, shared tablets.
-- **Staff** have no account. They scan a QR label (or use the shared tablet) and enter their own 6-digit PIN.
+- **Staff** have no account. They scan a QR label (or use the shared tablet) and sign in with their Employee ID or a 6-digit PIN. (A separate personal PIN on top of the Employee ID is planned; see `docs/MASTER_ROADMAP.md`.)
 
 ## Local setup
 

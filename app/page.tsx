@@ -3,7 +3,7 @@ import { CONTACT_EMAIL, SITE_NAME, TAGLINE } from "@/lib/site";
 
 const steps = [
   { n: "1", title: "Scan", body: "Every phone, radio, key or tablet wears a QR label. Scan it with any phone camera, or tap the item on the shared ward tablet." },
-  { n: "2", title: "Collect", body: "Enter your own 6-digit PIN and tap Collect. No app to install, no password to remember. It takes about ten seconds." },
+  { n: "2", title: "Collect", body: "Enter your Employee ID and tap Collect. No app to install, no account to create. It takes about ten seconds." },
   { n: "3", title: "Return", body: "At the end of the shift, scan again and tap Return. If something is broken, report the fault and it can't be handed out until a manager clears it." },
 ];
 

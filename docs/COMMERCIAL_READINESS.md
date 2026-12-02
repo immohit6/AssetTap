@@ -1,3 +1,5 @@
+> **Partly superseded.** The current, verified readiness checklist and findings register are in `docs/RELEASE_READINESS.md`; the plan is in `docs/MASTER_ROADMAP.md`. This page is kept for its plain-English product description and known-limits discussion.
+
 # Commercial readiness
 
 Honest status as of the security-hardening pass. "Done" means implemented and covered by automated tests unless
@@ -8,7 +10,7 @@ stated otherwise. Items under "Before the first paying customer" are required; t
 Care homes share equipment between shifts: ward phones, radios, medication-room keys, tablets. Today that is a
 whiteboard or memory, so things go missing and nobody knows who last had them.
 
-- Every item gets a QR label. A staff member scans it, types their personal 6-digit PIN and taps **Collect**; at the
+- Every item gets a QR label. A staff member scans it, signs in with their Employee ID (or a 6-digit PIN) and taps **Collect**; at the
   end of the shift they scan again and tap **Return**. No app, no account. A shared ward tablet does the same with
   one screen.
 - If something is broken they tap **Report fault**; it can't be handed out again until a manager clears it.

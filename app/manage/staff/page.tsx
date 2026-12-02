@@ -21,7 +21,7 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
   return (
     <>
       <h1 className="mb-1 text-2xl font-bold">Staff</h1>
-      <p className="mb-4 text-slate-700">Staff don&apos;t need an account. Each person gets a 6-digit PIN. PINs are shown once when created and can&apos;t be looked up later, only reset.</p>
+      <p className="mb-4 text-slate-700">Staff don&apos;t need an account. They sign in with their Employee ID (if you imported one) or a 6-digit PIN. PINs are shown once when created and can&apos;t be looked up later, only reset.</p>
       <Flash ok={sp.ok} error={sp.error} />
       {pin.failed_24h > 0 && (
         <section aria-labelledby="pinsec" className={`card mb-4 ${pin.locked ? "border-red-600" : "border-amber-500"}`}>
