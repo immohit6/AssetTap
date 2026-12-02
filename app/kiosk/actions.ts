@@ -5,7 +5,7 @@ import { z } from "zod";
 import { adminClient } from "@/lib/supabase/admin";
 import { performAssetAction, type StaffActionResult } from "@/lib/staff-api";
 import { newToken, sha256Hex } from "@/lib/tokens";
-import { idempotencyKeySchema, pinSchema, uuidSchema } from "@/lib/validators";
+import { credentialSchema, idempotencyKeySchema, uuidSchema } from "@/lib/validators";
 
 const KIOSK_COOKIE = "kiosk_device";
 
@@ -28,7 +28,7 @@ export async function currentKiosk(): Promise<KioskDevice> {
 const BAD: StaffActionResult = { ok: false, code: "bad_request", message: "Please try again." };
 
 export async function kioskLookup(pin: unknown): Promise<StaffActionResult> {
-  const p = pinSchema.safeParse(pin);
+  const p = credentialSchema.safeParse(pin);
   if (!p.success) return BAD;
   const kiosk = await currentKiosk();
   if (!kiosk.ok || !kiosk.kiosk_id || !kiosk.facility_id) return { ok: false, code: "kiosk_invalid", message: kiosk.message };
@@ -36,7 +36,7 @@ export async function kioskLookup(pin: unknown): Promise<StaffActionResult> {
 }
 
 const actSchema = z.object({
-  pin: pinSchema, assetId: uuidSchema, action: z.enum(["collect", "return"]), idempotencyKey: idempotencyKeySchema,
+  pin: credentialSchema, assetId: uuidSchema, action: z.enum(["collect", "return"]), idempotencyKey: idempotencyKeySchema,
 });
 
 export async function kioskAct(raw: unknown): Promise<StaffActionResult> {

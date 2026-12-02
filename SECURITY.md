@@ -12,7 +12,7 @@ Never include real staff or resident data in a report.
 
 - Tenant isolation: row level security on every table; managers only see their organisation; writes go through
   SECURITY DEFINER functions that re-check membership.
-- Staff PINs are never stored: `HMAC-SHA256(PIN_PEPPER, facility_id:pin)` computed server-side; the pepper is server-only.
+- Staff sign-ins (a 6-digit PIN or an Employee ID) are never stored: `HMAC-SHA256(PIN_PEPPER, facility_id:sign-in)` computed server-side; the pepper is server-only. Note: Employee IDs are guessable by nature; see `docs/COMMERCIAL_READINESS.md`.
 - All staff actions run through one database function (single transaction, idempotent, race-safe, audited).
 - Wrong-PIN limits: 5 per 15 min per source, 60 per 15 min and 100 per 24 h per facility, with manager visibility
   and unlock. Generic errors that never reveal whether a PIN exists.

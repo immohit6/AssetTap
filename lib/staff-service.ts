@@ -1,7 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { serverEnv } from "@/lib/env";
-import { runBulkImport, type BulkRpc } from "@/lib/bulk-staff";
+import { runBulkImport, type BulkRpc, type ImportMode } from "@/lib/bulk-staff";
 import { generatePin, hashPin } from "@/lib/pin";
 import type { ImportRow } from "@/lib/staff-import";
 
@@ -34,6 +34,6 @@ export function resetStaffPin(supabase: SupabaseClient, facilityId: string, staf
 }
 
 /** Bulk create from a validated spreadsheet. PINs are generated and hashed here, with the server-only pepper. */
-export function bulkCreateStaff(rows: ImportRow[], facilityId: string, rpc: BulkRpc) {
-  return runBulkImport({ rows, facilityId, pepper: serverEnv().PIN_PEPPER, rpc });
+export function bulkCreateStaff(rows: ImportRow[], facilityId: string, rpc: BulkRpc, mode: ImportMode) {
+  return runBulkImport({ rows, facilityId, pepper: serverEnv().PIN_PEPPER, rpc, mode });
 }

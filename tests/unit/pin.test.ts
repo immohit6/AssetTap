@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createHmac } from "node:crypto";
-import { generatePin, hashPin } from "@/lib/pin";
+import { generatePin, generateUniquePins, hashCredential, hashPin } from "@/lib/pin";
 import { newToken, sha256Hex, sourceKeyFromIp } from "@/lib/tokens";
 
 const PEPPER = "unit-test-pepper-0123456789";
@@ -54,5 +54,33 @@ describe("generatePin / tokens", () => {
     expect(k).not.toContain("203");
     expect(sourceKeyFromIp("203.0.113.9")).toBe(k);
     expect(sourceKeyFromIp(null)).toBe(sourceKeyFromIp(""));
+  });
+});
+
+describe("hashCredential (Employee ID or PIN)", () => {
+  it("is the same formula as hashPin for digit PINs, so existing PINs keep working", () => {
+    expect(hashCredential(PEPPER, FAC, "123456")).toBe(hashPin(PEPPER, FAC, "123456"));
+  });
+  it("is case-insensitive and ignores surrounding whitespace", () => {
+    const h = hashCredential(PEPPER, FAC, "e-1001");
+    expect(hashCredential(PEPPER, FAC, "E-1001")).toBe(h);
+    expect(hashCredential(PEPPER, FAC, "  E-1001 ")).toBe(h);
+    expect(hashCredential(PEPPER, FAC, "e-1002")).not.toBe(h);
+  });
+  it("differs by facility and pepper, so one site's ID never signs in at another", () => {
+    const h = hashCredential(PEPPER, FAC, "e-1001");
+    expect(hashCredential(PEPPER, "99999999-2222-4333-8444-555555555555", "e-1001")).not.toBe(h);
+    expect(hashCredential(PEPPER + "x", FAC, "e-1001")).not.toBe(h);
+  });
+  it("rejects empty, over-long, spaced or odd input and weak peppers", () => {
+    for (const bad of ["", "   ", "a b", "x".repeat(41), "=cmd|x", "ab;drop", "é1234", "-abc"]) {
+      expect(() => hashCredential(PEPPER, FAC, bad), JSON.stringify(bad)).toThrow(/Invalid sign-in/);
+    }
+    expect(() => hashCredential("short", FAC, "e-1001")).toThrow(/pepper/);
+  });
+  it("generateUniquePins gives distinct six-digit PINs", () => {
+    const pins = generateUniquePins(300);
+    expect(new Set(pins).size).toBe(300);
+    expect(pins.every((p) => /^\d{6}$/.test(p))).toBe(true);
   });
 });

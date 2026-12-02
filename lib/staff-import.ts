@@ -12,7 +12,7 @@ export interface ParsedImport { rows: ImportRow[]; issues: ImportIssue[]; issueC
 
 export type Cell = string | number | boolean | Date | null | undefined;
 
-const ID_REGEX = /^[A-Za-z0-9][A-Za-z0-9 ._/#-]{0,39}$/;       // must match the database check
+const ID_REGEX = /^[A-Za-z0-9][A-Za-z0-9._/#-]{0,39}$/;          // no spaces: what staff type must match exactly
 const CONTROL_CHARS = /[\u0000-\u001f\u007f]/;
 
 const norm = (v: Cell) => String(v ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -57,7 +57,9 @@ export function parseDelimited(input: string): string[][] {
   return rows;
 }
 
-export function parseStaffRows(grid: Cell[][]): ParsedImport {
+export interface ParseOptions { minIdLength?: number }
+
+export function parseStaffRows(grid: Cell[][], options: ParseOptions = {}): ParsedImport {
   const issues: ImportIssue[] = [];
   const fail = (line: number, message: string) => issues.push({ line, message });
   const result = (rows: ImportRow[]): ParsedImport => ({
@@ -103,7 +105,10 @@ export function parseStaffRows(grid: Cell[][]): ParsedImport {
     const employeeId = id.text;
     const name = nameParts.map((p) => p.text).filter(Boolean).join(" ").replace(/\s+/g, " ").trim();
     if (!employeeId) return fail(line, `Row ${line}: the Employee ID is empty.`);
-    if (!ID_REGEX.test(employeeId)) return fail(line, `Row ${line}: the Employee ID "${employeeId.slice(0, 40)}" has unusual characters or is longer than 40. Use letters, numbers, spaces and . _ / # -`);
+    if (!ID_REGEX.test(employeeId)) return fail(line, `Row ${line}: the Employee ID "${employeeId.slice(0, 40)}" has unusual characters, a space, or is longer than 40. Use letters, numbers and . _ / # - (no spaces).`);
+    if (options.minIdLength && employeeId.length < options.minIdLength) {
+      return fail(line, `Row ${line}: the Employee ID "${employeeId}" is too short to use as a sign-in (at least ${options.minIdLength} characters). Use random PINs for this file instead.`);
+    }
     if (!name) return fail(line, `Row ${line}: the name is empty.`);
     if (name.length > 80) return fail(line, `Row ${line}: the name is longer than 80 characters.`);
     if (CONTROL_CHARS.test(name)) return fail(line, `Row ${line}: the name contains hidden characters.`);
@@ -118,11 +123,11 @@ export function parseStaffRows(grid: Cell[][]): ParsedImport {
 }
 
 /** Re-validates rows that came back from the browser. The browser is never trusted: same rules, same limits. */
-export function revalidateRows(raw: unknown): ParsedImport {
+export function revalidateRows(raw: unknown, options: ParseOptions = {}): ParsedImport {
   if (!Array.isArray(raw)) return { rows: [], issues: [{ line: 0, message: "Invalid import data." }], issueCount: 1 };
   const grid: Cell[][] = [["Employee ID", "Name"], ...raw.map((r) => {
     const o = (r ?? {}) as { employeeId?: unknown; name?: unknown };
     return [typeof o.employeeId === "string" ? o.employeeId : "", typeof o.name === "string" ? o.name : ""] as Cell[];
   })];
-  return parseStaffRows(grid);
+  return parseStaffRows(grid, options);
 }

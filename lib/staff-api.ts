@@ -2,7 +2,7 @@ import "server-only";
 import { headers } from "next/headers";
 import { adminClient } from "@/lib/supabase/admin";
 import { serverEnv } from "@/lib/env";
-import { hashPin } from "@/lib/pin";
+import { hashCredential } from "@/lib/pin";
 import { clientIpFromHeaders } from "@/lib/ip";
 import { logServerError } from "@/lib/log";
 import { sourceKeyFromIp } from "@/lib/tokens";
@@ -46,7 +46,7 @@ export async function performAssetAction(input: {
   try {
     const { data, error } = await adminClient().rpc("perform_asset_action", {
       p_action: input.action,
-      p_pin_hash: hashPin(serverEnv().PIN_PEPPER, input.facilityIdForHash, input.pin),
+      p_pin_hash: hashCredential(serverEnv().PIN_PEPPER, input.facilityIdForHash, input.pin),
       p_idempotency_key: input.idempotencyKey,
       p_source_key: await requestSourceKey(),
       p_qr_token: input.qrToken ?? null,

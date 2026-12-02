@@ -55,6 +55,21 @@ describe("parseStaffRows", () => {
     expect(r.issues.map((i) => i.line)).toEqual([3, 4, 5, 6]);
     expect(r.issues[0]!.message).toMatch(/Row 3.*Employee ID is empty/);
   });
+  it("rejects spaces in Employee IDs (what staff type must match exactly)", () => {
+    const r = ok([["Employee ID", "Name"], ["AB 12", "Alex"]]);
+    expect(r.issueCount).toBe(1);
+    expect(r.issues[0]!.message).toMatch(/no spaces/);
+  });
+  it("with a minimum length (Employee ID sign-in), short IDs are refused with advice to use random PINs", () => {
+    const grid = [["Employee ID", "Name"], ["1001", "Long enough"], ["7", "Too short"], ["123", "Also short"]];
+    expect(parseStaffRows(grid).issueCount).toBe(0);
+    const r = parseStaffRows(grid, { minIdLength: 4 });
+    expect(r.rows).toEqual([]);
+    expect(r.issues.map((i) => i.line)).toEqual([3, 4]);
+    expect(r.issues[0]!.message).toMatch(/too short to use as a sign-in.*random PINs/);
+    expect(revalidateRows([{ employeeId: "12", name: "x" }], { minIdLength: 4 }).issueCount).toBe(1);
+    expect(revalidateRows([{ employeeId: "12", name: "x" }]).issueCount).toBe(0);
+  });
   it("flags duplicate Employee IDs within the file, case-insensitively, pointing at the first use", () => {
     const r = ok([["Employee ID", "Name"], ["AB12", "One"], ["ab12", "Two"]]);
     expect(r.issues[0]!.message).toMatch(/Row 3.*already used on row 2/);

@@ -34,9 +34,12 @@ whiteboard or memory, so things go missing and nobody knows who last had them.
 
 ## Known limits of the design
 
-1. **PIN-only identity.** A PIN identifies a person. With the limits above, guessing a valid PIN with only a
-   photographed label is slow (about 100 guesses/day per facility) and noisy (managers are alerted), but it is not
-   impossible. Higher-risk customers should get 8-digit PINs or a second factor. Say this plainly in sales material.
+1. **One secret identifies a person (and the owner chose the Employee ID as that secret).** Random 6-digit PINs make
+   guessing slow (about 100 guesses/day per facility) and noisy. **Employee IDs are far easier to guess** (badges,
+   rosters, often sequential): at a 30-person site with 4-digit sequential IDs an attacker who can scan a label will
+   probably impersonate someone within a day, and the history would name the wrong person. Random-PIN mode is still
+   offered in the import. For customers who need dependable audit trails, build Employee ID + self-chosen PIN first.
+   Say this plainly in sales material and let each customer choose.
 2. **Lockout is a denial-of-service lever.** Anyone who can scan a label can lock PIN entry at that site until a
    manager unlocks it. This is deliberate (safety over availability); managers see a red banner and one-click unlock.
 3. **Labels are bearer secrets.** Anyone holding a label URL can open the PIN screen. Rotate the token if a label is
@@ -62,7 +65,7 @@ whiteboard or memory, so things go missing and nobody knows who last had them.
 **Account security**
 - Turn **Confirm email** back on; enable leaked-password protection and MFA for managers in Supabase.
 - Build password reset, change email, and invite additional managers (not built yet).
-- Decide the staff sign-in model: random PIN only (current) vs Employee ID + self-chosen PIN (stronger and easier to remember). The Employee ID alone must never be the PIN.
+- Staff sign-in model: the owner chose Employee ID as the sign-in (random PIN remains available). Strongly consider adding Employee ID + self-chosen PIN with per-person lockout before selling to sites that rely on the audit trail.
 - Allow editing facility settings (time zone, overdue hours) after onboarding (not built yet).
 
 **Assurance**

@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useRef, useState } from "react";
-import { PinPad } from "@/components/PinPad";
+import { CredentialEntry } from "@/components/CredentialEntry";
 import { useIdleReset } from "@/components/useIdle";
 import { formatInTimeZone } from "@/lib/time";
 import type { StaffActionResult } from "@/lib/staff-api";
@@ -60,7 +60,7 @@ export function AssetFlow({ token, assetName, facilityName, timezone }: {
         <h1 className="text-3xl font-extrabold text-brand-900">{assetName}</h1>
       </header>
 
-      {step === "pin" && <PinPad onComplete={submitPin} disabled={busy} error={error} />}
+      {step === "pin" && <CredentialEntry onSubmit={submitPin} disabled={busy} error={error} />}
 
       {step === "choose" && lookup && (
         <section aria-labelledby="hi" className="space-y-3">

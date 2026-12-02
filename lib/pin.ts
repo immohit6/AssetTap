@@ -1,6 +1,6 @@
 import { createHmac, randomInt } from "node:crypto";
 
-import { PIN_REGEX } from "./pin-format";
+import { CREDENTIAL_REGEX, normaliseCredential, PIN_REGEX } from "./pin-format";
 
 export { PIN_REGEX };
 const MIN_PEPPER_LENGTH = 16;
@@ -29,4 +29,16 @@ export function generateUniquePins(count: number): string[] {
   const pins = new Set<string>();
   while (pins.size < count) pins.add(generatePin());
   return [...pins];
+}
+
+/**
+ * Hash for whatever a staff member types to sign in (6-digit PIN or Employee ID), same formula as hashPin:
+ * HMAC-SHA256(pepper, facility_id + ":" + credential). Case-insensitive. For digits it equals hashPin.
+ */
+export function hashCredential(pepper: string, facilityId: string, credential: string): string {
+  if (pepper.length < MIN_PEPPER_LENGTH) throw new Error("The PIN pepper must be at least 16 characters");
+  const normal = normaliseCredential(credential);
+  if (!CREDENTIAL_REGEX.test(normal)) throw new Error("Invalid sign-in");
+  if (!facilityId) throw new Error("facilityId is required");
+  return createHmac("sha256", pepper).update(`${facilityId}:${normal}`).digest("hex");
 }

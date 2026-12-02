@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { PGlite } from "@electric-sql/pglite";
 import { act, buildFixtures, createDb, PEPPER, withRole, type Fixtures, type Org } from "./helpers";
-import { generatePin, hashPin } from "@/lib/pin";
+import { generatePin, hashCredential, hashPin } from "@/lib/pin";
 
 let db: PGlite;
 let f: Fixtures;
@@ -18,6 +18,44 @@ const bulk = (rows: ReturnType<typeof row>[], org: Org = a): Promise<Bulk> =>
     const payload = rows.map((r) => ({ employee_ref: r.employee_ref, display_name: r.display_name, pin_hash: r.pin_hash }));
     return (await tx.query<{ r: Bulk }>(`select public.create_staff_bulk($1, $2::jsonb) as r`, [org.facilityId, JSON.stringify(payload)])).rows[0]!.r;
   });
+
+describe("Employee ID as the sign-in (end to end in the database)", () => {
+  const idRow = (ref: string, name: string) => ({ employee_ref: ref, display_name: name, pin_hash: hashCredential(PEPPER, a.facilityId, ref), pin: "" });
+
+  it("people imported in ID mode can sign in with their ID in any letter case, and collect and return", async () => {
+    const r = await bulk([idRow("Zed-5001", "Id Person One"), idRow("zed-5002", "Id Person Two")]);
+    expect(r.created).toHaveLength(2);
+    for (const typed of ["Zed-5001", "ZED-5001", "zed-5001", "  zed-5001  "]) {
+      const hello = await act(db, { pin: typed, facilityId: a.facilityId, qr: a.assets[0]!.qr, source: `src:${typed}` });
+      expect(hello, typed).toMatchObject({ ok: true, staff_name: "Id Person One" });
+    }
+    const collect = await act(db, { action: "collect", pin: "ZED-5001", facilityId: a.facilityId, qr: a.assets[1]!.qr });
+    expect(collect).toMatchObject({ ok: true, staff_name: "Id Person One" });
+    const other = await act(db, { action: "return", pin: "zed-5002", facilityId: a.facilityId, qr: a.assets[1]!.qr });
+    expect(other).toMatchObject({ ok: false, code: "not_holder" });
+  });
+
+  it("an ID is not a sign-in at another facility, and a wrong ID gets the same generic error as a wrong PIN", async () => {
+    const elsewhere = await act(db, { pin: "zed-5001", facilityId: f.b.facilityId, qr: f.b.assets[0]!.qr });
+    const wrong = await act(db, { pin: "zed-9999", facilityId: a.facilityId, qr: a.assets[0]!.qr, source: "src:x" });
+    expect(elsewhere).toMatchObject({ ok: false, code: "invalid_pin" });
+    expect(wrong).toMatchObject({ ok: false, code: "invalid_pin" });
+  });
+
+  it("an Employee ID that equals someone's existing PIN is reported as a collision, not silently accepted", async () => {
+    const r = await bulk([idRow("111111", "Would Collide")]);
+    expect(r.retry_pin).toEqual(["111111"]);
+    expect(r.created).toEqual([]);
+  });
+
+  it("Reset PIN (a random PIN) replaces the Employee ID as that person's sign-in", async () => {
+    const id = await db.query<{ id: string }>(`select id from public.staff where facility_id = $1 and lower(employee_ref) = 'zed-5002'`, [a.facilityId]);
+    await withRole(db, "authenticated", a.userId, (tx) =>
+      tx.query(`select public.set_staff_pin($1, $2)`, [id.rows[0]!.id, hashCredential(PEPPER, a.facilityId, "654321")]));
+    expect(await act(db, { pin: "zed-5002", facilityId: a.facilityId, qr: a.assets[2]!.qr, source: "src:old" })).toMatchObject({ code: "invalid_pin" });
+    expect(await act(db, { pin: "654321", facilityId: a.facilityId, qr: a.assets[2]!.qr, source: "src:new" })).toMatchObject({ ok: true, staff_name: "Id Person Two" });
+  });
+});
 
 describe("create_staff_bulk", () => {
   it("creates everyone, stores the Employee ID, and the new PINs work", async () => {
@@ -66,7 +104,7 @@ describe("create_staff_bulk", () => {
 
   it("is audited as one summary entry, with no PINs or hashes in the log", async () => {
     const log = await db.query<{ detail: string; actor_user_id: string }>(
-      `select detail, actor_user_id from public.audit_log where action = 'staff_bulk_imported' and org_id = $1 order by created_at`, [a.orgId]);
+      `select detail, actor_user_id from public.audit_log where action = 'staff_bulk_imported' and org_id = $1 and detail like '3 created%' order by created_at`, [a.orgId]);
     expect(log.rows[0]).toEqual({ detail: "3 created, 0 skipped (already existed)", actor_user_id: a.userId });
     expect(JSON.stringify(log.rows)).not.toMatch(/[0-9a-f]{64}/);
   });

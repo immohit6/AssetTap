@@ -1,13 +1,22 @@
 import { describe, expect, it } from "vitest";
 import {
   assetSchema, historyFilterSchema, idempotencyKeySchema, loginSchema, onboardingSchema,
-  pinSchema, qrTokenSchema, signUpSchema, staffActionSchema,
+  credentialSchema, pinSchema, qrTokenSchema, signUpSchema, staffActionSchema,
 } from "@/lib/validators";
 
 describe("validators", () => {
   it("pin: exactly six digits", () => {
     expect(pinSchema.safeParse("012345").success).toBe(true);
     for (const bad of ["12345", "1234567", "abcdef", "12 456", ""]) expect(pinSchema.safeParse(bad).success, bad).toBe(false);
+  });
+
+  it("credential: PIN or Employee ID, trimmed and lower-cased; rejects anything odd", () => {
+    expect(credentialSchema.parse("  E-1001 ")).toBe("e-1001");
+    expect(credentialSchema.parse("012345")).toBe("012345");
+    expect(credentialSchema.parse("AB.12/3#x")).toBe("ab.12/3#x");
+    for (const bad of ["", "   ", "a b", "x".repeat(41), "=SUM(A1)", "<script>", "a;b", "é1234"]) {
+      expect(credentialSchema.safeParse(bad).success, JSON.stringify(bad)).toBe(false);
+    }
   });
 
   it("qr token: url-safe and at least 32 chars", () => {
@@ -30,7 +39,8 @@ describe("validators", () => {
     expect(staffActionSchema.parse({ action: "collect", pin: "123456", idempotencyKey: "abcdefgh12", note: "" }).note).toBeUndefined();
     expect(staffActionSchema.safeParse({ action: "delete", pin: "123456", idempotencyKey: "abcdefgh12" }).success).toBe(false);
     expect(staffActionSchema.safeParse({ action: "collect", pin: "123456", idempotencyKey: "abcdefgh12", note: "x".repeat(201) }).success).toBe(false);
-    expect(staffActionSchema.safeParse({ action: "collect", pin: "1", idempotencyKey: "abcdefgh12" }).success).toBe(false);
+    expect(staffActionSchema.safeParse({ action: "collect", pin: "", idempotencyKey: "abcdefgh12" }).success).toBe(false);
+    expect(staffActionSchema.safeParse({ action: "collect", pin: "bad id!", idempotencyKey: "abcdefgh12" }).success).toBe(false);
   });
 
   it("sign up / login", () => {

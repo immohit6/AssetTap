@@ -2,11 +2,11 @@
 import { z } from "zod";
 import { performAssetAction, type StaffActionResult } from "@/lib/staff-api";
 import { adminClient } from "@/lib/supabase/admin";
-import { idempotencyKeySchema, noteSchema, pinSchema, qrTokenSchema } from "@/lib/validators";
+import { credentialSchema, idempotencyKeySchema, noteSchema, qrTokenSchema } from "@/lib/validators";
 
 const inputSchema = z.object({
   token: qrTokenSchema,
-  pin: pinSchema,
+  pin: credentialSchema,
   action: z.enum(["lookup", "collect", "return", "report_fault"]),
   idempotencyKey: idempotencyKeySchema.optional(),
   note: noteSchema,

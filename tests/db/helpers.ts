@@ -2,7 +2,7 @@ import { PGlite, type Transaction } from "@electric-sql/pglite";
 import { pgcrypto } from "@electric-sql/pglite/contrib/pgcrypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { hashPin } from "@/lib/pin";
+import { hashCredential, hashPin } from "@/lib/pin";
 
 export const PEPPER = "test-pepper-0123456789abcdef";
 const ROOT = join(__dirname, "..", "..");
@@ -119,7 +119,7 @@ export async function act(db: PGlite | Transaction, a: ActionArgs): Promise<Acti
   const run = async (tx: PGlite | Transaction) => {
     const r = await tx.query<{ r: ActionResult }>(
       `select public.perform_asset_action($1, $2, $3, $4, $5, $6::uuid, $7::uuid, $8) as r`,
-      [a.action ?? "lookup", hashPin(PEPPER, a.facilityId, a.pin), a.key ?? newKey(), a.source ?? "src:test",
+      [a.action ?? "lookup", hashCredential(PEPPER, a.facilityId, a.pin), a.key ?? newKey(), a.source ?? "src:test",
         a.qr ?? null, a.kioskId ?? null, a.assetId ?? null, a.note ?? null]);
     return r.rows[0]!.r;
   };

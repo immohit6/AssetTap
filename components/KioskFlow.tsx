@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { PinPad } from "@/components/PinPad";
+import { CredentialEntry } from "@/components/CredentialEntry";
 import { useIdleReset } from "@/components/useIdle";
 import { formatInTimeZone, formatDuration } from "@/lib/time";
 import type { StaffActionResult } from "@/lib/staff-api";
@@ -63,7 +63,7 @@ export function KioskFlow({ facilityName, timezone }: { facilityName: string; ti
         <h1 className="text-3xl font-extrabold text-brand-900">Shared tablet</h1>
       </header>
 
-      {!data && !done && <PinPad onComplete={submitPin} disabled={busy} error={error} label="Enter your PIN to start" />}
+      {!data && !done && <CredentialEntry onSubmit={submitPin} disabled={busy} error={error} label="Enter your Employee ID or PIN to start" />}
 
       {done && (
         <section role="status" className="card mx-auto max-w-md space-y-2 text-center">
