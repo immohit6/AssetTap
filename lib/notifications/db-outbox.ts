@@ -30,6 +30,13 @@ export async function purgeOldNotifications(now: Date) {
   return Number(data ?? 0);
 }
 
+/** Removes failed sign-in records older than 30 days (the daily job does this so quiet systems do not keep them). */
+export async function purgeOldPinAttempts(now: Date) {
+  const { data, error } = await adminClient().rpc("purge_old_pin_attempts", { p_now: now.toISOString() });
+  if (error) throw new Error("purge_old_pin_attempts failed");
+  return Number(data ?? 0);
+}
+
 export async function sweepAlerts(now: Date) {
   const { data, error } = await adminClient().rpc("sweep_alerts", { p_now: now.toISOString() });
   if (error) throw new Error("sweep_alerts failed");
