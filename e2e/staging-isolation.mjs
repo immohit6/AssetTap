@@ -15,7 +15,8 @@ const SB = E("STAGING_SUPABASE_URL"), ANON = E("STAGING_SUPABASE_ANON_KEY");
 const V = { org: E("VICTIM_ORG"), fac: E("VICTIM_FACILITY"), asset: E("VICTIM_ASSET"), staff: E("VICTIM_STAFF"), kiosk: E("VICTIM_KIOSK"), plan: E("VICTIM_PLAN") };
 const OWN = { org: E("OWN_ORG"), fac: E("OWN_FACILITY"), asset: E("OWN_ASSET") };
 const TABLES = ["asset_board", "asset_events", "assets", "audit_log", "custody", "event_log", "facilities", "facility_grants", "kiosks", "maintenance_plans",
-  "maintenance_records", "memberships", "notification_outbox", "notification_prefs", "organizations", "people", "pin_attempts", "role_permissions", "shifts", "staff", "transfers"];
+  "maintenance_records", "memberships", "notification_outbox", "notification_prefs", "organizations", "people", "pin_attempts", "role_permissions", "shifts", "staff", "transfers",
+  "org_billing", "billing_events", "platform_admins", "platform_audit_log"];
 let failed = 0, passed = 0;
 const check = (name, ok, detail = "") => { if (ok) passed++; else failed++; console.log(ok ? "PASS" : "FAIL", name, ok ? "" : detail); };
 
@@ -97,12 +98,15 @@ const rpcs = [
   { name: "set_member_role", params: ["p_org", "p_user", "p_role"] },
   { name: "set_staff_active", params: ["p_staff_id", "p_active"] },
   { name: "unlock_staff", params: ["p_staff_id"] },
+  { name: "get_billing_summary", params: ["p_org"] },
+  { name: "growth_block_reason", params: ["p_org"] },
+  { name: "platform_overview", params: [] },
   { name: "update_asset", params: ["p_asset_id", "p_name", "p_category"] },
   { name: "update_facility", params: ["p_facility_id", "p_name", "p_timezone"] },
   { name: "utilisation_report", params: ["p_facility_id", "p_from", "p_to"] },
 ];
 // The exposed list came from the staging catalog (pg_proc, execute rights for the signed-in role); the API no longer serves it to this token.
-check("function list is complete", rpcs.length === 30, `found ${rpcs.length}`);
+check("function list is complete", rpcs.length === 33, `found ${rpcs.length}`);
 for (const f of rpcs) {
   if (SELF_ONLY.has(f.name)) continue;
   const body = Object.fromEntries(f.params.map((p) => [p, p in ARGS ? ARGS[p] : null]));
@@ -111,6 +115,10 @@ for (const f of rpcs) {
   const msg = JSON.stringify(r.body ?? "");
   const refused = r.status >= 400 && (/Not authorised|42501/i.test(msg) || (f.name === "utilisation_report" && /Not authorised|42501/i.test(msg)));
   check(`call ${f.name} on victim ids: refused as not authorised`, refused, `status ${r.status} ${msg.slice(0, 100)}`);
+}
+{
+  const r = await rest(attacker, "rpc/is_platform_admin", { method: "POST", body: "{}" });
+  check("is_platform_admin is false for a customer owner", r.status < 300 && r.body === false, `status ${r.status} ${JSON.stringify(r.body)}`);
 }
 // Control: the same functions on the attacker's OWN ids pass the permission check (so the refusals above are about ownership, not bad arguments).
 {
