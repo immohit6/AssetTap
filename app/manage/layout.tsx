@@ -21,7 +21,11 @@ const NAV = [
 
 export default async function ManageLayout({ children }: { children: React.ReactNode }) {
   const { facility, facilities, can } = await getManagerContext();
-  const nav = can("manage_facilities") || facilities.length > 1 ? [...NAV.slice(0, 8), { href: "/manage/facilities", label: "Facilities" }, NAV[8]!] : NAV;
+  const extra = [
+    ...(can("manage_facilities") || facilities.length > 1 ? [{ href: "/manage/facilities", label: "Facilities" }] : []),
+    ...(can("manage_billing") ? [{ href: "/manage/billing", label: "Plan" }] : []),
+  ];
+  const nav = [...NAV.slice(0, 8), ...extra, NAV[8]!];
   return (
     <div className="min-h-screen">
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-10 focus:rounded focus:bg-white focus:p-2">Skip to content</a>
@@ -48,6 +52,7 @@ export default async function ManageLayout({ children }: { children: React.React
       </header>
       {/* Streams in on its own so a slow lookup never holds up the page */}
       <Suspense fallback={null}><PinLockBanner /></Suspense>
+      <Suspense fallback={null}><GrowthBanner /></Suspense>
       <main id="main" className="mx-auto max-w-6xl px-4 py-6">{children}</main>
     </div>
   );
@@ -61,6 +66,20 @@ async function PinLockBanner() {
       <p className="mx-auto max-w-6xl px-4 py-3 font-medium text-red-900">
         There have been many wrong sign-in attempts in the last 15 minutes. Staff can still collect and return; individual people or places that are guessing are blocked automatically.{" "}
         <Link className="underline" href="/manage/staff">Review</Link>
+      </p>
+    </div>
+  );
+}
+
+/** Shown to every manager when billing has paused adding new things. Collecting and returning is never affected. */
+async function GrowthBanner() {
+  const { supabase, orgId, can } = await getManagerContext();
+  const { data } = await supabase.rpc("growth_block_reason", { p_org: orgId });
+  if (typeof data !== "string" || !data) return null;
+  return (
+    <div role="status" className="no-print border-b-2 border-amber-600 bg-amber-50">
+      <p className="mx-auto max-w-6xl px-4 py-3 font-medium text-amber-900">
+        {data}{can("manage_billing") && <>{" "}<Link className="underline" href="/manage/billing">See plan details</Link></>}
       </p>
     </div>
   );

@@ -71,7 +71,7 @@ export function friendlyDbError(message: string | undefined): string {
   if (!message) return "Something went wrong. Please try again.";
   if (/Not authorised/i.test(message)) return "You don't have access to that.";
   const known = [
-    /not marked faulty/i, /already retired/i, /not checked out/i, /Retired items cannot/i, /already belong/i, /time zone/i,
+    /not marked faulty/i, /plan allows up to/i, /subscription has ended/i, /last payment has not gone through/i, /organisation is suspended/i, /already retired/i, /not checked out/i, /Retired items cannot/i, /already belong/i, /time zone/i,
   ];
   return known.some((r) => r.test(message)) ? message : "Something went wrong. Please try again.";
 }
