@@ -1,0 +1,38 @@
+import { NextResponse, type NextRequest } from "next/server";
+import { serverEnv } from "@/lib/env";
+import { logServerError } from "@/lib/log";
+import { adminClient } from "@/lib/supabase/admin";
+import { parseEnvelope, toBillingUpdate } from "@/lib/billing/events";
+import { verifyStripeSignature } from "@/lib/billing/webhook";
+
+export const dynamic = "force-dynamic";
+const MAX_BODY = 512 * 1024;
+
+/**
+ * Stripe calls this when a subscription changes. With no signing secret configured it does not exist (404), like the job route.
+ * Order matters: size check, then signature on the RAW body, then parse. Test-mode only for now: live events are refused.
+ */
+export async function POST(request: NextRequest) {
+  const secret = serverEnv().STRIPE_WEBHOOK_SECRET;
+  if (!secret) return new NextResponse("Not found", { status: 404 });
+  const length = Number(request.headers.get("content-length") ?? "0");
+  if (length > MAX_BODY) return NextResponse.json({ ok: false }, { status: 413 });
+  const raw = await request.text();
+  if (raw.length > MAX_BODY) return NextResponse.json({ ok: false }, { status: 413 });
+  const sig = verifyStripeSignature(raw, request.headers.get("stripe-signature"), secret);
+  if (!sig.ok) return NextResponse.json({ ok: false }, { status: 400 });
+  let json: unknown;
+  try { json = JSON.parse(raw); } catch { return NextResponse.json({ ok: false }, { status: 400 }); }
+  const env = parseEnvelope(json);
+  if (!env.success) return NextResponse.json({ ok: false }, { status: 400 });
+  if (env.data.livemode && !serverEnv().STRIPE_ALLOW_LIVE) return NextResponse.json({ ok: false, note: "Live events are not enabled." }, { status: 400 });
+  const update = toBillingUpdate(env.data);
+  if (!update) return NextResponse.json({ ok: true, ignored: true });
+  const { data, error } = await adminClient().rpc("apply_billing_event", {
+    p_event_id: update.eventId, p_type: update.type, p_org: update.orgId, p_plan: update.planKey, p_status: update.status,
+    p_interval: update.interval, p_customer: update.customer, p_subscription: update.subscription,
+    p_period_end: update.periodEnd?.toISOString() ?? null, p_event_created: update.createdAt.toISOString(),
+  });
+  if (error) { logServerError("stripe_webhook_apply_failed", error); return NextResponse.json({ ok: false }, { status: 500 }); } // Stripe will retry
+  return NextResponse.json({ ok: true, outcome: data });
+}

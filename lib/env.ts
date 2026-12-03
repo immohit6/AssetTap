@@ -8,6 +8,10 @@ const schema = z.object({
   PIN_PEPPER: z.string().min(16, "PIN_PEPPER must be at least 16 characters"),
   /** Shared secret for scheduled jobs (at least 32 random characters). Without it the job routes refuse everyone. */
   CRON_SECRET: z.string().min(32).optional(),
+  /** Stripe webhook signing secret (test mode while billing is being built). Without it the webhook route does not exist. */
+  STRIPE_WEBHOOK_SECRET: z.string().min(16).optional(),
+  /** Set to "1" only when live Stripe has been approved by the owner. Until then live events are refused. */
+  STRIPE_ALLOW_LIVE: z.string().optional().transform((v) => v === "1"),
   APP_URL: z.string().url().transform((u) => u.replace(/\/+$/, "")),
 });
 
