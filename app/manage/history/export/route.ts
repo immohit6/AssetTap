@@ -10,7 +10,7 @@ const MAX_ROWS = 10_000;
 export async function GET(request: NextRequest) {
   const filters = parseHistoryFilters(Object.fromEntries(request.nextUrl.searchParams));
   const { supabase, facility } = await getManagerContext();
-  const { rows, error } = await queryEvents(supabase, facility.timezone, filters, MAX_ROWS);
+  const { rows, error } = await queryEvents(supabase, facility.id, facility.timezone, filters, MAX_ROWS);
   if (error) return new NextResponse("Could not export history.", { status: 500 });
 
   const csv = toCsv(

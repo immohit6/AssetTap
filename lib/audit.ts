@@ -8,7 +8,7 @@ export const AUDIT_LABEL: Record<string, string> = {
   staff_reactivated: "Reactivated a staff member", kiosk_created: "Created a tablet", kiosk_link_reissued: "New tablet setup link",
   kiosk_revoked: "Switched off a tablet", pin_lockout_cleared: "Cleared sign-in attempt counts",
   setup_code_issued: "Created a PIN setup code", staff_unlocked: "Unblocked a staff member", staff_bulk_imported: "Imported staff",
-  staff_anonymised: "Removed a person's name and ID", facility_rules_changed: "Changed shifts or due times", transfer_forced: "Moved an item to another person", assets_bulk_imported: "Imported equipment", alert_settings_changed: "Changed alert settings", maintenance_plan_created: "Added an inspection plan", maintenance_plan_changed: "Paused or resumed an inspection plan",
+  staff_anonymised: "Removed a person's name and ID", facility_rules_changed: "Changed shifts or due times", transfer_forced: "Moved an item to another person", assets_bulk_imported: "Imported equipment", alert_settings_changed: "Changed alert settings", facility_created: "Added a facility", facility_updated: "Changed a facility", staff_assigned: "Added a person to another facility", maintenance_plan_created: "Added an inspection plan", maintenance_plan_changed: "Paused or resumed an inspection plan",
   member_role_changed: "Changed a manager's role", facility_grant_changed: "Changed a manager's facility access",
 };
 
@@ -26,8 +26,8 @@ export function parseAuditFilters(raw: Record<string, string | string[] | undefi
 export interface AuditRow { id: string; action: string; detail: string | null; actor_email: string | null; created_at: string }
 
 /** Filters by local calendar dates in the facility's time zone, over the append-only admin log (what RLS lets this person see). */
-export async function queryAudit(supabase: SupabaseClient, timezone: string, filters: AuditFilters, limit: number) {
-  let q = supabase.from("audit_log").select("id, action, detail, actor_email, created_at").order("created_at", { ascending: false }).limit(limit);
+export async function queryAudit(supabase: SupabaseClient, facilityId: string, timezone: string, filters: AuditFilters, limit: number) {
+  let q = supabase.from("audit_log").select("id, action, detail, actor_email, created_at").or(`facility_id.eq.${facilityId},facility_id.is.null`).order("created_at", { ascending: false }).limit(limit);
   if (filters.action) q = q.eq("action", filters.action);
   if (filters.from) q = q.gte("created_at", zonedDayStartUtc(filters.from, timezone).toISOString());
   if (filters.to) q = q.lt("created_at", zonedDayEndUtc(filters.to, timezone).toISOString());

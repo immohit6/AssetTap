@@ -21,9 +21,9 @@ export default async function AssetDetail({ params, searchParams }: { params: Pr
   const { supabase, facility, can } = await getManagerContext();
   const canManage = can("manage_assets");
   const [{ data: asset }, { data: events }, { data: staffList }] = await Promise.all([
-    supabase.from("asset_board").select("id, name, category, short_code, status, display_status, holder_name").eq("id", id).maybeSingle(),
-    supabase.from("event_log").select("id, type, note, staff_name, related_staff_name, by_manager, created_at").eq("asset_id", id).order("created_at", { ascending: false }).limit(15),
-    canManage ? supabase.from("staff").select("id, display_name").eq("active", true).order("display_name") : Promise.resolve({ data: [] as { id: string; display_name: string }[] }),
+    supabase.from("asset_board").select("id, name, category, short_code, status, display_status, holder_name").eq("id", id).eq("facility_id", facility.id).maybeSingle(),
+    supabase.from("event_log").select("id, type, note, staff_name, related_staff_name, by_manager, created_at").eq("asset_id", id).eq("facility_id", facility.id).order("created_at", { ascending: false }).limit(15),
+    canManage ? supabase.from("staff").select("id, display_name").eq("facility_id", facility.id).eq("active", true).order("display_name") : Promise.resolve({ data: [] as { id: string; display_name: string }[] }),
   ]);
   if (!asset) notFound();
   const back = `/manage/assets/${id}`;

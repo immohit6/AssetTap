@@ -12,12 +12,12 @@ export type AssetImportState =
 
 /** Step 1: read the file and show what would happen. Nothing is saved. */
 export async function previewAssetImportAction(_prev: AssetImportState, formData: FormData): Promise<AssetImportState> {
-  const { supabase } = await getManagerContext();
+  const { supabase, facility } = await getManagerContext();
   const file = formData.get("file");
   if (!(file instanceof File) || file.size === 0) return { stage: "idle", error: "Choose a file first." };
   try {
     const parsed = parseAssetRows(await readSheetFile(file));
-    const { data } = await supabase.from("assets").select("name, category, status").neq("status", "retired").range(0, 9999);
+    const { data } = await supabase.from("assets").select("name, category, status").eq("facility_id", facility.id).neq("status", "retired").range(0, 9999);
     const existing = new Set((data ?? []).map((a) => `${String(a.name).toLowerCase()}|${String(a.category).toLowerCase()}`));
     const rows = parsed.rows.map((r) => ({ ...r, exists: existing.has(`${r.name.toLowerCase()}|${r.category.toLowerCase()}`) }));
     return { stage: "preview", rows, issues: parsed.issues, issueCount: parsed.issueCount, newCount: rows.filter((r) => !r.exists).length, fileName: file.name.slice(0, 120) };

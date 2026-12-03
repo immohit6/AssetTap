@@ -15,8 +15,8 @@ export default async function AssetsPage({ searchParams }: { searchParams: Promi
   const sp = await searchParams;
   const flash = { ok: typeof sp.ok === "string" ? sp.ok : undefined, error: typeof sp.error === "string" ? sp.error : undefined };
   const params = parseAssetListParams(sp);
-  const { supabase, can } = await getManagerContext();
-  const { rows, total } = await queryAssetPage(supabase, params);
+  const { supabase, facility, can } = await getManagerContext();
+  const { rows, total } = await queryAssetPage(supabase, facility.id, params);
   const pages = Math.max(1, Math.ceil(total / ASSET_PAGE_SIZE));
   const filtered = Boolean(params.q || params.status || params.category);
   const link = (page: number) => {

@@ -118,7 +118,7 @@ All of Phase 3 preserves: one transaction per action, idempotency keys, row lock
 
 | ID | Deliverable | Depends | Proof | Size |
 | --- | --- | --- | --- | --- |
-| M4.1 | Facility CRUD and editable settings (time zone, thresholds, shifts), staff assignments, facility-scoped grants, URL-scoped facility (`/manage/f/[facility]/…`) validated through RLS (fixes the "first facility" assumption) | M2.1, M2.2 | isolation and routing tests | L |
+| M4.1 | **Mostly done (migration 20261213000100, not applied to production; archiving and URL-scoped facility not done, see D-033).** Facility CRUD and editable settings (time zone, thresholds, shifts), staff assignments, facility-scoped grants, URL-scoped facility (`/manage/f/[facility]/…`) validated through RLS (fixes the "first facility" assumption) | M2.1, M2.2 | isolation and routing tests | L |
 | M4.2 | Facility switcher, organisation-wide dashboards and reports, owner vs facility-manager views | M4.1 | role-view tests | M |
 | M4.3 | Secure inter-facility equipment transfers (manager approval on both sides, ledger entries in both facilities; schema change for moving an asset between facilities) | M3.2, M4.1 | cross-facility and cross-org attack tests | L |
 | M4.4 | Isolation suite expansion for every new table and function (continuous gate) | M2.6 | CI | S, ongoing |

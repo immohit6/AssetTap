@@ -6,7 +6,7 @@ import { SubmitButton } from "@/components/SubmitButton";
 import { Badge, type Tone } from "@/components/ui";
 import { getManagerContext, getPinStatus } from "@/lib/auth";
 import { formatInTimeZone } from "@/lib/time";
-import { anonymiseStaffAction, clearPinLockoutAction, setStaffActiveAction, unlockStaffAction } from "../actions";
+import { anonymiseStaffAction, assignStaffAction, clearPinLockoutAction, setStaffActiveAction, unlockStaffAction } from "../actions";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Staff" };
@@ -23,13 +23,13 @@ function signInState(p: Person | undefined, tz: string): { label: string; tone: 
 
 export default async function StaffPage({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string }> }) {
   const sp = await searchParams;
-  const { supabase, can, facility } = await getManagerContext();
+  const { supabase, can, facility, facilities } = await getManagerContext();
   const canManage = can("manage_staff");
   const canUnlock = can("unlock_pin");
   // Independent lookups run side by side, not one after the other
   const [pin, { data }, { data: peopleData }] = await Promise.all([
     getPinStatus(),
-    supabase.from("staff").select("id, display_name, active, person_id").order("active", { ascending: false }).order("display_name"),
+    supabase.from("staff").select("id, display_name, active, person_id").eq("facility_id", facility.id).order("active", { ascending: false }).order("display_name"),
     supabase.from("people").select("id, employee_ref, credential_state, setup_expires_at").range(0, 4999),
   ]);
   const staff = data ?? [];
@@ -78,6 +78,20 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
                     </details>
                   )}
                   {s.active && <SetupCodeForm staffId={s.id} displayName={s.display_name} needsId={st.needsId} label={st.action} />}
+                  {s.active && facilities.length > 1 && (
+                    <details className="rounded-lg border border-slate-300 p-2">
+                      <summary className="cursor-pointer font-medium">Also works at…</summary>
+                      <form action={assignStaffAction} className="mt-2 flex max-w-xs flex-col gap-2">
+                        <input type="hidden" name="staffId" value={s.id} />
+                        <label htmlFor={`fac-${s.id}`} className="label">Add {s.display_name} to another facility (same Employee ID and PIN)</label>
+                        <select id={`fac-${s.id}`} name="facilityId" required className="field" defaultValue="">
+                          <option value="" disabled>Choose a facility</option>
+                          {facilities.filter((f) => f.id !== facility.id).map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
+                        </select>
+                        <SubmitButton className="btn btn-secondary min-h-10" pendingText="Adding…">Add to facility</SubmitButton>
+                      </form>
+                    </details>
+                  )}
                   {s.active && canUnlock && person?.credential_state === "active" && (
                     <form action={unlockStaffAction}><input type="hidden" name="staffId" value={s.id} /><SubmitButton className="btn btn-secondary min-h-10" pendingText="…">Unblock</SubmitButton></form>
                   )}

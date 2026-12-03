@@ -13,7 +13,7 @@ export default async function Kiosks({ searchParams }: { searchParams: Promise<{
   const sp = await searchParams;
   const { supabase, facility, can } = await getManagerContext();
   const canManage = can("manage_kiosks");
-  const { data } = await supabase.from("kiosks").select("id, name, enrolled_at, revoked_at, enrol_expires_at, created_at").order("created_at", { ascending: false });
+  const { data } = await supabase.from("kiosks").select("id, name, enrolled_at, revoked_at, enrol_expires_at, created_at").eq("facility_id", facility.id).order("created_at", { ascending: false });
   const kiosks = data ?? [];
   const status = (k: (typeof kiosks)[number]) =>
     k.revoked_at ? "Switched off" : k.enrolled_at ? `In use (set up ${formatInTimeZone(k.enrolled_at, facility.timezone)})`

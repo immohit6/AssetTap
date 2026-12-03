@@ -13,7 +13,7 @@ const SLOTS = 4;
 export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string; detail?: string }> }) {
   const sp = await searchParams;
   const { supabase, facility, can } = await getManagerContext();
-  const { data } = await supabase.from("shifts").select("name, starts_at, ends_at").order("starts_at");
+  const { data } = await supabase.from("shifts").select("name, starts_at, ends_at").eq("facility_id", facility.id).order("starts_at");
   const shifts = (data ?? []).map((s) => ({ name: String(s.name), start: String(s.starts_at).slice(0, 5), end: String(s.ends_at).slice(0, 5) }));
   const canEdit = can("manage_shifts");
   const { data: prefRows } = await supabase.from("notification_prefs").select("kind, enabled");

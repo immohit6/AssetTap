@@ -1,5 +1,7 @@
 import { cache } from "react";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { ACTIVE_FACILITY_COOKIE, pickFacility } from "@/lib/facility-select";
 import { createClient } from "@/lib/supabase/server";
 
 export interface Facility {
@@ -27,12 +29,16 @@ export const getManagerContext = cache(async () => {
   const { data: auth } = await supabase.auth.getUser();
   if (!auth.user) redirect("/login");
 
-  const { data: facility } = await supabase
+  // Every facility this person can see (row level security decides), oldest first; the cookie only picks among them.
+  const { data: visible } = await supabase
     .from("facilities")
     .select("id, org_id, name, timezone, overdue_hours, due_rule, grace_minutes, alerts_enabled, escalate_after_minutes")
     .order("created_at")
-    .limit(1)
-    .maybeSingle<Facility>();
+    .order("id")
+    .limit(100)
+    .returns<Facility[]>();
+  const facilities = visible ?? [];
+  const facility = pickFacility(facilities, (await cookies()).get(ACTIVE_FACILITY_COOKIE)?.value);
   if (!facility) redirect("/onboarding");
 
   // What this person may do here. The interface only hides what would be refused; the database enforces it.
@@ -40,7 +46,7 @@ export const getManagerContext = cache(async () => {
   const permissions = new Set<string>(Array.isArray(perms) ? (perms as string[]) : []);
   const can = (permission: string) => permissions.has(permission);
 
-  return { supabase, user: auth.user, orgId: facility.org_id, facility, permissions, can };
+  return { supabase, user: auth.user, orgId: facility.org_id, facility, facilities, permissions, can };
 });
 
 export interface PinStatus { failed_15m: number; failed_24h: number; locked: boolean; alert: boolean }

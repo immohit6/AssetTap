@@ -12,9 +12,9 @@ export default async function History({ searchParams }: { searchParams: Promise<
   const filters = parseHistoryFilters(await searchParams);
   const { supabase, facility } = await getManagerContext();
   const [{ rows }, assets, staff] = await Promise.all([
-    queryEvents(supabase, facility.timezone, filters, LIMIT),
-    supabase.from("assets").select("id, name").order("name"),
-    supabase.from("staff").select("id, display_name").order("display_name"),
+    queryEvents(supabase, facility.id, facility.timezone, filters, LIMIT),
+    supabase.from("assets").select("id, name").eq("facility_id", facility.id).order("name"),
+    supabase.from("staff").select("id, display_name").eq("facility_id", facility.id).order("display_name"),
   ]);
   const qs = new URLSearchParams(Object.entries(filters).filter(([, v]) => v) as [string, string][]).toString();
 

@@ -1,5 +1,6 @@
 "use server";
 import { revalidatePath } from "next/cache";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { friendlyDbError, getManagerContext } from "@/lib/auth";
@@ -11,6 +12,7 @@ import { newToken, sha256Hex } from "@/lib/tokens";
 import { assetSchema, kioskSchema, staffSchema, uuidSchema } from "@/lib/validators";
 import { serverEnv } from "@/lib/env";
 import { parseChecklistText } from "@/lib/maintenance";
+import { ACTIVE_FACILITY_COOKIE } from "@/lib/facility-select";
 
 /** Only same-site /manage paths are valid return targets (no open redirects). */
 function safeReturn(value: FormDataEntryValue | null, fallback: string): string {
@@ -316,4 +318,55 @@ export async function setPlanActiveAction(formData: FormData) {
   if (error) backError("/manage/maintenance", errorCodeFromDb(error.message));
   revalidatePath("/manage", "layout");
   backOk("/manage/maintenance", active ? "plan_resumed" : "plan_paused");
+}
+
+// -------------------------------------------------------------- facilities
+
+/** Chooses the facility to work in. The id is checked against what row level security lets this person see before it is remembered. */
+export async function switchFacilityAction(formData: FormData) {
+  const id = uuidSchema.safeParse(formData.get("facilityId"));
+  const back = safeReturn(formData.get("returnTo"), "/manage");
+  if (!id.success) backError(back, "unknown_facility");
+  const { supabase } = await getManagerContext();
+  const { data } = await supabase.from("facilities").select("id").eq("id", id.data!).maybeSingle();
+  if (!data) backError(back, "unknown_facility");
+  (await cookies()).set(ACTIVE_FACILITY_COOKIE, id.data!, {
+    httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/manage", maxAge: 60 * 60 * 24 * 365,
+  });
+  revalidatePath("/manage", "layout");
+  redirect(back);
+}
+
+const facilitySchema = z.object({ name: z.string().trim().min(1).max(120), timezone: z.string().trim().min(1).max(64) });
+
+export async function createFacilityAction(formData: FormData) {
+  const parsed = facilitySchema.safeParse({ name: formData.get("name"), timezone: formData.get("timezone") });
+  if (!parsed.success) backError("/manage/facilities", "facility_invalid");
+  const { supabase, orgId } = await getManagerContext();
+  const { error } = await supabase.rpc("create_facility", { p_org: orgId, p_name: parsed.data!.name, p_timezone: parsed.data!.timezone });
+  if (error) backError("/manage/facilities", errorCodeFromDb(error.message));
+  revalidatePath("/manage", "layout");
+  backOk("/manage/facilities", "facility_created");
+}
+
+export async function updateFacilityAction(formData: FormData) {
+  const id = uuidSchema.safeParse(formData.get("facilityId"));
+  const parsed = facilitySchema.safeParse({ name: formData.get("name"), timezone: formData.get("timezone") });
+  if (!id.success || !parsed.success) backError("/manage/facilities", "facility_invalid");
+  const { supabase } = await getManagerContext();
+  const { error } = await supabase.rpc("update_facility", { p_facility_id: id.data!, p_name: parsed.data!.name, p_timezone: parsed.data!.timezone });
+  if (error) backError("/manage/facilities", errorCodeFromDb(error.message));
+  revalidatePath("/manage", "layout");
+  backOk("/manage/facilities", "facility_updated");
+}
+
+export async function assignStaffAction(formData: FormData) {
+  const staff = uuidSchema.safeParse(formData.get("staffId"));
+  const facility = uuidSchema.safeParse(formData.get("facilityId"));
+  if (!staff.success || !facility.success) backError("/manage/staff", "unknown_person");
+  const { supabase } = await getManagerContext();
+  const { error } = await supabase.rpc("assign_staff_to_facility", { p_staff_id: staff.data!, p_facility_id: facility.data! });
+  if (error) backError("/manage/staff", errorCodeFromDb(error.message));
+  revalidatePath("/manage", "layout");
+  backOk("/manage/staff", "staff_assigned");
 }

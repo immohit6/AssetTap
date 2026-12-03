@@ -11,7 +11,7 @@ export async function GET(request: NextRequest) {
   const filters = parseAuditFilters(Object.fromEntries(request.nextUrl.searchParams));
   const { supabase, facility, can } = await getManagerContext();
   if (!can("view_audit")) return new NextResponse("You don't have access to the admin log.", { status: 403 });
-  const { rows, error } = await queryAudit(supabase, facility.timezone, filters, MAX_ROWS);
+  const { rows, error } = await queryAudit(supabase, facility.id, facility.timezone, filters, MAX_ROWS);
   if (error) return new NextResponse("Could not export the admin log.", { status: 500 });
   const csv = toCsv(
     [`When (${facility.timezone})`, "What", "Detail", "By"],

@@ -16,6 +16,9 @@ export const OK_MESSAGES = {
   item_missing: "Marked as missing. Staff cannot collect it until it is found.",
   item_recovered: "Recorded as found.",
   item_moved: "Item moved to the chosen person. Any waiting hand-over was cancelled.",
+  facility_created: "Facility added. Switch to it from the menu at the top to set it up.",
+  facility_updated: "Facility saved.",
+  staff_assigned: "Added to that facility. They keep the same Employee ID and PIN.",
   plan_created: "Inspection plan added.",
   inspection_recorded: "Inspection recorded.",
   plan_paused: "Inspection plan paused. It will not be due or send alerts until you resume it.",
@@ -42,6 +45,10 @@ export const ERROR_MESSAGES = {
   already_holder: "That person already has this item.",
   bad_receiver: "Choose an active staff member.",
   rules_invalid: "Those rules could not be saved. Check the hours, grace period and shifts.",
+  facility_invalid: "That facility could not be saved. Check the name (up to 120 characters).",
+  already_assigned: "That person already works at that facility.",
+  inactive_person: "Reactivate this person before adding them to another facility.",
+  unknown_facility: "Unknown facility.",
   plan_invalid: "That inspection could not be saved. Check the name, how often it repeats and the checklist (up to 20 items of up to 120 characters).",
   checklist_incomplete: "Tick every checklist item to pass, or record a fail.",
   plan_paused_error: "That inspection is paused. Resume it first.",
@@ -67,6 +74,9 @@ export function errorCodeFromDb(message: string | undefined): ErrorCode {
   if (/not marked missing/i.test(message)) return "not_missing";
   if (/Choose the condition/i.test(message)) return "bad_condition";
   if (/active staff member/i.test(message)) return "bad_receiver";
+  if (/Give the facility a name|up to 100 facilities/i.test(message)) return "facility_invalid";
+  if (/already works at this facility/i.test(message)) return "already_assigned";
+  if (/Reactivate this person/i.test(message)) return "inactive_person";
   if (/Tick every checklist item|Answer every checklist item|Choose pass or fail/i.test(message)) return "checklist_incomplete";
   if (/inspection is paused/i.test(message)) return "plan_paused_error";
   if (/up to 10 active inspections/i.test(message)) return "too_many_plans";

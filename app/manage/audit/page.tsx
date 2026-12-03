@@ -9,7 +9,7 @@ export const metadata: Metadata = { title: "Admin log" };
 export default async function AuditPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const filters = parseAuditFilters(await searchParams);
   const { supabase, facility } = await getManagerContext();
-  const { rows } = await queryAudit(supabase, facility.timezone, filters, 200);
+  const { rows } = await queryAudit(supabase, facility.id, facility.timezone, filters, 200);
   const exportQuery = new URLSearchParams(Object.entries(filters).filter(([, v]) => v) as [string, string][]).toString();
   return (
     <>

@@ -15,9 +15,10 @@ export function parseAssetListParams(raw: Record<string, string | string[] | und
 }
 
 /** One page of equipment, filtered and counted by the database (never the whole list in memory). */
-export async function queryAssetPage(supabase: SupabaseClient, p: AssetListParams) {
+export async function queryAssetPage(supabase: SupabaseClient, facilityId: string, p: AssetListParams) {
   let q = supabase.from("asset_board")
     .select("id, name, category, short_code, display_status, status", { count: "exact" })
+    .eq("facility_id", facilityId)
     .order("name").order("id")
     .range((p.page - 1) * ASSET_PAGE_SIZE, p.page * ASSET_PAGE_SIZE - 1);
   if (p.q) q = q.or(`name.ilike.%${p.q}%,short_code.ilike.%${p.q}%,category.ilike.%${p.q}%`);

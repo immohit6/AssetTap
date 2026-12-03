@@ -31,11 +31,12 @@ export function parseHistoryFilters(raw: Record<string, string | string[] | unde
 
 /** Filters by local calendar dates in the facility's time zone, over the append-only event log. */
 export async function queryEvents(
-  supabase: SupabaseClient, timezone: string, filters: ReturnType<typeof parseHistoryFilters>, limit: number,
+  supabase: SupabaseClient, facilityId: string, timezone: string, filters: ReturnType<typeof parseHistoryFilters>, limit: number,
 ) {
   let q = supabase
     .from("event_log")
     .select("id, type, note, created_at, asset_id, asset_name, short_code, staff_name, by_manager, kiosk_name, related_staff_name")
+    .eq("facility_id", facilityId)
     .order("created_at", { ascending: false })
     .limit(limit);
   if (filters.from) q = q.gte("created_at", zonedDayStartUtc(filters.from, timezone).toISOString());

@@ -11,10 +11,10 @@ export const metadata: Metadata = { title: "QR labels" };
 
 export default async function Labels({ searchParams }: { searchParams: Promise<{ id?: string | string[]; all?: string }> }) {
   const sp = await searchParams;
-  const { supabase } = await getManagerContext();
+  const { supabase, facility } = await getManagerContext();
   const ids = [sp.id ?? []].flat().filter((v) => uuidSchema.safeParse(v).success).slice(0, 200);
 
-  let query = supabase.from("assets").select("id, name, short_code, qr_token, status").neq("status", "retired").order("name").limit(2000);   // a sheet this big is already 650 pages: print in batches via the equipment list
+  let query = supabase.from("assets").select("id, name, short_code, qr_token, status").eq("facility_id", facility.id).neq("status", "retired").order("name").limit(2000);   // a sheet this big is already 650 pages: print in batches via the equipment list
   if (!sp.all) query = ids.length ? query.in("id", ids) : query.limit(0);
   const { data } = await query;
   const assets = data ?? [];

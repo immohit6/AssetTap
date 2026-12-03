@@ -23,6 +23,7 @@ export default async function Board({ searchParams }: { searchParams: Promise<{ 
   const { data } = await supabase
     .from("asset_board")
     .select("id, name, category, short_code, status, display_status, holder_name, checked_out_at, checked_out_local, due_local")
+    .eq("facility_id", facility.id)
     .order("name");
   const rows = (data ?? []) as Row[];
   const filter = boardStatuses.find((s) => s === sp.status);

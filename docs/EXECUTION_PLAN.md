@@ -21,7 +21,7 @@ It was checked against the repository, the staging database and GitHub on 3 Dec 
 | --- | --- | --- | --- |
 | Connect transactional email provider | Sender interface and queue built; no provider. | C | You choose the provider and give me a sending domain. |
 | Schedule automatic notifications | Job route built (`/api/jobs/notifications`), not scheduled. | B | I add the cron schedule and the sweep call. Takes effect only when deployed; sends nothing until a provider exists. |
-| Multi-facility switching | **In progress.** Every manager page is now filtered to the active facility (typechecks). Switcher, facility create/edit and staff assignment still to build. | A | Finishing now. |
+| Multi-facility switching | **Built** (migration 20261213000100, repository only). Pages filter by facility, switcher, Facilities page, staff assignment. Not browser-tested; no organisation-wide dashboard or equipment moves between facilities yet (M4.2, M4.3). | A | Browser test comes with authenticated manager testing. |
 | Equipment condition photos | Not built. | C | Your photo policy (O-11): allowed or not, retention, who can view. |
 | Automatic missing-equipment escalation | Not built (manual missing/recover exists). | A | A per-facility option: an item still out long after its due time is flagged missing and managers alerted. |
 
@@ -53,7 +53,7 @@ It was checked against the repository, the staging database and GitHub on 3 Dec 
 | Sentry error monitoring | Not set up. | C | A fresh Sentry handoff code. |
 | Production backup and restore verification | Production is on the free plan: no usable backups. | C | Your plan upgrade. I can rehearse a restore on staging once I have a dump route. |
 | Custom domain integration | Not set up. | C | You choose and buy the domain. |
-| Apply remaining production migrations | Nine pending (20261204 to 20261212, soon ten). Rehearsed on staging up to 20261211. | D | Your explicit approval, together with the app deploy. |
+| Apply remaining production migrations | Ten pending (20261204 to 20261213). Rehearsed on staging up to 20261211. | D | Your explicit approval, together with the app deploy. |
 | Merge commercial development branch | Not merged. | D | Your explicit approval. |
 | Final production deployment | Not done. | D | Your explicit approval. |
 
