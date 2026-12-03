@@ -14,3 +14,4 @@ e2e/.fixture.json
 playwright-report
 test-results
 mfa-secret.txt
+fail_*.png
