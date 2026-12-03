@@ -20,7 +20,7 @@ It was checked against the repository, the staging database and GitHub on 3 Dec 
 | Item | State today | Code | What finishes it |
 | --- | --- | --- | --- |
 | Connect transactional email provider | Sender interface and queue built; no provider. | C | You choose the provider and give me a sending domain. |
-| Schedule automatic notifications | Job route built (`/api/jobs/notifications`), not scheduled. | B | I add the cron schedule and the sweep call. Takes effect only when deployed; sends nothing until a provider exists. |
+| Schedule automatic notifications | **Built.** Daily schedule in `vercel.json`; route accepts Vercel's GET call; also runs the automatic-missing step. Not live until deployed. | B | Your decision: daily only (free plan) or faster (paid plan); set `CRON_SECRET` in Vercel. |
 | Multi-facility switching | **Built** (migration 20261213000100, repository only). Pages filter by facility, switcher, Facilities page, staff assignment. Not browser-tested; no organisation-wide dashboard or equipment moves between facilities yet (M4.2, M4.3). | A | Browser test comes with authenticated manager testing. |
 | Equipment condition photos | Not built. | C | Your photo policy (O-11): allowed or not, retention, who can view. |
 | Automatic missing-equipment escalation | **Built** (migration 20261214000100, repository only); runs from the job route once that is scheduled. | A | Schedule the job (next item). |

@@ -9,11 +9,11 @@ import { configuredSender } from "@/lib/notifications/sender";
 export const dynamic = "force-dynamic";
 
 /**
- * Scheduled job: look for overdue equipment and new faults (queued once per person), then send what is due.
+ * Scheduled job (see `crons` in vercel.json): look for overdue equipment and new faults (queued once per person), then send what is due.
  * Protected by a shared secret; with no secret configured it refuses everyone. With no e-mail provider connected it
  * still queues alerts, but sends nothing, and says so.
  */
-export async function POST(request: NextRequest) {
+async function run(request: NextRequest) {
   const env = serverEnv();
   if (!verifyBearer(request.headers.get("authorization"), env.CRON_SECRET)) return new NextResponse("Not found", { status: 404 });
   try {
@@ -29,3 +29,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ ok: false }, { status: 500 });
   }
 }
+
+/** Vercel Cron calls with GET (and sends `Authorization: Bearer <CRON_SECRET>`); other schedulers may use POST. Same work, same secret. */
+export const GET = run;
+export const POST = run;

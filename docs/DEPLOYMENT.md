@@ -25,6 +25,8 @@ A third Supabase project ("immohit6's Project", Singapore) exists and is paused;
 | `PIN_PEPPER` | Vercel, **Sensitive** | 16+ chars, ideally 64 random. Server only. **Changing it invalidates every stored staff credential** (see rotation). |
 | `APP_URL` | Vercel | Public base URL, no trailing slash; used for QR labels and kiosk links. Changing it breaks printed labels. |
 
+**Scheduled job.** `vercel.json` schedules `/api/jobs/notifications` once a day (19:00 UTC). Vercel sends `Authorization: Bearer <CRON_SECRET>` automatically when a `CRON_SECRET` variable exists, so set it (32+ random characters, Sensitive) before deploying; without it the route answers 404 to everyone and the job does nothing. The free plan allows daily schedules only; a more frequent one would make the deployment fail on that plan.
+
 Planned additions are tracked per phase (Resend key, Stripe keys and webhook secret, cron secret, Sentry DSN). Never commit values; `.env.example` holds placeholders only.
 
 **Pepper rotation.** The production pepper was generated in a chat session and appears in that transcript. It protects against database theft only, and production currently holds a single test staff member, so rotation is cheap **now** and expensive later. Procedure today: set a new `PIN_PEPPER` in Vercel, redeploy, then reset or re-import staff credentials (existing hashes stop matching). Phase 2 adds a stored `pepper_version` per credential so future rotations can be gradual.
