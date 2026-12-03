@@ -53,7 +53,7 @@ It was checked against the repository, the staging database and GitHub on 3 Dec 
 | Sentry error monitoring | Not set up. | C | A fresh Sentry handoff code. |
 | Production backup and restore verification | Production is on the free plan: no usable backups. | C | Your plan upgrade. I can rehearse a restore on staging once I have a dump route. |
 | Custom domain integration | Not set up. | C | You choose and buy the domain. |
-| Apply remaining production migrations | Twelve pending (20261204 to 20261215). Rehearsed on staging: all of them are applied there. | D | Your explicit approval, together with the app deploy. |
+| Apply remaining production migrations | Thirteen pending (20261204 to 20261216). Rehearsed on a production-shaped throwaway database (34 checks) and applied on staging. Procedure: `docs/RUNBOOK_PRODUCTION_UPGRADE.md`. | D | Your explicit approval, together with the app deploy. |
 | Merge commercial development branch | Not merged. | D | Your explicit approval. |
 | Final production deployment | Not done. | D | Your explicit approval. |
 
@@ -65,7 +65,7 @@ It was checked against the repository, the staging database and GitHub on 3 Dec 
 | Stripe payment testing | Not possible yet. | C | Needs the Stripe test account. |
 | Multi-organisation security testing on staging | **Done** (170 checks, all passed; organisation A unchanged). Script `e2e/staging-isolation.mjs`. | A | Re-run after every production-affecting migration; add staff/tablet attacks once a staging service key is available. |
 | Production load testing | Not done. | C | Needs a production-like environment and your approval to load it. I can write the test script. |
-| Data retention and deletion controls review | Anonymise-person exists; no retention policy written. | A | Written review and any small controls it shows are missing. Needs your retention periods. |
+| Data retention and deletion controls review | **Review written** (`docs/DATA_RETENTION_REVIEW.md`); alert-queue purge built (migration 20261216). Seven gaps listed, none built on a guess. Draft privacy policy and terms in `docs/LEGAL_DRAFTS.md`. | A | Your decisions on retention periods, organisation offboarding and manager-email handling; a lawyer's review. |
 | Customer onboarding workflow testing | Onboarding exists; untested end to end. | B | Follows authenticated testing. |
 | Pilot customer bug fixes | No pilot yet. | C | Needs a pilot customer. |
 | Final commercial release approval | n/a | C | Yours. |

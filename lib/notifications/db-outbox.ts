@@ -23,6 +23,13 @@ export async function autoFlagMissing(now: Date) {
   return data as { flagged: number; alerts: number };
 }
 
+/** Removes finished (sent or permanently failed) queue rows older than 90 days, so recipient addresses are not kept forever. */
+export async function purgeOldNotifications(now: Date) {
+  const { data, error } = await adminClient().rpc("purge_old_notifications", { p_now: now.toISOString() });
+  if (error) throw new Error("purge_old_notifications failed");
+  return Number(data ?? 0);
+}
+
 export async function sweepAlerts(now: Date) {
   const { data, error } = await adminClient().rpc("sweep_alerts", { p_now: now.toISOString() });
   if (error) throw new Error("sweep_alerts failed");

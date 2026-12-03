@@ -17,7 +17,7 @@ const OWN = { org: E("OWN_ORG"), fac: E("OWN_FACILITY"), asset: E("OWN_ASSET") }
 const TABLES = ["asset_board", "asset_events", "assets", "audit_log", "custody", "event_log", "facilities", "facility_grants", "kiosks", "maintenance_plans",
   "maintenance_records", "memberships", "notification_outbox", "notification_prefs", "organizations", "people", "pin_attempts", "role_permissions", "shifts", "staff", "transfers"];
 let failed = 0, passed = 0;
-const check = (name, ok, detail = "") => { ok ? passed++ : failed++; console.log(ok ? "PASS" : "FAIL", name, ok ? "" : detail); };
+const check = (name, ok, detail = "") => { if (ok) passed++; else failed++; console.log(ok ? "PASS" : "FAIL", name, ok ? "" : detail); };
 
 const tok = await (await fetch(SB + "/auth/v1/token?grant_type=password", { method: "POST", headers: { apikey: ANON, "content-type": "application/json" },
   body: JSON.stringify({ email: E("ATTACKER_EMAIL"), password: E("ATTACKER_PASSWORD") }) })).json();
