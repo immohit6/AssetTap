@@ -22,6 +22,7 @@ const NAV = [
 export default async function ManageLayout({ children }: { children: React.ReactNode }) {
   const { facility, facilities, can } = await getManagerContext();
   const extra = [
+    ...(facilities.length > 1 ? [{ href: "/manage/overview", label: "All facilities" }] : []),
     ...(can("manage_facilities") || facilities.length > 1 ? [{ href: "/manage/facilities", label: "Facilities" }] : []),
     ...(can("manage_billing") ? [{ href: "/manage/billing", label: "Plan" }] : []),
   ];
