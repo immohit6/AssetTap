@@ -21,7 +21,7 @@ export async function proxy(request: NextRequest) {
   const { data } = await supabase.auth.getUser();
 
   const path = request.nextUrl.pathname;
-  const needsLogin = path.startsWith("/manage") || path.startsWith("/onboarding");
+  const needsLogin = path.startsWith("/manage") || path.startsWith("/onboarding") || path.startsWith("/platform");
   if (needsLogin && !data.user) {
     const login = request.nextUrl.clone();
     login.pathname = "/login";
@@ -32,5 +32,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/manage/:path*", "/onboarding", "/login", "/signup"],
+  matcher: ["/manage/:path*", "/platform", "/onboarding", "/login", "/signup"],
 };

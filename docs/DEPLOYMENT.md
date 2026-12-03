@@ -72,6 +72,8 @@ Also pending (owner approval needed, apply AFTER `20261212000100`): `20261213000
 
 Also pending (owner approval needed, apply AFTER `20261213000100`): `20261216000100_outbox_retention.sql` (adds `purge_old_notifications`, called by the scheduled job; applied to staging) and `20261215000100_mfa_enforcement.sql` (apply LAST: it needs the app deployed with the `/mfa` page first, otherwise an enrolled manager is locked out; it only affects people who have enrolled an authenticator) and `20261214000100_auto_missing.sql`. Adds the optional `auto_missing_days` facility setting (off), `set_auto_missing` and `auto_flag_missing` (service role only, called by the job route). App and database must go live together.
 
+Also pending (apply after `20261216`; both are additive and change nothing for existing organisations): `20261217000100_billing_foundations.sql` (plans, billing state, plan limits on growth, event ledger) and `20261218000100_platform_operator.sql` (operator tables and counts-only overview). Operators are added by SQL only, e.g. `insert into public.platform_admins (user_id) values ('<user id>')`, and need a verified authenticator. Stripe test-mode setup (when the owner has an account): add `STRIPE_WEBHOOK_SECRET` in Vercel (Production and Preview), point Stripe's webhook at `/api/stripe/webhook`; leave `STRIPE_ALLOW_LIVE` unset.
+
 Never run `supabase/seed.sql` outside a disposable local database (it now refuses unless `assettap.allow_seed=yes` is set and the database holds no real organisations): it creates a demo manager login and uses a known development pepper.
 
 ## 5. Backups and recovery
