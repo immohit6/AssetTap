@@ -1,78 +1,196 @@
+import Image from "next/image";
 import Link from "next/link";
+import type { Metadata } from "next";
 import { CONTACT_EMAIL, SITE_NAME, TAGLINE } from "@/lib/site";
+import "./marketing.css";
+
+export const metadata: Metadata = {
+  title: { absolute: "AssetTap | Equipment tracking for Australian aged care" },
+};
 
 const steps = [
-  { n: "1", title: "Scan", body: "Every phone, radio, key or tablet wears a QR label. Scan it with any phone camera, or tap the item on the shared ward tablet." },
-  { n: "2", title: "Collect", body: "Enter your own 6-digit PIN and tap Collect. No app to install, no password to remember. It takes about ten seconds." },
-  { n: "3", title: "Return", body: "At the end of the shift, scan again and tap Return. If something is broken, report the fault and it can't be handed out until a manager clears it." },
+  {
+    title: "Scan",
+    icon: null,
+    text: "Scan the QR label with a phone camera, or select the item on the shared ward tablet.",
+  },
+  {
+    title: "Collect",
+    icon: "✓",
+    text: "Enter your staff sign-in code and tap Collect. AssetTap records who took the item and when.",
+  },
+  {
+    title: "Return",
+    icon: "↶",
+    text: "Scan or select the item again and tap Return. You can report a fault from the same screen.",
+  },
 ];
 
-export default function Home() {
+const boardExample = [
+  { item: "Ward phone", holder: null, status: "Available", tone: "available" },
+  { item: "Ward radio", holder: "Sam R.", status: "Checked out", tone: "out" },
+  { item: "Medication room key", holder: "Jo M.", status: "Overdue", tone: "overdue" },
+];
+
+const pricing = { monthly: 129, annual: 1290 };
+const formatAud = new Intl.NumberFormat("en-AU", {
+  style: "currency",
+  currency: "AUD",
+  maximumFractionDigits: 0,
+  minimumFractionDigits: 0,
+});
+const annualSavings = pricing.monthly * 12 - pricing.annual;
+
+function Brand() {
   return (
-    <div className="flex min-h-screen flex-col">
-      <header className="mx-auto flex w-full max-w-5xl items-center justify-between px-4 py-4">
-        <span className="text-xl font-bold text-brand-700">{SITE_NAME}</span>
-        <nav aria-label="Account" className="flex items-center gap-2">
-          <Link href="/login" className="btn btn-secondary">Manager log in</Link>
-        </nav>
+    <a className="brand" href="#top" aria-label={`${SITE_NAME} home`}>
+      <span className="brand-mark" aria-hidden="true"><i /><i /><i /><i /></span>
+      {SITE_NAME}
+    </a>
+  );
+}
+
+export default function Home() {
+  const pilotEmail = CONTACT_EMAIL.endsWith(".example") ? null : CONTACT_EMAIL;
+
+  return (
+    <div className="marketing" id="top">
+      <a className="skip" href="#main">Skip to content</a>
+      <header className="header">
+        <div className="wrap header-inner">
+          <Brand />
+          <nav className="nav" aria-label="Main navigation">
+            <a href="#how-it-works">How it works</a>
+            <a href="#for-managers">For managers</a>
+            <a href="#pricing">Pricing</a>
+          </nav>
+          <Link className="button button-outline" href="/login">Manager log in</Link>
+        </div>
       </header>
 
-      <main id="main" className="flex-1">
-        <section className="mx-auto max-w-5xl px-4 py-12 text-center sm:py-20">
-          <h1 className="text-4xl font-extrabold tracking-tight text-brand-900 sm:text-6xl">{TAGLINE}</h1>
-          <p className="mx-auto mt-5 max-w-2xl text-lg text-slate-700">
-            Know who has the phone, the radio or the medication room key, on every shift. Built for Australian residential aged care.
-          </p>
-          <div className="mt-8 flex flex-wrap justify-center gap-3">
-            <a href={`mailto:${CONTACT_EMAIL}?subject=AssetTap%20pilot`} className="btn btn-primary">Ask about the pilot</a>
-            <Link href="/signup" className="btn btn-secondary">Manager sign up</Link>
+      <main id="main" tabIndex={-1}>
+        <section className="wrap hero" aria-labelledby="hero-title">
+          <div>
+            <p className="kicker">Equipment tracking for Australian aged care</p>
+            <h1 id="hero-title">Know who<br />has what, on<br /><em>every shift.</em></h1>
+            <p className="lead">
+              Track who has the ward phone, radio or medication room key. Staff scan to collect and return
+              equipment, and managers can see who has it.
+            </p>
+            <div className="hero-links">
+              <a className="button" href="#pilot">
+                Ask about the pilot <span className="arrow" aria-hidden="true">↓</span>
+              </a>
+              <a className="text-link" href="#how-it-works">See how it works</a>
+            </div>
           </div>
+          <figure className="photo">
+            <Image
+              src="/assettap-care-station.jpg"
+              width={1050}
+              height={1312}
+              sizes="(max-width: 760px) 100vw, (max-width: 1332px) 50vw, 565px"
+              loading="eager"
+              fetchPriority="high"
+              alt="An aged-care worker holds her phone near the QR label on a two-way radio."
+            />
+            <figcaption className="photo-caption">
+              <span className="tick" aria-hidden="true">✓</span>
+              <span><strong>Ward radio collected</strong><small>Example staff confirmation</small></span>
+            </figcaption>
+          </figure>
         </section>
 
-        <section aria-labelledby="how" className="bg-white py-12">
-          <div className="mx-auto max-w-5xl px-4">
-            <h2 id="how" className="text-center text-2xl font-bold">How it works</h2>
-            <ol className="mt-8 grid gap-4 sm:grid-cols-3">
-              {steps.map((s) => (
-                <li key={s.n} className="card">
-                  <span aria-hidden className="flex h-9 w-9 items-center justify-center rounded-full bg-brand-100 font-bold text-brand-700">{s.n}</span>
-                  <h3 className="mt-3 text-lg font-semibold">{s.title}</h3>
-                  <p className="mt-1 text-slate-700">{s.body}</p>
+        <section className="workflow" id="how-it-works" aria-labelledby="workflow-title">
+          <div className="wrap">
+            <p className="kicker">How it works</p>
+            <h2 id="workflow-title">{TAGLINE}</h2>
+            <p className="section-intro">Use a phone camera or the shared ward tablet. There’s no app for staff to install.</p>
+            <ol className="steps" role="list">
+              {steps.map(({ title, icon, text }) => (
+                <li className="step" key={title}>
+                  <span className="step-icon" aria-hidden="true">{icon ?? <span className="qr" />}</span>
+                  <h3>{title}</h3>
+                  <p>{text}</p>
                 </li>
               ))}
             </ol>
           </div>
         </section>
 
-        <section aria-labelledby="managers" className="mx-auto max-w-5xl px-4 py-12">
-          <h2 id="managers" className="text-2xl font-bold">For the manager</h2>
-          <ul className="mt-4 grid gap-3 text-slate-700 sm:grid-cols-2">
-            <li className="card">A live board of every item: available, checked out, overdue or faulty, and who has it.</li>
-            <li className="card">Printable QR labels, a full history you can filter and export, and a PIN for every staff member.</li>
-            <li className="card">Overdue flags based on your own threshold, shown in your local time.</li>
-            <li className="card">An optional shared tablet for the ward, set up with a one-time link you can switch off at any time.</li>
-          </ul>
-        </section>
-
-        <section aria-labelledby="pricing" className="bg-white py-12">
-          <div className="mx-auto max-w-md px-4 text-center">
-            <h2 id="pricing" className="text-2xl font-bold">Pricing</h2>
-            <div className="card mt-4">
-              <p className="text-2xl font-bold text-brand-700">Pilot: contact us</p>
-              <p className="mt-2 text-slate-700">We are working with a small number of care homes. Get in touch and we will set you up.</p>
-              <a className="btn btn-primary mt-4" href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>
+        <section className="wrap managers" id="for-managers" aria-labelledby="managers-title">
+          <div>
+            <p className="kicker">For managers</p>
+            <h2 id="managers-title">See what’s out and who has it.</h2>
+            <p className="section-intro">Check what’s available, overdue or awaiting a repair from one equipment board.</p>
+            <ul className="features" role="list">
+              <li><span aria-hidden="true">✓</span>Print QR labels for the equipment you already use.</li>
+              <li><span aria-hidden="true">✓</span>Set when an item should be flagged as overdue.</li>
+              <li><span aria-hidden="true">✓</span>Filter and export equipment history.</li>
+            </ul>
+          </div>
+          <div className="board-frame">
+            <div className="board">
+              <div className="board-heading"><h3>Equipment board</h3><span>Example</span></div>
+              <ul role="list">
+                {boardExample.map(({ item, holder, status, tone }) => (
+                  <li key={item}>
+                    <div><strong>{item}</strong>{holder && <small>Held by {holder}</small>}</div>
+                    <span className={`status status-${tone}`}>{status}</span>
+                  </li>
+                ))}
+              </ul>
             </div>
           </div>
         </section>
+
+        <section className="pricing" id="pricing" aria-labelledby="pricing-title">
+          <div className="wrap">
+            <h2 id="pricing-title">Pilot pricing</h2>
+            <p className="section-intro">
+              One plan per facility includes QR labels, staff collection and return, the equipment board,
+              overdue flags, and history export.
+            </p>
+            <div className="price-options">
+              <article className="price-card">
+                <h3>Monthly</h3>
+                <p className="price"><strong>A{formatAud.format(pricing.monthly)}</strong> per facility per month</p>
+              </article>
+              <article className="price-card price-card-annual">
+                <h3>Annual</h3>
+                <p className="price"><strong>A{formatAud.format(pricing.annual)}</strong> per facility per year</p>
+                <p>Billed annually. Save A{formatAud.format(annualSavings)} compared with monthly billing.</p>
+              </article>
+            </div>
+            <div className="pricing-notes">
+              <p>Indicative pilot prices in AUD.</p>
+              <a className="text-link" href="#pilot">Ask about multi-site pricing</a>
+            </div>
+          </div>
+        </section>
+
+        <section className="wrap pilot" id="pilot" aria-labelledby="pilot-title">
+          <div>
+            <h2 id="pilot-title">Try AssetTap at your care home.</h2>
+            <p>We’re working with a small number of Australian aged-care homes during the pilot.</p>
+          </div>
+          {pilotEmail ? (
+            <a className="button button-light" href={`mailto:${pilotEmail}?subject=AssetTap%20pilot`}>Email the pilot team</a>
+          ) : (
+            <Link className="button button-light" href="/signup">Manager sign up</Link>
+          )}
+        </section>
       </main>
 
-      <footer className="border-t border-slate-200 bg-slate-100 py-6 text-center text-sm text-slate-600">
-        <p>
-          <a className="underline" href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>
-          {" · "}<Link className="underline" href="/privacy">Privacy (draft)</Link>
-          {" · "}<Link className="underline" href="/terms">Terms (draft)</Link>
-        </p>
-        <p className="mt-1">© {new Date().getFullYear()} {SITE_NAME}</p>
+      <footer className="footer">
+        <div className="wrap footer-inner">
+          <div><Brand /><p className="copyright">© {new Date().getFullYear()} {SITE_NAME}</p></div>
+          <nav className="foot-links" aria-label="Footer navigation">
+            <a href="#pricing">Pricing</a>
+            <Link href="/privacy">Privacy (draft)</Link>
+            <Link href="/terms">Terms (draft)</Link>
+          </nav>
+        </div>
       </footer>
     </div>
   );

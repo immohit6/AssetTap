@@ -101,3 +101,10 @@ Operational notes: the migrations were applied through the Supabase API, not the
 ## Next (after this PR)
 
 Stripe test-mode subscriptions with server-side plan limits, custody transfers, overdue email alerts, multi-facility switching, platform owner dashboard, staging on Vercel after approval.
+
+## Public website redesign (3 Dec 2026)
+
+- Rebuilt the homepage around the staff handover workflow, an illustrative manager equipment board and indicative per-facility pricing (A$129 monthly or A$1,290 annually). Multi-site pricing is handled by enquiry.
+- The new styles are scoped to the homepage. The hero is an AI-generated care-station image, served through Next.js image optimisation.
+- Pricing and GST treatment need owner approval before launch. The pilot CTA uses the manager signup route while the configured contact address is a placeholder.
+- Local checks passed: lint, typecheck, production build and 167 tests. The six real-Postgres tests were skipped without a local database. Reviewed the built homepage at 1440px and 390px viewport settings, checked keyboard focus, pilot and login navigation, and verified responses for all linked public routes.
