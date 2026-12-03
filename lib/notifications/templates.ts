@@ -1,6 +1,6 @@
 import { formatInTimeZone } from "@/lib/time";
 
-export type NotificationKind = "overdue_manager" | "overdue_owner" | "fault";
+export type NotificationKind = "overdue_manager" | "overdue_owner" | "fault" | "maintenance_due";
 export interface Message { to: string; subject: string; text: string }
 export interface QueuedNotification { id: string; kind: NotificationKind; recipient_email: string; payload: Record<string, unknown>; attempts: number }
 
@@ -22,6 +22,14 @@ export function renderNotification(n: QueuedNotification, appUrl: string): Messa
       to: n.recipient_email,
       subject: `Fault reported: ${asset}`,
       text: `A fault was reported on ${asset}${facility ? ` at ${facility}` : ""} (${when(p.reported_at, tz)}).\n\nSee it here: ${link}${footer}`,
+    };
+  }
+  if (n.kind === "maintenance_due") {
+    const plan = clean(p.plan_title, 80) || "An inspection";
+    return {
+      to: n.recipient_email,
+      subject: `Inspection due: ${asset}`,
+      text: `"${plan}" for ${asset}${facility ? ` at ${facility}` : ""} was due at ${when(p.due_at, tz)}.\n\nRecord it here: ${appUrl}/manage/maintenance${footer}`,
     };
   }
   const minutes = Number(p.minutes_overdue ?? 0);

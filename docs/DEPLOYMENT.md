@@ -64,6 +64,8 @@ Also pending (owner approval needed, apply AFTER `20261209000100`): `20261210000
 
 Also pending (owner approval needed, apply AFTER `20261210000100`): `20261211000100_notifications.sql`. Adds alert settings (off by default), the notification queue and the sweep/claim/complete functions (service role only). New optional environment variable `CRON_SECRET` (32+ random characters, Vercel Sensitive) for the job route; without it the route answers 404 to everyone. Nothing is sent until an e-mail provider is added.
 
+Also pending (owner approval needed, apply AFTER `20261211000100`): `20261212000100_maintenance.sql`. Adds inspection plans and records (append-only), three manager functions, a collect check inside `perform_asset_action`, inspection-due alerts in `sweep_alerts`, and the `maintenance` email preference. App and database must go live together.
+
 Never run `supabase/seed.sql` outside a disposable local database (it now refuses unless `assettap.allow_seed=yes` is set and the database holds no real organisations): it creates a demo manager login and uses a known development pepper.
 
 ## 5. Backups and recovery
@@ -90,7 +92,7 @@ Supabase Auth: Site URL and redirect URLs equal to the production address (or do
 
 ## 7. Staging (database created and loaded 2 Dec 2026; rest of the plan open)
 
-**Rehearsal result.** All 13 migrations were applied to `assettap-staging` in filename order through the Supabase API (the same route production uses), as a dry run of the production rollout of the eight pending migrations. Afterwards: 17 public tables, all with row-level security; 56 public functions; every `security definer` function has a pinned `search_path`; 28 role-permission rows. A behavioural smoke test (run inside a transaction that was rolled back, fictional data only) showed: first collect succeeds, a second person's collect is refused, hand-over offer and accept succeed, return succeeds, 4 ledger events written, no open custody left, nothing left behind in the tables.
+**Rehearsal result.** All 13 migrations were applied to `assettap-staging` in filename order through the Supabase API (the same route production uses), as a dry run of the production rollout of the nine pending migrations. Afterwards: 17 public tables, all with row-level security; 56 public functions; every `security definer` function has a pinned `search_path`; 28 role-permission rows. A behavioural smoke test (run inside a transaction that was rolled back, fictional data only) showed: first collect succeeds, a second person's collect is refused, hand-over offer and accept succeed, return succeeds, 4 ledger events written, no open custody left, nothing left behind in the tables.
 
 **Structure comparison (3 Dec 2026).** A throwaway local Postgres was built from the repo's 13 migrations (with the test bootstrap's emulated Supabase roles) and fingerprinted against staging. Identical: columns (165), constraints (99), indexes (54), policies (15), row-level-security flags (17 tables), functions with their security-definer flag (56), views (2), triggers (4), table privileges (14) and per-role function execute rights (168). Function bodies were not byte-compared (comments were not preserved when pasted); they were covered by the behavioural smoke test instead. Caveats: the comparison is against an emulated Supabase, not production, and staging has not been compared with production.
 

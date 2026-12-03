@@ -108,7 +108,7 @@ Between waves I stop, report in plain English, and you approve the next wave. Wi
 | M3.4 | **Overdue alerts and escalation:** scheduled evaluation, escalation levels to manager then owner, fault alerts | M3.1, M3.3 | time-travel tests; idempotent sweeps | M |
 | M3.5 | **Missing equipment and recovery:** `missing` status, auto-flag option, recovery workflow with inspection | M3.1 | status machine tests; custody integrity | M |
 | M3.6 | **Condition reports and optional photos (D-P8):** private storage, server-side upload, size/type limits, EXIF stripping, signed URLs, per-facility switch (default off), retention | M2.1, O-11 | storage-policy tests, oversize/wrong-type rejection | L |
-| M3.7 | **Maintenance and inspections:** schedules, templates/checklists, records, due alerts, optional collect-block when inspection is overdue | M3.3 | schedule maths and alert tests | L |
+| M3.7 | **Maintenance and inspections:** schedules, checklists, append-only records, due alerts, optional collect-block when inspection is overdue. **Done in the repository (migration 20261212000100); not applied to production.** | M3.3 | schedule maths and alert tests | L |
 | M3.8 | **Asset management:** CSV/Excel asset import (reusing the staff-import parser safely), server-side search/filter/pagination with indexes, QR label management (batch reprint, rotation, formats), NFC-compatible URLs (the existing URL works; add write guidance) | M1.3 | import fuzz tests; pagination at 5,000 assets | M |
 | M3.9 | **Utilisation analytics:** hours out, collections per day/shift/category, idle equipment, CSV export | M3.1, M3.2 | aggregate tests on pilot data | M |
 

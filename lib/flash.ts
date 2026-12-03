@@ -16,6 +16,10 @@ export const OK_MESSAGES = {
   item_missing: "Marked as missing. Staff cannot collect it until it is found.",
   item_recovered: "Recorded as found.",
   item_moved: "Item moved to the chosen person. Any waiting hand-over was cancelled.",
+  plan_created: "Inspection plan added.",
+  inspection_recorded: "Inspection recorded.",
+  plan_paused: "Inspection plan paused. It will not be due or send alerts until you resume it.",
+  plan_resumed: "Inspection plan resumed.",
   alerts_saved: "Alert settings saved.",
   prefs_saved: "Your email choices were saved.",
   rules_saved: "Saved. New collections use these rules; equipment already out keeps its due time.",
@@ -38,6 +42,10 @@ export const ERROR_MESSAGES = {
   already_holder: "That person already has this item.",
   bad_receiver: "Choose an active staff member.",
   rules_invalid: "Those rules could not be saved. Check the hours, grace period and shifts.",
+  plan_invalid: "That inspection could not be saved. Check the name, how often it repeats and the checklist (up to 20 items of up to 120 characters).",
+  checklist_incomplete: "Tick every checklist item to pass, or record a fail.",
+  plan_paused_error: "That inspection is paused. Resume it first.",
+  too_many_plans: "An item can have up to 10 active inspections.",
   deactivate_first: "Deactivate this person first, then remove their details.",
   generic: "Something went wrong. Please try again.",
 } as const;
@@ -59,6 +67,10 @@ export function errorCodeFromDb(message: string | undefined): ErrorCode {
   if (/not marked missing/i.test(message)) return "not_missing";
   if (/Choose the condition/i.test(message)) return "bad_condition";
   if (/active staff member/i.test(message)) return "bad_receiver";
+  if (/Tick every checklist item|Answer every checklist item|Choose pass or fail/i.test(message)) return "checklist_incomplete";
+  if (/inspection is paused/i.test(message)) return "plan_paused_error";
+  if (/up to 10 active inspections/i.test(message)) return "too_many_plans";
+  if (/Give the inspection a name|Repeat every|checklist can have|Checklist items|cannot have inspections/i.test(message)) return "plan_invalid";
   if (/already retired/i.test(message)) return "already_retired";
   if (/not checked out/i.test(message)) return "not_checked_out";
   if (/Retired items cannot/i.test(message)) return "retired_item";

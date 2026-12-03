@@ -10,6 +10,7 @@ import { normaliseEmployeeRef } from "@/lib/pin-format";
 import { newToken, sha256Hex } from "@/lib/tokens";
 import { assetSchema, kioskSchema, staffSchema, uuidSchema } from "@/lib/validators";
 import { serverEnv } from "@/lib/env";
+import { parseChecklistText } from "@/lib/maintenance";
 
 /** Only same-site /manage paths are valid return targets (no open redirects). */
 function safeReturn(value: FormDataEntryValue | null, fallback: string): string {
@@ -219,7 +220,7 @@ export async function saveAlertSettingsAction(formData: FormData) {
 
 export async function saveNotificationPrefsAction(formData: FormData) {
   const { supabase } = await getManagerContext();
-  for (const kind of ["overdue", "fault"] as const) {
+  for (const kind of ["overdue", "fault", "maintenance"] as const) {
     const { error } = await supabase.rpc("set_notification_pref", { p_kind: kind, p_enabled: formData.get(kind) === "on" });
     if (error) backError("/manage/settings", errorCodeFromDb(error.message));
   }
@@ -266,4 +267,53 @@ function ruleMessage(message: string): string | null {
     "Grace must be between 0 and 1440 minutes", "Use at most 6 shifts",
   ];
   return known.find((k) => message.includes(k)) ?? null;
+}
+
+// ------------------------------------------------- maintenance and inspections
+
+const planSchema = z.object({
+  assetId: uuidSchema,
+  title: z.string().trim().min(1).max(80),
+  days: z.coerce.number().int().min(1).max(730),
+});
+
+export async function createPlanAction(formData: FormData) {
+  const parsed = planSchema.safeParse({ assetId: formData.get("assetId"), title: formData.get("title"), days: formData.get("days") });
+  const checklist = parseChecklistText(String(formData.get("checklist") ?? ""));
+  if (!parsed.success || checklist === null) backError("/manage/maintenance", "plan_invalid");
+  const { supabase } = await getManagerContext();
+  const { error } = await supabase.rpc("create_maintenance_plan", {
+    p_asset_id: parsed.data!.assetId, p_title: parsed.data!.title, p_interval_days: parsed.data!.days,
+    p_checklist: checklist, p_block_collect: formData.get("block") === "on",
+  });
+  if (error) backError("/manage/maintenance", errorCodeFromDb(error.message));
+  revalidatePath("/manage", "layout");
+  backOk("/manage/maintenance", "plan_created");
+}
+
+export async function recordInspectionAction(formData: FormData) {
+  const plan = uuidSchema.safeParse(formData.get("planId"));
+  const result = z.enum(["pass", "fail"]).safeParse(formData.get("result"));
+  if (!plan.success || !result.success) backError("/manage/maintenance", "plan_invalid");
+  const count = z.coerce.number().int().min(0).max(20).safeParse(formData.get("count"));
+  if (!count.success) backError("/manage/maintenance", "plan_invalid");
+  const ticks = Array.from({ length: count.data! }, (_, i) => formData.get(`tick${i}`) === "on");
+  const { supabase } = await getManagerContext();
+  const { error } = await supabase.rpc("record_inspection", {
+    p_plan_id: plan.data!, p_result: result.data!, p_ticks: ticks, p_note: String(formData.get("note") ?? "").slice(0, 200) || null,
+  });
+  if (error) backError("/manage/maintenance", errorCodeFromDb(error.message));
+  revalidatePath("/manage", "layout");
+  backOk("/manage/maintenance", "inspection_recorded");
+}
+
+export async function setPlanActiveAction(formData: FormData) {
+  const plan = uuidSchema.safeParse(formData.get("planId"));
+  if (!plan.success) backError("/manage/maintenance", "plan_invalid");
+  const active = formData.get("active") === "true";
+  const { supabase } = await getManagerContext();
+  const { error } = await supabase.rpc("set_maintenance_plan_active", { p_plan_id: plan.data!, p_active: active });
+  if (error) backError("/manage/maintenance", errorCodeFromDb(error.message));
+  revalidatePath("/manage", "layout");
+  backOk("/manage/maintenance", active ? "plan_resumed" : "plan_paused");
 }

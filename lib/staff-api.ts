@@ -19,7 +19,7 @@ export interface StaffActionResult {
   timezone?: string;
   facility_name?: string;
   staff_name?: string;
-  state?: "available" | "held_by_you" | "held_by_other" | "faulty" | "retired" | "missing" | "transfer_offered_to_you";
+  state?: "available" | "held_by_you" | "held_by_other" | "faulty" | "retired" | "missing" | "inspection_due" | "transfer_offered_to_you";
   transfer?: { id: string; direction: "incoming" | "outgoing"; other_name: string; expires_at: string } | null;
   incoming?: { transfer_id: string; asset_id: string; name: string; short_code: string; from_name: string; expires_at: string }[];
   outgoing?: { transfer_id: string; asset_id: string; name: string; short_code: string; to_name: string; expires_at: string }[];

@@ -104,7 +104,7 @@ CI (`.github/workflows/ci.yml`): on every PR and push to `main`: `npm ci`, lint 
 - **One facility per manager context.** `getManagerContext` takes the first facility; one organisation per user; no facility switcher; `staff` belongs to exactly one facility.
 - **Roles:** `owner` and `manager` are identical in practice; no facility-scoped permissions, no read-only role.
 - **Manager account lifecycle missing:** no password recovery, MFA, invitations, session controls.
-- **No custody transfers, shifts, due dates/grace, missing-equipment state, condition reports/photos, maintenance, analytics.** Overdue is a single per-facility threshold.
+- **Not in production yet (built on the programme branch): custody transfers, shifts, due dates/grace, missing-equipment state, maintenance and inspections, analytics. Condition photos are not built.** Overdue is a single per-facility threshold.
 - **No notifications or scheduled jobs; no transactional email** (only Supabase's rate-limited built-in auth email).
 - **No billing, plan limits, platform-owner dashboard, support tooling.**
 - **No error/uptime monitoring** (Sentry setup pending a fresh handoff code); logs are console JSON in Vercel.

@@ -63,7 +63,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         <form action={saveAlertSettingsAction} className="space-y-3">
           <fieldset className="space-y-3" disabled={!canEdit}>
             <label className="flex items-start gap-2"><input type="checkbox" name="enabled" defaultChecked={facility.alerts_enabled} className="mt-1.5 h-4 w-4" />
-              <span><strong>Tell managers when equipment is overdue or a fault is reported.</strong> Owners and administrators, and facility managers for their own facility, are told once per item.</span></label>
+              <span><strong>Tell managers when equipment is overdue, a fault is reported or an inspection is due.</strong> Owners and administrators, and facility managers for their own facility, are told once per item.</span></label>
             <div className="max-w-xs"><label htmlFor="escalate" className="label">Tell the owners too if it is still out after (minutes)</label>
               <input id="escalate" name="escalate" type="number" min={5} max={10080} required defaultValue={facility.escalate_after_minutes} className="field" /></div>
           </fieldset>
@@ -75,6 +75,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         <form action={saveNotificationPrefsAction} className="space-y-3">
           <label className="flex items-center gap-2"><input type="checkbox" name="overdue" defaultChecked={pref("overdue")} className="h-4 w-4" /> Overdue equipment</label>
           <label className="flex items-center gap-2"><input type="checkbox" name="fault" defaultChecked={pref("fault")} className="h-4 w-4" /> Fault reports</label>
+          <label className="flex items-center gap-2"><input type="checkbox" name="maintenance" defaultChecked={pref("maintenance")} className="h-4 w-4" /> Inspections that are due</label>
           <SubmitButton pendingText="Saving…">Save my choices</SubmitButton>
         </form>
       </Card>

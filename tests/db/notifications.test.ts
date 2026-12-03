@@ -43,7 +43,7 @@ async function overdueItem() {
 describe("alerts are off until a manager turns them on", () => {
   it("nothing is queued for an overdue item while alerts are off, which is the default", async () => {
     await overdueItem();
-    expect(await sweep("2026-12-02T10:00:00Z")).toEqual({ overdue: 0, escalated: 0, faults: 0 });
+    expect(await sweep("2026-12-02T10:00:00Z")).toEqual({ overdue: 0, escalated: 0, faults: 0, maintenance: 0 });
     expect((await rows()).length).toBe(0);
   });
   it("turning them on and off is permissioned, validated and audited", async () => {
@@ -74,7 +74,7 @@ describe("overdue alerts", () => {
 
   it("running the sweep again, even many times, never queues a duplicate", async () => {
     await sweep("2026-12-01T10:11:00Z");
-    for (const t of ["2026-12-01T10:11:00Z", "2026-12-01T10:30:00Z", "2026-12-01T11:00:00Z"]) expect(await sweep(t)).toEqual({ overdue: 0, escalated: 0, faults: 0 });
+    for (const t of ["2026-12-01T10:11:00Z", "2026-12-01T10:30:00Z", "2026-12-01T11:00:00Z"]) expect(await sweep(t)).toEqual({ overdue: 0, escalated: 0, faults: 0, maintenance: 0 });
     expect((await rows("overdue_manager")).length).toBe(3);
   });
 
@@ -83,7 +83,7 @@ describe("overdue alerts", () => {
     expect(await sweep("2026-12-01T12:09:00Z")).toMatchObject({ escalated: 0 });        // due + grace + 120 min = 12:10
     expect(await sweep("2026-12-01T12:10:01Z")).toMatchObject({ escalated: 1 });
     expect(await emails("overdue_owner")).toEqual(["A@example.test"]);
-    expect(await sweep("2026-12-02T09:00:00Z")).toEqual({ overdue: 0, escalated: 0, faults: 0 });
+    expect(await sweep("2026-12-02T09:00:00Z")).toEqual({ overdue: 0, escalated: 0, faults: 0, maintenance: 0 });
   });
 
   it("the message holds the facts managers need and nothing about people", async () => {
@@ -95,7 +95,7 @@ describe("overdue alerts", () => {
 
   it("an item returned in time is never alerted, and an item returned later stops further escalation", async () => {
     await act(db, { action: "return", pin: a.staff[0]!.pin, facilityId: a.facilityId, qr: phone().qr, key: newKey() });
-    expect(await sweep("2026-12-01T12:00:00Z")).toEqual({ overdue: 0, escalated: 0, faults: 0 });
+    expect(await sweep("2026-12-01T12:00:00Z")).toEqual({ overdue: 0, escalated: 0, faults: 0, maintenance: 0 });
   });
 
   it("a person can switch off overdue mail and then does not receive it, while others still do", async () => {
