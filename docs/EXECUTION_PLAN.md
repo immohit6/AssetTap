@@ -63,7 +63,7 @@ It was checked against the repository, the staging database and GitHub on 3 Dec 
 | --- | --- | --- | --- |
 | Full end-to-end application testing | Staff/kiosk/public: 90 browser tests. Manager flows: none. | B | After authenticated manager testing exists. |
 | Stripe payment testing | Not possible yet. | C | Needs the Stripe test account. |
-| Multi-organisation security testing on staging | Done in the local database (many tests); not on staging. | A | Run the same cross-organisation attack checks against staging. |
+| Multi-organisation security testing on staging | **Done** (170 checks, all passed; organisation A unchanged). Script `e2e/staging-isolation.mjs`. | A | Re-run after every production-affecting migration; add staff/tablet attacks once a staging service key is available. |
 | Production load testing | Not done. | C | Needs a production-like environment and your approval to load it. I can write the test script. |
 | Data retention and deletion controls review | Anonymise-person exists; no retention policy written. | A | Written review and any small controls it shows are missing. Needs your retention periods. |
 | Customer onboarding workflow testing | Onboarding exists; untested end to end. | B | Follows authenticated testing. |
