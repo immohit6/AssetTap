@@ -101,12 +101,13 @@ const rpcs = [
   { name: "get_billing_summary", params: ["p_org"] },
   { name: "growth_block_reason", params: ["p_org"] },
   { name: "platform_overview", params: [] },
+  { name: "org_overview", params: ["p_org"] },
   { name: "update_asset", params: ["p_asset_id", "p_name", "p_category"] },
   { name: "update_facility", params: ["p_facility_id", "p_name", "p_timezone"] },
   { name: "utilisation_report", params: ["p_facility_id", "p_from", "p_to"] },
 ];
 // The exposed list came from the staging catalog (pg_proc, execute rights for the signed-in role); the API no longer serves it to this token.
-check("function list is complete", rpcs.length === 33, `found ${rpcs.length}`);
+check("function list is complete", rpcs.length === 34, `found ${rpcs.length}`);
 for (const f of rpcs) {
   if (SELF_ONLY.has(f.name)) continue;
   const body = Object.fromEntries(f.params.map((p) => [p, p in ARGS ? ARGS[p] : null]));
