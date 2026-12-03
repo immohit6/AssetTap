@@ -31,8 +31,8 @@ It was checked against the repository, the staging database and GitHub on 3 Dec 
 | --- | --- | --- | --- |
 | Complete manager dashboard redesign | Design system exists; board is functional, not redesigned. | A | Redesign on the design system; browser-tested. |
 | Consistent marketing and application branding | Marketing site is PR #9 (open, unmerged); app uses its own colours. | B | Align tokens now; fully visible only once PR #9 is merged (your decision). |
-| Authenticated manager browser testing | Not possible so far (manager pages need a real sign-in). | B | Create a manager on the staging database and run the built app against it. Needs the sandbox to reach the staging Supabase address (to be checked). |
-| Complete application accessibility audit | Staff, kiosk and public pages are axe-tested. Manager pages are not. | B | Follows the item above. |
+| Authenticated manager browser testing | **Done on staging for the owner role, desktop size** (11 pages, add/record inspection, add/switch facility). Script: `e2e/staging-manager.mjs`. | B | Remaining: role-limited managers, phone/tablet sizes, run in CI against a deployed staging site. |
+| Complete application accessibility audit | Staff, kiosk, public and (owner view, desktop) manager pages are axe-tested with no violations. | B | Remaining: phone/tablet sizes, keyboard-only walkthrough, manual screen-reader pass. |
 
 ## Phase 5: Commercial billing
 

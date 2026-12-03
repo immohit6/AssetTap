@@ -104,6 +104,8 @@ Supabase Auth: Site URL and redirect URLs equal to the production address (or do
 
 **Pilot data.** `scripts/staging-pilot-data.sql` (staging only, safe to run twice) loaded a fictional organisation and site with 30 people (E001 to E030, no PINs; setup codes must be issued), 10 phones, 5 radios and 5 key sets.
 
+**Staging brought current and manager pages browser-tested (3 Dec 2026).** Migrations 20261212 (inspections), 20261213 (facilities) and 20261214 (automatic missing) were applied to `assettap-staging` through the Supabase API; the new functions, the `auto_missing_days` column and the `manage_facilities` permission were confirmed present. Staging now has all 14 migrations; production still has only the first 3 of the programme. A staging-only owner account (`staging-owner@example.test`, password not recorded in the repository) was created in the fictional organisation. The built app was run locally against staging (public key only; no secret key was used) and `e2e/staging-manager.mjs` drove a real browser: signed in, loaded all 11 manager pages (no axe WCAG 2 A/AA violations on any, no page errors); added an inspection, recorded a pass, confirmed a pass with an unticked item is refused; added a facility, switched to it with the switcher and saw none of the first facility's inspections; saw the automatic-missing card. Not covered: staff pages on staging (need the service key), phone/tablet sizes for manager pages, role-limited managers (only the owner role was used), and a deployed Vercel staging site. Staging now holds a few test rows from these runs (inspections, a "Second Site" and "Third Site" facility).
+
 Plan:
 
 1. New Supabase project in Sydney named `assettap-staging` (separate keys; never reuse production secrets).
