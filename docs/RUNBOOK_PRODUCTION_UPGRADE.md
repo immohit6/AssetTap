@@ -6,7 +6,7 @@ Plain-English summary: production is five migrations behind the code (fifteen to
 
 ## What the rehearsal showed (`node scripts/rehearse-upgrade.mjs`, 3 Dec 2026)
 
-A throwaway local Postgres was built to production's exact state (the first five migrations), loaded with production-shaped data, then the fifteen pending migrations were applied in order. 35 checks passed: every migration applied (each in under 25 ms at this size); all rows kept (organisation, facility, assets, history, audit log, staff, manager and their owner role); asset statuses unchanged; every table still has row-level security; every security-definer function still pins its search path; no app role can write to a table directly; the three history tables cannot be deleted from or emptied.
+A throwaway local Postgres was built to production's exact state (the first five migrations), loaded with production-shaped data, then the fifteen pending migrations were applied in order. 36 checks passed: every migration applied (each in under 25 ms at this size); all rows kept (organisation, facility, assets, history, audit log, staff, manager and their owner role); asset statuses unchanged; every table still has row-level security; every security-definer function still pins its search path; no app role can write to a table directly; the three history tables cannot be deleted from or emptied.
 
 **Two intended consequences you should expect:**
 1. **The one existing staff member becomes a "legacy" credential.** They cannot collect or return until a manager issues a new setup code (Staff page, then "Issue setup code"). Same for anyone added before the upgrade.
