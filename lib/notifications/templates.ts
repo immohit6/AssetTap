@@ -1,6 +1,6 @@
 import { formatInTimeZone } from "@/lib/time";
 
-export type NotificationKind = "overdue_manager" | "overdue_owner" | "fault" | "maintenance_due";
+export type NotificationKind = "overdue_manager" | "overdue_owner" | "fault" | "maintenance_due" | "missing_auto";
 export interface Message { to: string; subject: string; text: string }
 export interface QueuedNotification { id: string; kind: NotificationKind; recipient_email: string; payload: Record<string, unknown>; attempts: number }
 
@@ -22,6 +22,14 @@ export function renderNotification(n: QueuedNotification, appUrl: string): Messa
       to: n.recipient_email,
       subject: `Fault reported: ${asset}`,
       text: `A fault was reported on ${asset}${facility ? ` at ${facility}` : ""} (${when(p.reported_at, tz)}).\n\nSee it here: ${link}${footer}`,
+    };
+  }
+  if (n.kind === "missing_auto") {
+    const days = Number(p.days ?? 0);
+    return {
+      to: n.recipient_email,
+      subject: `Marked missing: ${asset}`,
+      text: `${asset}${facility ? ` at ${facility}` : ""} was due back at ${when(p.due_at, tz)} and had still not been returned ${days} ${days === 1 ? "day" : "days"} later, so AssetTap marked it missing. Staff can no longer collect it.\n\nIf it turns up, record it as found here: ${link}${footer}`,
     };
   }
   if (n.kind === "maintenance_due") {

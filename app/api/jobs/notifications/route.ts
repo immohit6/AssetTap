@@ -3,7 +3,7 @@ import { serverEnv } from "@/lib/env";
 import { verifyBearer } from "@/lib/job-auth";
 import { logServerError } from "@/lib/log";
 import { drainOutbox } from "@/lib/notifications/drain";
-import { dbOutbox, sweepAlerts } from "@/lib/notifications/db-outbox";
+import { autoFlagMissing, dbOutbox, sweepAlerts } from "@/lib/notifications/db-outbox";
 import { configuredSender } from "@/lib/notifications/sender";
 
 export const dynamic = "force-dynamic";
@@ -17,7 +17,9 @@ export async function POST(request: NextRequest) {
   const env = serverEnv();
   if (!verifyBearer(request.headers.get("authorization"), env.CRON_SECRET)) return new NextResponse("Not found", { status: 404 });
   try {
-    const queued = await sweepAlerts(new Date());
+    const now = new Date();
+    const missing = await autoFlagMissing(now);   // first, so items it flags are not also reported as overdue
+    const queued = { ...(await sweepAlerts(now)), missing_flagged: missing.flagged };
     const sender = configuredSender();
     if (!sender) return NextResponse.json({ ok: true, queued, sent: 0, note: "No e-mail provider is connected, so nothing was sent." }, { status: 200 });
     const result = await drainOutbox({ outbox: dbOutbox, sender, appUrl: env.APP_URL });

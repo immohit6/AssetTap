@@ -16,8 +16,15 @@ export const dbOutbox: Outbox = {
   },
 };
 
+/** Marks long-overdue items missing for facilities that chose this (off by default). Safe to run as often as you like. */
+export async function autoFlagMissing(now: Date) {
+  const { data, error } = await adminClient().rpc("auto_flag_missing", { p_now: now.toISOString() });
+  if (error) throw new Error("auto_flag_missing failed");
+  return data as { flagged: number; alerts: number };
+}
+
 export async function sweepAlerts(now: Date) {
   const { data, error } = await adminClient().rpc("sweep_alerts", { p_now: now.toISOString() });
   if (error) throw new Error("sweep_alerts failed");
-  return data as { overdue: number; escalated: number; faults: number };
+  return data as { overdue: number; escalated: number; faults: number; maintenance: number };
 }

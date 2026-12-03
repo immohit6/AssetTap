@@ -19,6 +19,7 @@ export const OK_MESSAGES = {
   facility_created: "Facility added. Switch to it from the menu at the top to set it up.",
   facility_updated: "Facility saved.",
   staff_assigned: "Added to that facility. They keep the same Employee ID and PIN.",
+  auto_missing_saved: "Saved. Items left out that long past their due time will be marked missing automatically.",
   plan_created: "Inspection plan added.",
   inspection_recorded: "Inspection recorded.",
   plan_paused: "Inspection plan paused. It will not be due or send alerts until you resume it.",
@@ -45,6 +46,7 @@ export const ERROR_MESSAGES = {
   already_holder: "That person already has this item.",
   bad_receiver: "Choose an active staff member.",
   rules_invalid: "Those rules could not be saved. Check the hours, grace period and shifts.",
+  auto_missing_invalid: "Choose a number of days between 1 and 90, or leave it blank to switch this off.",
   facility_invalid: "That facility could not be saved. Check the name (up to 120 characters).",
   already_assigned: "That person already works at that facility.",
   inactive_person: "Reactivate this person before adding them to another facility.",
@@ -74,6 +76,7 @@ export function errorCodeFromDb(message: string | undefined): ErrorCode {
   if (/not marked missing/i.test(message)) return "not_missing";
   if (/Choose the condition/i.test(message)) return "bad_condition";
   if (/active staff member/i.test(message)) return "bad_receiver";
+  if (/between 1 and 90 days/i.test(message)) return "auto_missing_invalid";
   if (/Give the facility a name|up to 100 facilities/i.test(message)) return "facility_invalid";
   if (/already works at this facility/i.test(message)) return "already_assigned";
   if (/Reactivate this person/i.test(message)) return "inactive_person";

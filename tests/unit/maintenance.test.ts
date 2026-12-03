@@ -56,3 +56,17 @@ describe("messages", () => {
     expect(m.text).toContain("01 Dec 2026, 11:00");
   });
 });
+
+describe("automatic missing email", () => {
+  it("says what happened and how to record it as found, with no staff names, and cannot be header-injected", async () => {
+    const { renderNotification } = await import("@/lib/notifications/templates");
+    const m = renderNotification({
+      id: "2", kind: "missing_auto", recipient_email: "m@example.test", attempts: 0,
+      payload: { asset_id: "11111111-1111-1111-1111-111111111111", asset_name: "Radio 2\r\nBcc: x@example.test", facility_name: "Sunny Gardens", timezone: "Australia/Sydney", due_at: "2026-12-01T00:00:00Z", days: 3 },
+    }, "https://app.example.test");
+    expect(m.subject).toBe("Marked missing: Radio 2 Bcc: x@example.test");
+    expect(m.subject).not.toMatch(/[\r\n]/);
+    expect(m.text).toContain("3 days later");
+    expect(m.text).toContain("https://app.example.test/manage/assets/11111111-1111-1111-1111-111111111111");
+  });
+});

@@ -265,4 +265,32 @@ suite("real Postgres: concurrent staff actions", () => {
     const total = await one(`select count(*)::int n from public.notification_outbox where kind like 'overdue%'`);
     expect(total.n).toBeGreaterThan(0);
   });
+
+  it("auto-missing racing with a return: exactly one of them takes effect, and the item is never both returned and missing", async () => {
+    const made = await one(`insert into public.assets (org_id, facility_id, name, short_code, qr_token) values ($1, $2, 'Auto-missing item', 'CONC06', public._new_qr_token()) returning id, qr_token`, [orgId, facilityId]);
+    const asset = { id: made.id as string, qr: made.qr_token as string }, holder = staff[20]!;
+    await pool.query(`update public.facilities set auto_missing_days = 1, grace_minutes = 0 where id = $1`, [facilityId]);
+    for (let round = 0; round < 10; round++) {
+      await pool.query(`update public.custody set returned_at = now() where returned_at is null and asset_id = $1`, [asset.id]);
+      await pool.query(`update public.assets set status = 'available' where id = $1`, [asset.id]);
+      expect((await act({ pin: holder.pin, qr: asset.qr, source: `src:am${round}` })).ok).toBe(true);
+      await pool.query(`update public.custody set due_at = '2020-01-01T00:00:00Z' where returned_at is null and asset_id = $1`, [asset.id]);
+      const since = (await one(`select clock_timestamp() as t`)).t;
+      const flag = async () => {
+        const c = await pool.connect();
+        try { await c.query("begin"); await c.query("set local role service_role"); const r = await c.query(`select public.auto_flag_missing(now()) as r`); await c.query("commit"); return r.rows[0].r as { flagged: number }; }
+        catch (e) { await c.query("rollback").catch(() => {}); throw e; } finally { c.release(); }
+      };
+      const [ret, flagged] = await Promise.all([act({ action: "return", pin: holder.pin, qr: asset.qr, source: `src:amr${round}` }), flag()]);
+      const ev = await pool.query(`select type from public.asset_events where asset_id = $1 and type in ('returned', 'missing') and created_at >= $2`, [asset.id, since]);
+      expect(ev.rows.length, `round ${round}: exactly one outcome`).toBe(1);
+      // `flagged` counts every overdue item in the facility (other tests leave some), so judge this item by its own history.
+      expect(ev.rows[0].type, `round ${round}: the return and the flag cannot both win`).toBe(ret.ok ? "returned" : "missing");
+      expect(flagged.flagged, `round ${round}`).toBeGreaterThanOrEqual(ret.ok ? 0 : 1);
+      const st = (await one(`select status from public.assets where id = $1`, [asset.id])).status;
+      expect(st).toBe(ret.ok ? "available" : "missing");
+      expect((await one(`select count(*)::int n from public.custody where asset_id = $1 and returned_at is null`, [asset.id])).n).toBe(0);
+    }
+    expect((await one(`select count(*)::int n from public.custody where returned_at < checked_out_at`)).n).toBe(0);
+  });
 });

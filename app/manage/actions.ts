@@ -208,6 +208,19 @@ export async function managerTransferAction(formData: FormData) {
   backOk(back, "item_moved");
 }
 
+// --------------------------------------------------- automatic missing-equipment
+
+export async function saveAutoMissingAction(formData: FormData) {
+  const raw = String(formData.get("days") ?? "").trim();
+  const days = raw === "" ? null : z.coerce.number().int().min(1).max(90).safeParse(raw);
+  if (days !== null && !days.success) backError("/manage/settings", "auto_missing_invalid");
+  const { supabase, facility } = await getManagerContext();
+  const { error } = await supabase.rpc("set_auto_missing", { p_facility_id: facility.id, p_days: days === null ? null : days.data });
+  if (error) backError("/manage/settings", errorCodeFromDb(error.message));
+  revalidatePath("/manage", "layout");
+  backOk("/manage/settings", "auto_missing_saved");
+}
+
 // --------------------------------------------------------------- alerts
 
 export async function saveAlertSettingsAction(formData: FormData) {

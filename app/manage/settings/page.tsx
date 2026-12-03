@@ -3,7 +3,7 @@ import { Flash } from "@/components/Flash";
 import { SubmitButton } from "@/components/SubmitButton";
 import { Alert, Card, PageHeader } from "@/components/ui";
 import { getManagerContext } from "@/lib/auth";
-import { saveAlertSettingsAction, saveNotificationPrefsAction, saveRulesAction } from "../actions";
+import { saveAlertSettingsAction, saveAutoMissingAction, saveNotificationPrefsAction, saveRulesAction } from "../actions";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Settings" };
@@ -68,6 +68,18 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
               <input id="escalate" name="escalate" type="number" min={5} max={10080} required defaultValue={facility.escalate_after_minutes} className="field" /></div>
           </fieldset>
           {canEdit && <SubmitButton pendingText="Saving…">Save alert settings</SubmitButton>}
+        </form>
+      </Card>
+
+      <Card title="Automatic missing equipment" className="mt-6">
+        {!canEdit && <Alert tone="info" className="mb-3">Your role can see this setting but not change it.</Alert>}
+        <form action={saveAutoMissingAction} className="space-y-3">
+          <fieldset className="max-w-sm" disabled={!canEdit}>
+            <label htmlFor="autoMissing" className="label">Mark an item missing when it is still out this many days after its due time (leave blank for never)</label>
+            <input id="autoMissing" name="days" type="number" min={1} max={90} defaultValue={facility.auto_missing_days ?? ""} className="field" />
+            <p className="mt-1 text-sm text-slate-600">Off by default. The item&apos;s holding is closed, the history keeps who last had it, and staff can&apos;t collect it until a manager records it as found.</p>
+          </fieldset>
+          {canEdit && <SubmitButton pendingText="Saving…">Save</SubmitButton>}
         </form>
       </Card>
 
