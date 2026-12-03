@@ -10,7 +10,7 @@ It was checked against the repository, the staging database and GitHub on 3 Dec 
 | Item | State today | Code | What finishes it |
 | --- | --- | --- | --- |
 | Production secret rotation | Not done. `people.pepper_version` exists, so rotation can be gradual. | D | Your approval, then: new `PIN_PEPPER` in Vercel, redeploy, issue new setup codes. I will write the exact runbook and a pepper generator. |
-| Manager multi-factor authentication | Not built. | B | I build enrolment and the sign-in challenge (TOTP) and require it for owners/admins. Real proof needs a manager account on staging. |
+| Manager multi-factor authentication | **Built and proven on staging** (migration 20261215000100, app `/mfa`). Required for owners/admins; enforced in the app and the database. | B | Remaining: recovery codes (self-service), facility-manager enforcement decision (D-035), apply to production after the app deploy. |
 | Password recovery | Not built. | B | I build the flow. Reliable sending needs the email provider (below). |
 | Manager invitations | Not built. | B | Same: flow built now, email delivery needs the provider. |
 | Independent security audit | Internal reviews done. No outside audit. | C | A third-party audit is your purchase. I can run a fresh-eyes internal review (no shared context) as the Phase 8 gate and say plainly it is not independent in the commercial sense. |
@@ -53,7 +53,7 @@ It was checked against the repository, the staging database and GitHub on 3 Dec 
 | Sentry error monitoring | Not set up. | C | A fresh Sentry handoff code. |
 | Production backup and restore verification | Production is on the free plan: no usable backups. | C | Your plan upgrade. I can rehearse a restore on staging once I have a dump route. |
 | Custom domain integration | Not set up. | C | You choose and buy the domain. |
-| Apply remaining production migrations | Eleven pending (20261204 to 20261214). Rehearsed on staging up to 20261211. | D | Your explicit approval, together with the app deploy. |
+| Apply remaining production migrations | Twelve pending (20261204 to 20261215). Rehearsed on staging: all of them are applied there. | D | Your explicit approval, together with the app deploy. |
 | Merge commercial development branch | Not merged. | D | Your explicit approval. |
 | Final production deployment | Not done. | D | Your explicit approval. |
 

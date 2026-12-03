@@ -11,7 +11,7 @@ export async function loginAction(_prev: FormState, formData: FormData): Promise
   const supabase = await createClient();
   const { error } = await supabase.auth.signInWithPassword(parsed.data);
   if (error) return { error: "Email or password is incorrect." };
-  redirect("/manage");
+  redirect("/manage"); // the manager pages send anyone who still owes a second step on to /mfa
 }
 
 export async function signUpAction(_prev: FormState, formData: FormData): Promise<FormState> {

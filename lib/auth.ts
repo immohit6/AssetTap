@@ -2,6 +2,7 @@ import { cache } from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { ACTIVE_FACILITY_COOKIE, pickFacility } from "@/lib/facility-select";
+import { MFA_REQUIRED_PERMISSION, mfaStep } from "@/lib/mfa";
 import { createClient } from "@/lib/supabase/server";
 
 export interface Facility {
@@ -30,6 +31,10 @@ export const getManagerContext = cache(async () => {
   const { data: auth } = await supabase.auth.getUser();
   if (!auth.user) redirect("/login");
 
+  // Two-step sign-in. Someone with an authenticator must enter a code each session (the database also refuses them without it).
+  const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+  if (mfaStep({ currentLevel: aal?.currentLevel, nextLevel: aal?.nextLevel, required: false }) === "challenge") redirect("/mfa");
+
   // Every facility this person can see (row level security decides), oldest first; the cookie only picks among them.
   const { data: visible } = await supabase
     .from("facilities")
@@ -46,6 +51,8 @@ export const getManagerContext = cache(async () => {
   const { data: perms } = await supabase.rpc("my_permissions", { p_org: facility.org_id, p_facility: facility.id });
   const permissions = new Set<string>(Array.isArray(perms) ? (perms as string[]) : []);
   const can = (permission: string) => permissions.has(permission);
+  // Owners and administrators must have set up an authenticator before they can manage anything.
+  if (mfaStep({ currentLevel: aal?.currentLevel, nextLevel: aal?.nextLevel, required: can(MFA_REQUIRED_PERMISSION) }) !== "ok") redirect("/mfa");
 
   return { supabase, user: auth.user, orgId: facility.org_id, facility, facilities, permissions, can };
 });
