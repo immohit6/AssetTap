@@ -105,7 +105,8 @@ async function rpc(fn, body) {
     return [200, r.rows[0].r];
   } catch (e) {
     await c.query("rollback").catch(() => {});
-    return [400, { code: e.code, message: e.message }];
+    // Only the database error CODE goes back (never the database's own message text), so nothing internal is echoed to a caller.
+    return [400, { code: typeof e.code === "string" && /^[0-9A-Z]{5}$/.test(e.code) ? e.code : "XX000", message: "Request failed" }];
   } finally { c.release(); }
 }
 
