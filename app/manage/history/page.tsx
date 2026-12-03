@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redactNoteAction } from "@/app/manage/actions";
 import { getManagerContext } from "@/lib/auth";
 import { parseHistoryFilters, queryEvents, TYPE_LABEL, whoLabel } from "@/lib/history";
 import { formatInTimeZone } from "@/lib/time";
@@ -50,7 +51,10 @@ export default async function History({ searchParams }: { searchParams: Promise<
                   <th scope="row" className="p-3 font-semibold">{e.asset_name}<span className="block font-mono text-sm font-normal text-slate-600">{e.short_code}</span></th>
                   <td className="p-3">{TYPE_LABEL[e.type] ?? e.type}</td>
                   <td className="p-3">{whoLabel(e) || (e.by_manager ? "Manager" : "–")}{e.kiosk_name ? <span className="block text-sm text-slate-600">via {e.kiosk_name}</span> : null}</td>
-                  <td className="p-3">{e.note ?? ""}</td>
+                  <td className="p-3">{e.note ?? ""}
+                    {e.note && e.note !== "Note removed for privacy" && !e.type.startsWith("inspection_") ? (
+                      <form action={redactNoteAction} className="mt-1"><input type="hidden" name="id" value={e.id} /><input type="hidden" name="kind" value="event" />
+                        <button className="text-sm font-semibold text-red-800 underline">Remove note<span className="sr-only"> on {e.asset_name}</span></button></form>) : null}</td>
                 </tr>
               ))}
             </tbody>

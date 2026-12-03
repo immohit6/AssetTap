@@ -5,7 +5,7 @@ import { Alert, Badge, Card, EmptyState, PageHeader, type Tone } from "@/compone
 import { getManagerContext } from "@/lib/auth";
 import { DUE_LABEL, dueStatus, sortPlans, type DueStatus, type PlanRow } from "@/lib/maintenance";
 import { formatInTimeZone } from "@/lib/time";
-import { createPlanAction, recordInspectionAction, setPlanActiveAction } from "../actions";
+import { createPlanAction, recordInspectionAction, redactNoteAction, setPlanActiveAction } from "../actions";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Inspections" };
@@ -128,7 +128,10 @@ export default async function MaintenancePage({ searchParams }: { searchParams: 
                   <td className="p-2">{nameOf.get(r.asset_id as string) ?? "Item"}</td>
                   <td className="p-2">{titleOf.get(r.plan_id as string) ?? "Inspection"}</td>
                   <td className="p-2"><Badge tone={r.result === "pass" ? "success" : "danger"}>{r.result === "pass" ? "Passed" : "Failed"}</Badge></td>
-                  <td className="p-2">{r.note ? String(r.note) : "–"}</td>
+                  <td className="p-2">{r.note ? String(r.note) : "–"}
+                    {r.note && r.note !== "Note removed for privacy" ? (
+                      <form action={redactNoteAction} className="mt-1"><input type="hidden" name="id" value={r.id as string} /><input type="hidden" name="kind" value="inspection" /><input type="hidden" name="return" value="/manage/maintenance" />
+                        <button className="font-semibold text-red-800 underline">Remove note<span className="sr-only"> on {nameOf.get(r.asset_id as string) ?? "item"}</span></button></form>) : null}</td>
                 </tr>
               ))}
             </tbody>

@@ -383,3 +383,18 @@ export async function assignStaffAction(formData: FormData) {
   revalidatePath("/manage", "layout");
   backOk("/manage/staff", "staff_assigned");
 }
+
+/** Replaces the text of one history or inspection note with a fixed phrase. The record of what happened stays. */
+export async function redactNoteAction(formData: FormData) {
+  const back = safeReturn(formData.get("return"), "/manage/history");
+  const id = uuidSchema.safeParse(formData.get("id"));
+  const kind = z.enum(["event", "inspection"]).safeParse(formData.get("kind"));
+  if (!id.success || !kind.success) backError(back, "note_invalid");
+  const { supabase } = await getManagerContext();
+  const { error } = kind.data === "event"
+    ? await supabase.rpc("redact_event_note", { p_event_id: id.data! })
+    : await supabase.rpc("redact_inspection_note", { p_record_id: id.data! });
+  if (error) backError(back, "note_invalid");
+  revalidatePath("/manage", "layout");
+  backOk(back, "note_removed");
+}
