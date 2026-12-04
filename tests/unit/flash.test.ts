@@ -26,6 +26,11 @@ describe("flash banners (S-15)", () => {
 
 describe("moving items and archiving facilities map to plain messages", () => {
   it.each([
+    ["No account has that e-mail yet. Ask them to sign up first", "admin_not_found"],
+    ["That person already belongs to an organisation", "admin_has_org"],
+    ["Choose the client's administrator, not yourself", "admin_not_allowed"],
+    ["Choose the client's administrator, not a platform operator", "admin_not_allowed"],
+    ["Unknown time zone", "client_invalid"],
     ["You can't change your own role", "team_self"],
     ["That person already has access to every facility", "team_all_access"],
     ["This job is no longer open", "job_unavailable"],

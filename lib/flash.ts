@@ -16,6 +16,7 @@ export const OK_MESSAGES = {
   item_missing: "Marked as missing. Staff cannot collect it until it is found.",
   item_recovered: "Recorded as found.",
   item_moved: "Item moved to the chosen person. Any waiting hand-over was cancelled.",
+  client_created: "Client set up. Their administrator can now sign in and will see the organisation. You are its owner.",
   member_role_saved: "Role saved. It applies the next time they open a page.",
   member_access_saved: "Facility access saved.",
   facility_created: "Facility added. Switch to it from the menu at the top to set it up.",
@@ -44,6 +45,10 @@ export const ERROR_MESSAGES = {
   unknown_person: "Unknown person.",
   unknown_tablet: "Unknown tablet.",
   no_access: "You don't have access to that.",
+  client_invalid: "Check the client name, the first facility, the time zone and the e-mail address.",
+  admin_not_found: "No account has that e-mail yet. Ask them to sign up first, then try again.",
+  admin_has_org: "That person already belongs to an organisation, so they can't be made this client's administrator.",
+  admin_not_allowed: "Choose the client's own administrator: not yourself and not another platform operator.",
   team_invalid: "Choose a person and a role from the list.",
   team_self: "You can't change your own role.",
   team_all_access: "Owners and administrators already have access to every facility.",
@@ -94,6 +99,10 @@ export const errorMessage = (code: string | undefined): string | null => (code &
 export function errorCodeFromDb(message: string | undefined): ErrorCode {
   if (!message) return "generic";
   if (/Not authorised/i.test(message)) return "no_access";
+  if (/sign up first/i.test(message)) return "admin_not_found";
+  if (/already belongs to an organisation/i.test(message)) return "admin_has_org";
+  if (/not yourself|platform operator/i.test(message)) return "admin_not_allowed";
+  if (/Give the client a name|facility a name|Unknown time zone|e-mail address/i.test(message)) return "client_invalid";
   if (/change your own role/i.test(message)) return "team_self";
   if (/already has access to every facility/i.test(message)) return "team_all_access";
   if (/not marked faulty/i.test(message)) return "not_faulty";
