@@ -23,3 +23,23 @@ describe("flash banners (S-15)", () => {
     expect(errorCodeFromDb(undefined)).toBe("generic");
   });
 });
+
+describe("moving items and archiving facilities map to plain messages", () => {
+  it.each([
+    ["Only an available item can be moved. Return it or resolve its fault first", "move_not_available"],
+    ["Choose a different facility", "move_same_facility"],
+    ["This is the last active facility, so it cannot be archived", "archive_last_facility"],
+    ["Something is still checked out. Return it first", "archive_blocked"],
+    ["A hand-over is still pending. Wait for it to finish or cancel it first", "archive_blocked"],
+    ["Type the facility name exactly to confirm", "archive_name_mismatch"],
+    ["This facility has been archived, so nothing new can be added to it.", "facility_is_archived"],
+    ["This facility is already archived", "facility_is_archived"],
+  ])("%s", (message, code) => {
+    expect(errorCodeFromDb(message)).toBe(code);
+    expect(errorMessage(code)).toBeTruthy();
+  });
+  it("has confirmation text for both successes", () => {
+    expect(okMessage("asset_moved")).toMatch(/new label/);
+    expect(okMessage("facility_archived")).toMatch(/history is kept/i);
+  });
+});

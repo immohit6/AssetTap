@@ -39,6 +39,7 @@ export const getManagerContext = cache(async () => {
   const { data: visible } = await supabase
     .from("facilities")
     .select("id, org_id, name, timezone, overdue_hours, due_rule, grace_minutes, alerts_enabled, escalate_after_minutes, auto_missing_days")
+    .is("archived_at", null)
     .order("created_at")
     .order("id")
     .limit(100)

@@ -398,3 +398,28 @@ export async function redactNoteAction(formData: FormData) {
   revalidatePath("/manage", "layout");
   backOk(back, "note_removed");
 }
+
+/** Retires the item here and creates a new one (new label) at another facility. History stays where it happened. */
+export async function moveAssetAction(formData: FormData) {
+  const asset = uuidSchema.safeParse(formData.get("assetId"));
+  const to = uuidSchema.safeParse(formData.get("toFacility"));
+  const back = asset.success ? `/manage/assets/${asset.data}` : "/manage/assets";
+  if (!asset.success || !to.success) backError("/manage/assets", "unknown_item");
+  const { supabase } = await getManagerContext();
+  const { error } = await supabase.rpc("move_asset", { p_asset_id: asset.data!, p_to_facility: to.data! });
+  if (error) backError(back, errorCodeFromDb(error.message));
+  revalidatePath("/manage", "layout");
+  backOk("/manage/assets", "asset_moved");
+}
+
+/** Owners and administrators only. Needs the facility name typed exactly. Nothing is deleted. */
+export async function archiveFacilityAction(formData: FormData) {
+  const id = uuidSchema.safeParse(formData.get("facilityId"));
+  if (!id.success) backError("/manage/facilities", "facility_invalid");
+  const { supabase } = await getManagerContext();
+  const { error } = await supabase.rpc("archive_facility", { p_facility_id: id.data!, p_confirm_name: String(formData.get("confirmName") ?? "").slice(0, 200) });
+  if (error) backError("/manage/facilities", errorCodeFromDb(error.message));
+  (await cookies()).delete(ACTIVE_FACILITY_COOKIE);
+  revalidatePath("/manage", "layout");
+  backOk("/manage", "facility_archived");
+}

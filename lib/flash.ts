@@ -22,6 +22,8 @@ export const OK_MESSAGES = {
   auto_missing_saved: "Saved. Items left out that long past their due time will be marked missing automatically.",
   plan_created: "Inspection plan added.",
   inspection_recorded: "Inspection recorded.",
+  asset_moved: "Item moved. Print its new label from the Labels page; the old label no longer works.",
+  facility_archived: "Facility archived. Its history is kept.",
   note_removed: "The note was removed. The record of what happened stays.",
   plan_paused: "Inspection plan paused. It will not be due or send alerts until you resume it.",
   plan_resumed: "Inspection plan resumed.",
@@ -52,6 +54,12 @@ export const ERROR_MESSAGES = {
   already_assigned: "That person already works at that facility.",
   inactive_person: "Reactivate this person before adding them to another facility.",
   unknown_facility: "Unknown facility.",
+  move_not_available: "Only an available item can be moved. Return it or resolve its fault first.",
+  move_same_facility: "Choose a different facility.",
+  archive_blocked: "This facility can't be archived yet. Something is still checked out or a hand-over is pending.",
+  archive_last_facility: "This is the last active facility, so it can't be archived.",
+  archive_name_mismatch: "Type the facility name exactly as shown to confirm.",
+  facility_is_archived: "That facility has been archived, so nothing new can be added to it.",
   note_invalid: "That note could not be removed. It may already have been removed, or you may not have permission.",
   plan_invalid: "That inspection could not be saved. Check the name, how often it repeats and the checklist (up to 20 items of up to 120 characters).",
   checklist_incomplete: "Tick every checklist item to pass, or record a fail.",
@@ -86,6 +94,12 @@ export function errorCodeFromDb(message: string | undefined): ErrorCode {
   if (/inspection is paused/i.test(message)) return "plan_paused_error";
   if (/up to 10 active inspections/i.test(message)) return "too_many_plans";
   if (/Give the inspection a name|Repeat every|checklist can have|Checklist items|cannot have inspections/i.test(message)) return "plan_invalid";
+  if (/Only an available item/i.test(message)) return "move_not_available";
+  if (/Choose a different facility/i.test(message)) return "move_same_facility";
+  if (/last active facility/i.test(message)) return "archive_last_facility";
+  if (/still checked out|hand-over is still pending/i.test(message)) return "archive_blocked";
+  if (/Type the facility name exactly/i.test(message)) return "archive_name_mismatch";
+  if (/has been archived|already archived/i.test(message)) return "facility_is_archived";
   if (/already retired/i.test(message)) return "already_retired";
   if (/not checked out/i.test(message)) return "not_checked_out";
   if (/Retired items cannot/i.test(message)) return "retired_item";

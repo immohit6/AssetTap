@@ -3,7 +3,7 @@ import { Flash } from "@/components/Flash";
 import { SubmitButton } from "@/components/SubmitButton";
 import { Alert, Badge, Card, PageHeader } from "@/components/ui";
 import { getManagerContext } from "@/lib/auth";
-import { createFacilityAction, switchFacilityAction, updateFacilityAction } from "../actions";
+import { archiveFacilityAction, createFacilityAction, switchFacilityAction, updateFacilityAction } from "../actions";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Facilities" };
@@ -43,6 +43,18 @@ export default async function FacilitiesPage({ searchParams }: { searchParams: P
                   <SubmitButton pendingText="Saving…">Save</SubmitButton>
                 </form>
                 <p className="mt-2 text-sm text-slate-600">A new time zone applies to new collections; equipment already out keeps its due time.</p>
+              </details>
+            )}
+            {canEdit && facilities.length > 1 && (
+              <details className="mt-3 rounded-lg border border-red-300 p-3">
+                <summary className="cursor-pointer font-semibold text-red-900">Archive this facility</summary>
+                <form action={archiveFacilityAction} className="mt-3 space-y-2">
+                  <input type="hidden" name="facilityId" value={f.id} />
+                  <p className="text-sm text-slate-700">Retires every item here, switches off its tablets, deactivates its staff <strong>at this facility</strong> and pauses its inspections. History is kept. It can&apos;t be done while anything is checked out, and <strong>it can&apos;t be undone</strong>.</p>
+                  <label htmlFor={`confirm-${f.id}`} className="label">Type <strong>{f.name}</strong> to confirm</label>
+                  <input id={`confirm-${f.id}`} name="confirmName" required maxLength={120} autoComplete="off" className="field" />
+                  <SubmitButton className="btn btn-danger" pendingText="Archiving…">Archive facility</SubmitButton>
+                </form>
               </details>
             )}
           </Card>

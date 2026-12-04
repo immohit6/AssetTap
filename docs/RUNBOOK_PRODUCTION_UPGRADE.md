@@ -2,11 +2,11 @@
 
 **Status: written and rehearsed, NOT yet carried out.** Nothing here changes production until you say "go" in the conversation (CLAUDE.md rule 6). Each part below is a separate approval, so you can stop after any of them.
 
-Plain-English summary: production is five migrations behind the code (eighteen to apply). It holds almost nothing real: 1 organisation, 1 facility, 1 staff member, 6 assets, 6 history rows (checked 3 Dec 2026, read-only). That is why this is low risk, and why it is best done **now, before real customers exist**.
+Plain-English summary: production is five migrations behind the code (nineteen to apply). It holds almost nothing real: 1 organisation, 1 facility, 1 staff member, 6 assets, 6 history rows (checked 3 Dec 2026, read-only). That is why this is low risk, and why it is best done **now, before real customers exist**.
 
 ## What the rehearsal showed (`node scripts/rehearse-upgrade.mjs`, 3 Dec 2026)
 
-A throwaway local Postgres was built to production's exact state (the first five migrations), loaded with production-shaped data, then the eighteen pending migrations were applied in order. 39 checks passed: every migration applied (each in under 25 ms at this size); all rows kept (organisation, facility, assets, history, audit log, staff, manager and their owner role); asset statuses unchanged; every table still has row-level security; every security-definer function still pins its search path; no app role can write to a table directly; the three history tables cannot be deleted from or emptied.
+A throwaway local Postgres was built to production's exact state (the first five migrations), loaded with production-shaped data, then the nineteen pending migrations were applied in order. 40 checks passed: every migration applied (each in under 25 ms at this size); all rows kept (organisation, facility, assets, history, audit log, staff, manager and their owner role); asset statuses unchanged; every table still has row-level security; every security-definer function still pins its search path; no app role can write to a table directly; the three history tables cannot be deleted from or emptied.
 
 **Two intended consequences you should expect:**
 1. **The one existing staff member becomes a "legacy" credential.** They cannot collect or return until a manager issues a new setup code (Staff page, then "Issue setup code"). Same for anyone added before the upgrade.
@@ -39,7 +39,7 @@ The production `PIN_PEPPER` was generated in a chat session, so treat it as expo
 
 ## Part 3: apply the migrations (needs your approval)
 
-Apply in filename order, one at a time, through the Supabase API (production's history numbers differ from the file names; see `docs/DEPLOYMENT.md` section 4 for the drift note). Apply `20261204` to `20261214`, `20261216_outbox_retention`, `20261217_billing_foundations`, `20261218_platform_operator` and `20261219_org_offboarding`, `20261220_org_overview` and `20261221_note_redaction` now. **Hold `20261215_mfa_enforcement` until Part 5.** After each one, check it reported success and list the migrations. If any fails: stop, do not continue, tell me; nothing later depends on being rushed.
+Apply in filename order, one at a time, through the Supabase API (production's history numbers differ from the file names; see `docs/DEPLOYMENT.md` section 4 for the drift note). Apply `20261204` to `20261214`, `20261216_outbox_retention`, `20261217_billing_foundations`, `20261218_platform_operator` and `20261219_org_offboarding`, `20261220_org_overview`, `20261221_note_redaction` and `20261222_move_and_archive` now. **Hold `20261215_mfa_enforcement` until Part 5.** After each one, check it reported success and list the migrations. If any fails: stop, do not continue, tell me; nothing later depends on being rushed.
 
 ## Part 4: deploy the new app (needs your approval, straight after Part 3)
 

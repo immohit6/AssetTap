@@ -9,7 +9,7 @@ import { getManagerContext } from "@/lib/auth";
 import { formatInTimeZone } from "@/lib/time";
 import { uuidSchema } from "@/lib/validators";
 import { TYPE_LABEL, whoLabel } from "@/lib/history";
-import { manageAssetAction, managerTransferAction, markMissingAction, recoverAssetAction } from "../../actions";
+import { manageAssetAction, managerTransferAction, markMissingAction, moveAssetAction, recoverAssetAction } from "../../actions";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Edit equipment" };
@@ -18,7 +18,7 @@ export default async function AssetDetail({ params, searchParams }: { params: Pr
   const { id } = await params;
   const sp = await searchParams;
   if (!uuidSchema.safeParse(id).success) notFound();
-  const { supabase, facility, can } = await getManagerContext();
+  const { supabase, facility, facilities, can } = await getManagerContext();
   const canManage = can("manage_assets");
   const [{ data: asset }, { data: events }, { data: staffList }] = await Promise.all([
     supabase.from("asset_board").select("id, name, category, short_code, status, display_status, holder_name").eq("id", id).eq("facility_id", facility.id).maybeSingle(),
@@ -94,6 +94,21 @@ export default async function AssetDetail({ params, searchParams }: { params: Pr
                 <form action={manageAssetAction} className="mt-3 space-y-2">{hidden("rotate_qr")}
                   <p className="text-sm text-slate-700">Use this if a label was lost or copied. <strong>The old label stops working immediately</strong>, so you will need to print and stick on a new one.</p>
                   <SubmitButton className="btn btn-danger" pendingText="Rotating…">Rotate QR token</SubmitButton>
+                </form>
+              </details>
+            )}
+            {canManage && asset.status === "available" && facilities.length > 1 && (
+              <details className="rounded-lg border border-slate-300 p-3">
+                <summary className="cursor-pointer font-medium">Move to another facility</summary>
+                <form action={moveAssetAction} className="mt-3 space-y-2">
+                  <input type="hidden" name="assetId" value={asset.id} />
+                  <p className="text-sm text-slate-700">This item is retired here (its history stays here) and a <strong>new item with a new QR label</strong> is created at the facility you choose. The old label stops working. You need manager rights at both facilities.</p>
+                  <label htmlFor="toFacility" className="label">Move to</label>
+                  <select id="toFacility" name="toFacility" required className="field" defaultValue="">
+                    <option value="" disabled>Choose a facility</option>
+                    {facilities.filter((f) => f.id !== facility.id).map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
+                  </select>
+                  <SubmitButton className="btn btn-danger" pendingText="Moving…">Move item</SubmitButton>
                 </form>
               </details>
             )}
