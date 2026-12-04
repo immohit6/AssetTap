@@ -123,3 +123,5 @@ Plan:
 3. Vercel: add a staging environment (preview deployments pointed at staging variables, or a separate project) with its own `PIN_PEPPER`, `APP_URL`, Stripe **test** keys.
 4. Run the Playwright manager-flow suite against staging in CI (nightly and on release branches).
 5. Production deploys are promoted from a verified staging build only.
+
+**Update 4 Dec 2026:** staging now also has `20261221` (note redaction), `20261222` (move and archive), `20261223` (maintenance roles and jobs) and `20261224` (team list), applied through the Supabase API after the owner approved. Checked afterwards: no table without row-level security, no security-definer function without a pinned search path, all 14 new functions and both job tables present. Production is unchanged (still the first five migrations).
