@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { getManagerContext, getPinStatus } from "@/lib/auth";
+import { getJobsContext, getPinStatus } from "@/lib/auth";
 import { ManageNav } from "@/components/ManageNav";
 import { logoutAction } from "../auth-actions";
 import { switchFacilityAction } from "./actions";
@@ -20,13 +20,17 @@ const NAV = [
 ];
 
 export default async function ManageLayout({ children }: { children: React.ReactNode }) {
-  const { facility, facilities, can } = await getManagerContext();
+  const { facility, facilities, can } = await getJobsContext();
+  const jobsOnly = !can("view");
   const extra = [
     ...(facilities.length > 1 ? [{ href: "/manage/overview", label: "All facilities" }] : []),
     ...(can("manage_facilities") || facilities.length > 1 ? [{ href: "/manage/facilities", label: "Facilities" }] : []),
     ...(can("manage_billing") ? [{ href: "/manage/billing", label: "Plan" }] : []),
   ];
-  const nav = [...NAV.slice(0, 8), ...extra, NAV[8]!];
+  const JOBS = { href: "/manage/jobs", label: "Jobs" };
+  const nav = jobsOnly
+    ? [JOBS, ...(can("manage_jobs") ? [NAV[3]!] : [])]
+    : [NAV[0]!, JOBS, ...NAV.slice(1, 8), ...extra, NAV[8]!];
   return (
     <div className="min-h-screen">
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-10 focus:rounded focus:bg-white focus:p-2">Skip to content</a>
@@ -74,7 +78,7 @@ async function PinLockBanner() {
 
 /** Shown to every manager when billing has paused adding new things. Collecting and returning is never affected. */
 async function GrowthBanner() {
-  const { supabase, orgId, can } = await getManagerContext();
+  const { supabase, orgId, can } = await getJobsContext();
   const { data } = await supabase.rpc("growth_block_reason", { p_org: orgId });
   if (typeof data !== "string" || !data) return null;
   return (

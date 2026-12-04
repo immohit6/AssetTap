@@ -22,6 +22,11 @@ export const OK_MESSAGES = {
   auto_missing_saved: "Saved. Items left out that long past their due time will be marked missing automatically.",
   plan_created: "Inspection plan added.",
   inspection_recorded: "Inspection recorded.",
+  job_created: "Job created.",
+  job_received: "You have taken this job.",
+  job_assigned: "Job assigned.",
+  job_cancelled: "Job cancelled.",
+  job_completed: "Job completed. Thank you.",
   asset_moved: "Item moved. Print its new label from the Labels page; the old label no longer works.",
   facility_archived: "Facility archived. Its history is kept.",
   note_removed: "The note was removed. The record of what happened stays.",
@@ -54,6 +59,10 @@ export const ERROR_MESSAGES = {
   already_assigned: "That person already works at that facility.",
   inactive_person: "Reactivate this person before adding them to another facility.",
   unknown_facility: "Unknown facility.",
+  job_unavailable: "That job is no longer open, or it is assigned to someone else.",
+  job_invalid: "That job could not be saved. Give it a name of up to 80 characters and choose a priority.",
+  job_no_assignee: "That person cannot take jobs at this facility.",
+  job_duplicate: "This item already has an open repair job.",
   move_not_available: "Only an available item can be moved. Return it or resolve its fault first.",
   move_same_facility: "Choose a different facility.",
   archive_blocked: "This facility can't be archived yet. Something is still checked out or a hand-over is pending.",
@@ -94,6 +103,10 @@ export function errorCodeFromDb(message: string | undefined): ErrorCode {
   if (/inspection is paused/i.test(message)) return "plan_paused_error";
   if (/up to 10 active inspections/i.test(message)) return "too_many_plans";
   if (/Give the inspection a name|Repeat every|checklist can have|Checklist items|cannot have inspections/i.test(message)) return "plan_invalid";
+  if (/no longer open|assigned to someone else|already finished/i.test(message)) return "job_unavailable";
+  if (/Give the job a name|Choose repair or other|Choose a priority|Retired items cannot have jobs/i.test(message)) return "job_invalid";
+  if (/cannot take jobs/i.test(message)) return "job_no_assignee";
+  if (/already has an open repair job/i.test(message)) return "job_duplicate";
   if (/Only an available item/i.test(message)) return "move_not_available";
   if (/Choose a different facility/i.test(message)) return "move_same_facility";
   if (/last active facility/i.test(message)) return "archive_last_facility";

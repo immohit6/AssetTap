@@ -26,6 +26,12 @@ describe("flash banners (S-15)", () => {
 
 describe("moving items and archiving facilities map to plain messages", () => {
   it.each([
+    ["This job is no longer open", "job_unavailable"],
+    ["This job is assigned to someone else", "job_unavailable"],
+    ["Give the job a name", "job_invalid"],
+    ["Retired items cannot have jobs", "job_invalid"],
+    ["That person cannot take jobs", "job_no_assignee"],
+    ["This item already has an open repair job", "job_duplicate"],
     ["Only an available item can be moved. Return it or resolve its fault first", "move_not_available"],
     ["Choose a different facility", "move_same_facility"],
     ["This is the last active facility, so it cannot be archived", "archive_last_facility"],

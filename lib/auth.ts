@@ -26,7 +26,7 @@ export interface Facility {
  * call repeated the same round trips to the database. Row level security only returns facilities the user
  * belongs to, so no separate membership lookup is needed (the facility carries its org_id).
  */
-export const getManagerContext = cache(async () => {
+const loadManagerContext = cache(async () => {
   const supabase = await createClient();
   const { data: auth } = await supabase.auth.getUser();
   if (!auth.user) redirect("/login");
@@ -58,11 +58,24 @@ export const getManagerContext = cache(async () => {
   return { supabase, user: auth.user, orgId: facility.org_id, facility, facilities, permissions, can };
 });
 
+/**
+ * Context for the Jobs screens (and the shared layout): no redirect. Maintenance technicians and coordinators have no general
+ * read access, so everywhere else they are sent to the Jobs screen (getManagerContext below).
+ */
+export const getJobsContext = loadManagerContext;
+
+export async function getManagerContext() {
+  const ctx = await loadManagerContext();
+  if (!ctx.can("view") && ctx.can("work_jobs")) redirect("/manage/jobs");
+  return ctx;
+}
+
 export interface PinStatus { failed_15m: number; failed_24h: number; locked: boolean; alert: boolean }
 
 /** Wrong-PIN pressure for the manager's facility. Cached per request so the banner and the Staff page share one call. */
 export const getPinStatus = cache(async (): Promise<PinStatus> => {
-  const { supabase, facility } = await getManagerContext();
+  const { supabase, facility, can } = await loadManagerContext();
+  if (!can("manage_staff")) return { failed_15m: 0, failed_24h: 0, locked: false, alert: false };
   const { data } = await supabase.rpc("facility_pin_status", { p_facility_id: facility.id });
   return (data ?? { failed_15m: 0, failed_24h: 0, locked: false, alert: false }) as PinStatus;
 });

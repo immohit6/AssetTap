@@ -42,3 +42,10 @@ export async function sweepAlerts(now: Date) {
   if (error) throw new Error("sweep_alerts failed");
   return data as { overdue: number; escalated: number; faults: number; maintenance: number };
 }
+
+/** Raises a job for every inspection that has come due (once per plan while a job is open). */
+export async function sweepJobs(now: Date) {
+  const { data, error } = await adminClient().rpc("sweep_jobs", { p_now: now.toISOString() });
+  if (error) throw new Error("sweep_jobs failed");
+  return Number(data ?? 0);
+}

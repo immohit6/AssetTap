@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import { Flash } from "@/components/Flash";
 import { SubmitButton } from "@/components/SubmitButton";
 import { Alert, Badge, Card, EmptyState, PageHeader, type Tone } from "@/components/ui";
-import { getManagerContext } from "@/lib/auth";
+import { redirect } from "next/navigation";
+import { getJobsContext } from "@/lib/auth";
 import { DUE_LABEL, dueStatus, sortPlans, type DueStatus, type PlanRow } from "@/lib/maintenance";
 import { formatInTimeZone } from "@/lib/time";
 import { createPlanAction, recordInspectionAction, redactNoteAction, setPlanActiveAction } from "../actions";
@@ -14,8 +15,9 @@ const TONE: Record<DueStatus, Tone> = { overdue: "danger", soon: "warning", ok: 
 
 export default async function MaintenancePage({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string }> }) {
   const sp = await searchParams;
-  const { supabase, facility, can } = await getManagerContext();
-  const canEdit = can("manage_assets");
+  const { supabase, facility, can } = await getJobsContext();
+  if (!can("view") && !can("manage_jobs")) redirect("/manage/jobs");
+  const canEdit = can("manage_assets") || can("manage_jobs");
   const [plansRes, assetsRes, recordsRes] = await Promise.all([
     supabase.from("maintenance_plans").select("id, asset_id, title, interval_days, checklist, block_collect, active, next_due_at, last_done_at").eq("facility_id", facility.id),
     supabase.from("assets").select("id, name, category, status").eq("facility_id", facility.id).neq("status", "retired").order("name").limit(500),

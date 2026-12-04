@@ -3,7 +3,7 @@ import { serverEnv } from "@/lib/env";
 import { verifyBearer } from "@/lib/job-auth";
 import { logServerError } from "@/lib/log";
 import { drainOutbox } from "@/lib/notifications/drain";
-import { autoFlagMissing, dbOutbox, purgeOldNotifications, purgeOldPinAttempts, sweepAlerts } from "@/lib/notifications/db-outbox";
+import { autoFlagMissing, dbOutbox, purgeOldNotifications, purgeOldPinAttempts, sweepAlerts, sweepJobs } from "@/lib/notifications/db-outbox";
 import { configuredSender } from "@/lib/notifications/sender";
 
 export const dynamic = "force-dynamic";
@@ -20,12 +20,13 @@ async function run(request: NextRequest) {
     const now = new Date();
     const missing = await autoFlagMissing(now);   // first, so items it flags are not also reported as overdue
     const queued = { ...(await sweepAlerts(now)), missing_flagged: missing.flagged };
+    const jobsRaised = await sweepJobs(now);
     const purged = await purgeOldNotifications(now); // keeps e-mail addresses from piling up in finished queue rows
     const purgedAttempts = await purgeOldPinAttempts(now);
     const sender = configuredSender();
-    if (!sender) return NextResponse.json({ ok: true, queued, purged, purgedAttempts, sent: 0, note: "No e-mail provider is connected, so nothing was sent." }, { status: 200 });
+    if (!sender) return NextResponse.json({ ok: true, queued, jobsRaised, purged, purgedAttempts, sent: 0, note: "No e-mail provider is connected, so nothing was sent." }, { status: 200 });
     const result = await drainOutbox({ outbox: dbOutbox, sender, appUrl: env.APP_URL });
-    return NextResponse.json({ ok: true, queued, purged, purgedAttempts, ...result });
+    return NextResponse.json({ ok: true, queued, jobsRaised, purged, purgedAttempts, ...result });
   } catch (e) {
     logServerError("notification_job_failed", e);
     return NextResponse.json({ ok: false }, { status: 500 });
