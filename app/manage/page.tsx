@@ -38,6 +38,7 @@ export default async function Board({ searchParams }: { searchParams: Promise<{ 
           <h1 className="text-2xl font-bold">Live board</h1>
           <p className="text-slate-600">Overdue means past the item&apos;s due time (set when it was collected; change the rules under Settings). Times are in {facility.timezone}.</p>
         </div>
+        {rows.length > 0 && can("view") && <Link href="/manage/labels?all=1" className="btn btn-secondary min-h-10">Print QR labels for all equipment</Link>}
       </div>
       <Flash ok={sp.ok} error={sp.error} />
 
@@ -51,10 +52,17 @@ export default async function Board({ searchParams }: { searchParams: Promise<{ 
       </nav>
 
       {rows.length === 0 ? (
-        <div className="card text-center">
-          <p className="text-lg font-semibold">No equipment yet</p>
-          <p className="mt-1 text-slate-700">Add your first phone, radio or key, then print its QR label.</p>
-          <Link href="/manage/assets" className="btn btn-primary mt-4">Add equipment</Link>
+        <div className="card">
+          <h2 className="text-lg font-semibold">Setting up this facility</h2>
+          <p className="mt-1 text-slate-700">Work down this list. Each step opens the right page.</p>
+          <ol className="mt-3 list-decimal space-y-2 pl-5">
+            <li><Link className="underline" href="/manage/settings">Check the rules</Link> (how long equipment may be out, shift times).</li>
+            <li><Link className="underline" href="/manage/assets/import">Import your equipment from a spreadsheet</Link>, or <Link className="underline" href="/manage/assets">add items one by one</Link>.</li>
+            <li><strong>Print the QR labels</strong> for everything you added, then stick one on each item. The import screen and the equipment list both have a print button.</li>
+            <li><Link className="underline" href="/manage/staff">Add your staff</Link> and give each person a setup code.</li>
+            <li>Optional: <Link className="underline" href="/manage/kiosks">set up a shared ward tablet</Link>.</li>
+          </ol>
+          <Link href="/manage/assets/import" className="btn btn-primary mt-4">Start with the equipment</Link>
         </div>
       ) : shown.length === 0 ? (
         <p className="card text-slate-700">Nothing is {STATUS_LABELS[filter ?? ""]?.toLowerCase()} right now.</p>

@@ -31,7 +31,7 @@ export async function createAssetAction(_prev: FormState, formData: FormData): P
   const { error } = await supabase.rpc("create_asset", { p_facility_id: facility.id, p_name: parsed.data.name, p_category: parsed.data.category });
   if (error) return { error: friendlyDbError(error.message) };
   revalidatePath("/manage", "layout");
-  return { ok: true, message: `Added "${parsed.data.name}". Print its QR label from the list below.` };
+  return { ok: true, message: `Added "${parsed.data.name}". Tick it in the list below and press "Print labels" to get its QR label.` };
 }
 
 export async function updateAssetAction(_prev: FormState, formData: FormData): Promise<FormState> {

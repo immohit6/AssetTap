@@ -10,7 +10,7 @@ A free, supervised trial in one facility. We watch how it goes, fix problems qui
 2. **Check your facility** (Facilities page): the name and the time zone.
 3. **Set the rules** (Settings): how long equipment may be out, or your shift times, and the grace period.
 4. **Add your equipment** (Assets): one by one, or upload a spreadsheet (Name, optional Category). Do not put resident names or details in names or notes.
-5. **Print the QR labels** (Labels) and stick one on each item.
+5. **Print the QR labels** and stick one on each item. A new facility shows a "Setting up this facility" checklist on the Live board; the import screen, the equipment list and the Live board each have a print button.
 6. **Add your staff** (Staff): one by one or by spreadsheet. Each person has an Employee ID. Choose "Issue setup code" for each person.
 7. **Optional: a shared ward tablet** (Tablets): create it, open the one-time link on the tablet.
 
