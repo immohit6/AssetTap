@@ -16,6 +16,8 @@ export const OK_MESSAGES = {
   item_missing: "Marked as missing. Staff cannot collect it until it is found.",
   item_recovered: "Recorded as found.",
   item_moved: "Item moved to the chosen person. Any waiting hand-over was cancelled.",
+  member_role_saved: "Role saved. It applies the next time they open a page.",
+  member_access_saved: "Facility access saved.",
   facility_created: "Facility added. Switch to it from the menu at the top to set it up.",
   facility_updated: "Facility saved.",
   staff_assigned: "Added to that facility. They keep the same Employee ID and PIN.",
@@ -42,6 +44,9 @@ export const ERROR_MESSAGES = {
   unknown_person: "Unknown person.",
   unknown_tablet: "Unknown tablet.",
   no_access: "You don't have access to that.",
+  team_invalid: "Choose a person and a role from the list.",
+  team_self: "You can't change your own role.",
+  team_all_access: "Owners and administrators already have access to every facility.",
   not_faulty: "That item is not marked faulty.",
   already_retired: "That item is already retired.",
   not_checked_out: "That item is not checked out.",
@@ -89,6 +94,8 @@ export const errorMessage = (code: string | undefined): string | null => (code &
 export function errorCodeFromDb(message: string | undefined): ErrorCode {
   if (!message) return "generic";
   if (/Not authorised/i.test(message)) return "no_access";
+  if (/change your own role/i.test(message)) return "team_self";
+  if (/already has access to every facility/i.test(message)) return "team_all_access";
   if (/not marked faulty/i.test(message)) return "not_faulty";
   if (/already has this item/i.test(message)) return "already_holder";
   if (/already missing or retired/i.test(message)) return "already_missing";

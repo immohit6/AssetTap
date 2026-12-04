@@ -26,6 +26,8 @@ describe("flash banners (S-15)", () => {
 
 describe("moving items and archiving facilities map to plain messages", () => {
   it.each([
+    ["You can't change your own role", "team_self"],
+    ["That person already has access to every facility", "team_all_access"],
     ["This job is no longer open", "job_unavailable"],
     ["This job is assigned to someone else", "job_unavailable"],
     ["Give the job a name", "job_invalid"],

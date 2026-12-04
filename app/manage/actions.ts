@@ -423,3 +423,27 @@ export async function archiveFacilityAction(formData: FormData) {
   revalidatePath("/manage", "layout");
   backOk("/manage", "facility_archived");
 }
+
+const ROLES = ["owner", "org_admin", "facility_manager", "viewer", "maintenance_technician", "maintenance_coordinator", "auditor"] as const;
+
+export async function setMemberRoleAction(formData: FormData) {
+  const user = uuidSchema.safeParse(formData.get("userId"));
+  const role = z.enum(ROLES).safeParse(formData.get("role"));
+  if (!user.success || !role.success) backError("/manage/team", "team_invalid");
+  const { supabase, orgId } = await getManagerContext();
+  const { error } = await supabase.rpc("set_member_role", { p_org: orgId, p_user: user.data!, p_role: role.data! });
+  if (error) backError("/manage/team", errorCodeFromDb(error.message));
+  revalidatePath("/manage", "layout");
+  backOk("/manage/team", "member_role_saved");
+}
+
+export async function setMemberFacilityAction(formData: FormData) {
+  const user = uuidSchema.safeParse(formData.get("userId"));
+  const facility = uuidSchema.safeParse(formData.get("facilityId"));
+  if (!user.success || !facility.success) backError("/manage/team", "team_invalid");
+  const { supabase, orgId } = await getManagerContext();
+  const { error } = await supabase.rpc("set_facility_grant", { p_org: orgId, p_user: user.data!, p_facility: facility.data!, p_granted: formData.get("granted") === "yes" });
+  if (error) backError("/manage/team", errorCodeFromDb(error.message));
+  revalidatePath("/manage", "layout");
+  backOk("/manage/team", "member_access_saved");
+}

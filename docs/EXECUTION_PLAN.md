@@ -53,7 +53,7 @@ It was checked against the repository, the staging database and GitHub on 3 Dec 
 | Sentry error monitoring | Not set up. | C | A fresh Sentry handoff code. |
 | Production backup and restore verification | Production is on the free plan: no usable backups. | C | Your plan upgrade. I can rehearse a restore on staging once I have a dump route. |
 | Custom domain integration | Not set up. | C | You choose and buy the domain. |
-| Apply remaining production migrations | Twenty pending (20261204 to 20261223). Rehearsed on a production-shaped throwaway database (41 checks) and applied on staging. Procedure: `docs/RUNBOOK_PRODUCTION_UPGRADE.md`. | D | Your explicit approval, together with the app deploy. |
+| Apply remaining production migrations | Twenty-one pending (20261204 to 20261224). Rehearsed on a production-shaped throwaway database (42 checks) and applied on staging. Procedure: `docs/RUNBOOK_PRODUCTION_UPGRADE.md`. | D | Your explicit approval, together with the app deploy. |
 | Merge commercial development branch | Not merged. | D | Your explicit approval. |
 | Final production deployment | Not done. | D | Your explicit approval. |
 
