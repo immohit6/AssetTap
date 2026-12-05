@@ -80,8 +80,9 @@ describe("1. Manager A cannot read or write anything in Org B", () => {
       [`select public.manager_asset_action($1, 'retire')`, [f.b.assets[0]!.id]],
       [`select public.manager_asset_action($1, 'force_return')`, [f.b.assets[0]!.id]],
       [`select public.manager_asset_action($1, 'rotate_qr')`, [f.b.assets[1]!.id]],
-      [`select public.create_staff($1, 'Intruder', $2)`, [f.b.facilityId, "a".repeat(64)]],
-      [`select public.set_staff_pin($1, $2)`, [f.b.staff[0]!.id, "a".repeat(64)]],
+      [`select public.create_staff($1, 'Intruder', 'intruder-1', $2)`, [f.b.facilityId, "a".repeat(64)]],
+      [`select public.issue_setup_code($1, null, $2)`, [f.b.staff[0]!.id, "a".repeat(64)]],
+      [`select public.unlock_staff($1)`, [f.b.staff[0]!.id]],
       [`select public.set_staff_active($1, false)`, [f.b.staff[0]!.id]],
       [`select public.create_kiosk($1, 'Evil', $2)`, [f.b.facilityId, "b".repeat(64)]],
       [`select public.revoke_kiosk($1)`, [kioskB]],
@@ -140,7 +141,7 @@ describe("2. Anonymous users cannot read anything", () => {
   });
 
   it("only service_role can run staff actions; managers and anon cannot", async () => {
-    const sig = "public.perform_asset_action(text,text,text,text,text,uuid,uuid,text)";
+    const sig = "public.perform_asset_action(text,text,text,text,text,text,uuid,uuid,text,text)";
     for (const [role, expected] of [["anon", false], ["authenticated", false], ["service_role", true]] as const) {
       const r = await db.query<{ ok: boolean }>(`select has_function_privilege($1, $2::regprocedure, 'execute') as ok`, [role, sig]);
       expect(r.rows[0]!.ok, role).toBe(expected);

@@ -8,7 +8,7 @@ export const MAX_ISSUES_SHOWN = 25;
 
 export interface ImportRow { employeeId: string; name: string }
 export interface ImportIssue { line: number; message: string }
-export interface ParsedImport { rows: ImportRow[]; issues: ImportIssue[]; issueCount: number }
+export interface ParsedImport { rows: ImportRow[]; issues: ImportIssue[]; issueCount: number; warnings: string[] }
 
 export type Cell = string | number | boolean | Date | null | undefined;
 
@@ -62,10 +62,12 @@ export interface ParseOptions { minIdLength?: number }
 export function parseStaffRows(grid: Cell[][], options: ParseOptions = {}): ParsedImport {
   const issues: ImportIssue[] = [];
   const fail = (line: number, message: string) => issues.push({ line, message });
+  const warnings: string[] = [];
   const result = (rows: ImportRow[]): ParsedImport => ({
     rows: issues.length ? [] : rows,
     issues: issues.slice(0, MAX_ISSUES_SHOWN),
     issueCount: issues.length,
+    warnings,
   });
 
   const isBlank = (r: Cell[]) => r.every((c) => String(c ?? "").trim() === "");
@@ -94,10 +96,12 @@ export function parseStaffRows(grid: Cell[][], options: ParseOptions = {}): Pars
 
   const rows: ImportRow[] = [];
   const seen = new Map<string, number>();
+  let numericIds = 0;
   body.forEach((r, i) => {
     const line = headerIndex + 2 + i;
     if (isBlank(r)) return;
     const id = cellToText(r[idCol]);
+    if (typeof r[idCol] === "number") numericIds++;
     const nameParts = splitName ? [cellToText(r[firstCol]), cellToText(r[lastCol])] : [cellToText(r[nameCol])];
     const problem = id.problem ?? nameParts.find((p) => p.problem)?.problem;
     if (problem) return fail(line, `Row ${line}: ${problem}.`);
@@ -119,12 +123,17 @@ export function parseStaffRows(grid: Cell[][], options: ParseOptions = {}): Pars
     seen.set(key, line);
     rows.push({ employeeId, name });
   });
+  if (numericIds > 0) {
+    warnings.push(
+      `${numericIds} Employee ${numericIds === 1 ? "ID is" : "IDs are"} stored as ${numericIds === 1 ? "a number" : "numbers"} in the spreadsheet. Excel drops leading zeros from numbers, so an ID like 00123 arrives as 123. If any of your IDs start with 0, format the Employee ID column as Text in Excel and upload again.`,
+    );
+  }
   return result(rows);
 }
 
 /** Re-validates rows that came back from the browser. The browser is never trusted: same rules, same limits. */
 export function revalidateRows(raw: unknown, options: ParseOptions = {}): ParsedImport {
-  if (!Array.isArray(raw)) return { rows: [], issues: [{ line: 0, message: "Invalid import data." }], issueCount: 1 };
+  if (!Array.isArray(raw)) return { rows: [], issues: [{ line: 0, message: "Invalid import data." }], issueCount: 1, warnings: [] };
   const grid: Cell[][] = [["Employee ID", "Name"], ...raw.map((r) => {
     const o = (r ?? {}) as { employeeId?: unknown; name?: unknown };
     return [typeof o.employeeId === "string" ? o.employeeId : "", typeof o.name === "string" ? o.name : ""] as Cell[];

@@ -10,3 +10,8 @@ next-env.d.ts
 .DS_Store
 .vercel
 supabase/.temp
+e2e/.fixture.json
+playwright-report
+test-results
+mfa-secret.txt
+fail_*.png

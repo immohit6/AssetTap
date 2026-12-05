@@ -1,7 +1,7 @@
 // Fails if server-only secrets can reach client code.
 // Rules:
 //  1. A file containing "use client" must not mention SUPABASE_SERVICE_ROLE_KEY or PIN_PEPPER.
-//  2. Any file (outside tests/scripts/docs) that mentions them must import "server-only", so the
+//  2. Any file (outside tests/scripts/docs/e2e and the Playwright config, which are never imported by the app) that mentions them must import "server-only", so the
 //     Next.js build itself breaks if it is ever pulled into a client bundle.
 //  3. They must never be exposed with a NEXT_PUBLIC_ prefix, anywhere.
 import { readdirSync, readFileSync, statSync } from "node:fs";
@@ -32,7 +32,7 @@ export function scan(root) {
       if (text.includes(`NEXT_PUBLIC_${s}`)) problems.push(`${rel}: ${s} must never have a NEXT_PUBLIC_ prefix`);
     }
     if (isEnvFile || mentions.length === 0) continue;
-    if (/^(tests|scripts|docs)\//.test(rel) || /\.(test|spec)\.[tj]sx?$/.test(rel)) continue;
+    if (/^(tests|scripts|docs|e2e)\//.test(rel) || rel === "playwright.config.ts" || /\.(test|spec)\.[tj]sx?$/.test(rel)) continue;
     if (/^\s*(["'])use client\1/m.test(text)) {
       problems.push(`${rel}: client component references ${mentions.join(", ")}`);
     }

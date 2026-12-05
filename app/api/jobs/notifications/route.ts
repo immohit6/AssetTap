@@ -1,0 +1,38 @@
+import { NextResponse, type NextRequest } from "next/server";
+import { serverEnv } from "@/lib/env";
+import { verifyBearer } from "@/lib/job-auth";
+import { logServerError } from "@/lib/log";
+import { drainOutbox } from "@/lib/notifications/drain";
+import { autoFlagMissing, dbOutbox, purgeOldNotifications, purgeOldPinAttempts, sweepAlerts, sweepJobs } from "@/lib/notifications/db-outbox";
+import { configuredSender } from "@/lib/notifications/sender";
+
+export const dynamic = "force-dynamic";
+
+/**
+ * Scheduled job (see `crons` in vercel.json): look for overdue equipment and new faults (queued once per person), then send what is due.
+ * Protected by a shared secret; with no secret configured it refuses everyone. With no e-mail provider connected it
+ * still queues alerts, but sends nothing, and says so.
+ */
+async function run(request: NextRequest) {
+  const env = serverEnv();
+  if (!verifyBearer(request.headers.get("authorization"), env.CRON_SECRET)) return new NextResponse("Not found", { status: 404 });
+  try {
+    const now = new Date();
+    const missing = await autoFlagMissing(now);   // first, so items it flags are not also reported as overdue
+    const queued = { ...(await sweepAlerts(now)), missing_flagged: missing.flagged };
+    const jobsRaised = await sweepJobs(now);
+    const purged = await purgeOldNotifications(now); // keeps e-mail addresses from piling up in finished queue rows
+    const purgedAttempts = await purgeOldPinAttempts(now);
+    const sender = configuredSender();
+    if (!sender) return NextResponse.json({ ok: true, queued, jobsRaised, purged, purgedAttempts, sent: 0, note: "No e-mail provider is connected, so nothing was sent." }, { status: 200 });
+    const result = await drainOutbox({ outbox: dbOutbox, sender, appUrl: env.APP_URL });
+    return NextResponse.json({ ok: true, queued, jobsRaised, purged, purgedAttempts, ...result });
+  } catch (e) {
+    logServerError("notification_job_failed", e);
+    return NextResponse.json({ ok: false }, { status: 500 });
+  }
+}
+
+/** Vercel Cron calls with GET (and sends `Authorization: Bearer <CRON_SECRET>`); other schedulers may use POST. Same work, same secret. */
+export const GET = run;
+export const POST = run;

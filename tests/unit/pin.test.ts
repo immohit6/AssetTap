@@ -1,86 +1,83 @@
 import { describe, expect, it } from "vitest";
 import { createHmac } from "node:crypto";
-import { generatePin, generateUniquePins, hashCredential, hashPin } from "@/lib/pin";
-import { newToken, sha256Hex, sourceKeyFromIp } from "@/lib/tokens";
+import { formatSetupCode, generateSetupCode, hashSetupCode, hashSignIn, normaliseSetupCode } from "@/lib/pin";
+import { normaliseEmployeeRef, SETUP_CODE_REGEX } from "@/lib/pin-format";
+import { pinProblem } from "@/lib/pin-rules";
 
-const PEPPER = "unit-test-pepper-0123456789";
-const FAC = "11111111-2222-4333-8444-555555555555";
+const PEPPER = "unit-test-pepper-0123456789abcdef";
+const ORG = "11111111-2222-4333-8444-555555555555";
 
-describe("hashPin", () => {
-  it("is HMAC-SHA256(pepper, facility_id + ':' + pin) as lowercase hex", () => {
-    const expected = createHmac("sha256", PEPPER).update(`${FAC}:123456`).digest("hex");
-    expect(hashPin(PEPPER, FAC, "123456")).toBe(expected);
-    expect(hashPin(PEPPER, FAC, "123456")).toMatch(/^[0-9a-f]{64}$/);
+describe("hashSignIn", () => {
+  it("is HMAC-SHA256 over a fixed, versioned string (the database and server must agree on it)", () => {
+    const expected = createHmac("sha256", PEPPER).update(`pin:v1:${ORG}:e-1001:123457`).digest("hex");
+    expect(hashSignIn(PEPPER, ORG, "e-1001", "123457")).toBe(expected);
   });
-  it("is deterministic, and differs by pin, facility and pepper", () => {
-    const base = hashPin(PEPPER, FAC, "123456");
-    expect(hashPin(PEPPER, FAC, "123456")).toBe(base);
-    expect(hashPin(PEPPER, FAC, "123457")).not.toBe(base);
-    expect(hashPin(PEPPER, "99999999-2222-4333-8444-555555555555", "123456")).not.toBe(base);
-    expect(hashPin(PEPPER + "x", FAC, "123456")).not.toBe(base);
+  it("is stable, case-insensitive for the ID, and sensitive to every input", () => {
+    const base = hashSignIn(PEPPER, ORG, "e-1001", "123457");
+    expect(hashSignIn(PEPPER, ORG, "E-1001", "123457")).toBe(base);
+    expect(hashSignIn(PEPPER, ORG, "  e-1001 ", "123457")).toBe(base);
+    expect(hashSignIn(PEPPER, ORG, "e-1002", "123457")).not.toBe(base);       // same PIN, different person
+    expect(hashSignIn(PEPPER, ORG, "e-1001", "123458")).not.toBe(base);
+    expect(hashSignIn(PEPPER, "99999999-2222-4333-8444-555555555555", "e-1001", "123457")).not.toBe(base);
+    expect(hashSignIn(PEPPER + "x", ORG, "e-1001", "123457")).not.toBe(base);
   });
-  it("does not contain the PIN and cannot be reversed without the pepper", () => {
-    const h = hashPin(PEPPER, FAC, "123456");
-    expect(h).not.toContain("123456");
-    // brute-forcing all 1,000,000 PINs with a wrong pepper finds nothing
-    const wrong = "attacker-guess-0123456789";
+  it("cannot be reproduced without the pepper (a stolen database is not enough)", () => {
+    const h = hashSignIn(PEPPER, ORG, "e-1001", "123457");
     let found = false;
-    for (let i = 0; i < 20_000 && !found; i++) found = hashPin(wrong, FAC, String(i).padStart(6, "0")) === h;
+    for (let i = 0; i < 20_000 && !found; i++) found = hashSignIn("wrong-pepper-0123456789abcdef", ORG, "e-1001", String(i).padStart(6, "0")) === h;
     expect(found).toBe(false);
   });
-  it("rejects malformed PINs and weak peppers", () => {
-    for (const bad of ["12345", "1234567", "12345a", "", " 12345", "١٢٣٤٥٦"]) {
-      expect(() => hashPin(PEPPER, FAC, bad), bad).toThrow(/6 digits/);
-    }
-    expect(() => hashPin("short", FAC, "123456")).toThrow(/pepper/);
+  it("rejects malformed input and short peppers", () => {
+    for (const bad of ["12345", "1234567", "12a456", "", " 123456"]) expect(() => hashSignIn(PEPPER, ORG, "e-1", bad), bad).toThrow(/6 digits/);
+    expect(() => hashSignIn(PEPPER, ORG, "bad id", "123457")).toThrow(/Employee ID/);
+    expect(() => hashSignIn("short", ORG, "e-1", "123457")).toThrow(/pepper/);
   });
 });
 
-describe("generatePin / tokens", () => {
-  it("generatePin always yields six digits and is not constant", () => {
-    const pins = new Set(Array.from({ length: 200 }, generatePin));
-    for (const p of pins) expect(p).toMatch(/^\d{6}$/);
-    expect(pins.size).toBeGreaterThan(150);
+describe("setup codes", () => {
+  it("hash in a different domain from PINs, bound to the person and organisation", () => {
+    const code = "ABCD2345";
+    const h = hashSetupCode(PEPPER, ORG, "e-1001", code);
+    expect(h).toMatch(/^[0-9a-f]{64}$/);
+    expect(hashSetupCode(PEPPER, ORG, "e-1001", "abcd-2345")).toBe(h);       // typed from a printout
+    expect(hashSetupCode(PEPPER, ORG, "e-1002", code)).not.toBe(h);
+    expect(h).not.toBe(createHmac("sha256", PEPPER).update(`pin:v1:${ORG}:e-1001:${code}`).digest("hex"));
   });
-  it("newToken is URL-safe with 256 bits; hashes are stable hex", () => {
-    const t = newToken();
-    expect(t).toMatch(/^[A-Za-z0-9_-]{43}$/);
-    expect(newToken()).not.toBe(t);
-    expect(sha256Hex("abc")).toBe("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+  it("are random, 8 characters from an alphabet without look-alikes, and displayed as two groups", () => {
+    const seen = new Set<string>();
+    for (let i = 0; i < 500; i++) {
+      const c = generateSetupCode();
+      expect(c).toMatch(SETUP_CODE_REGEX);
+      expect(c).not.toMatch(/[01OIL]/);
+      seen.add(c);
+    }
+    expect(seen.size).toBeGreaterThan(495);
+    expect(formatSetupCode("ABCD2345")).toBe("ABCD-2345");
+    expect(normaliseSetupCode(" abcd-2345 ")).toBe("ABCD2345");
   });
-  it("sourceKeyFromIp hides the raw address", () => {
-    const k = sourceKeyFromIp("203.0.113.9");
-    expect(k).toMatch(/^ip:[0-9a-f]{32}$/);
-    expect(k).not.toContain("203");
-    expect(sourceKeyFromIp("203.0.113.9")).toBe(k);
-    expect(sourceKeyFromIp(null)).toBe(sourceKeyFromIp(""));
+  it("reject codes of the wrong length", () => {
+    expect(() => hashSetupCode(PEPPER, ORG, "e-1", "ABC")).toThrow(/setup code/);
   });
 });
 
-describe("hashCredential (Employee ID or PIN)", () => {
-  it("is the same formula as hashPin for digit PINs, so existing PINs keep working", () => {
-    expect(hashCredential(PEPPER, FAC, "123456")).toBe(hashPin(PEPPER, FAC, "123456"));
+describe("Employee ID normalisation", () => {
+  it("lower-cases and trims valid IDs and returns '' for invalid ones", () => {
+    expect(normaliseEmployeeRef("  E-1001 ")).toBe("e-1001");
+    for (const bad of ["", "a b", "=cmd", "-x", "x".repeat(41)]) expect(normaliseEmployeeRef(bad), bad).toBe("");
   });
-  it("is case-insensitive and ignores surrounding whitespace", () => {
-    const h = hashCredential(PEPPER, FAC, "e-1001");
-    expect(hashCredential(PEPPER, FAC, "E-1001")).toBe(h);
-    expect(hashCredential(PEPPER, FAC, "  E-1001 ")).toBe(h);
-    expect(hashCredential(PEPPER, FAC, "e-1002")).not.toBe(h);
+});
+
+describe("PIN quality rules", () => {
+  it("accepts ordinary PINs", () => {
+    for (const ok of ["482915", "030571", "718264"]) expect(pinProblem(ok, "e-1001"), ok).toBeNull();
   });
-  it("differs by facility and pepper, so one site's ID never signs in at another", () => {
-    const h = hashCredential(PEPPER, FAC, "e-1001");
-    expect(hashCredential(PEPPER, "99999999-2222-4333-8444-555555555555", "e-1001")).not.toBe(h);
-    expect(hashCredential(PEPPER + "x", FAC, "e-1001")).not.toBe(h);
+  it("refuses obvious ones", () => {
+    for (const bad of ["000000", "111111", "123456", "654321", "012345", "121212", "123123", "112233", "696969"]) expect(pinProblem(bad), bad).not.toBeNull();
   });
-  it("rejects empty, over-long, spaced or odd input and weak peppers", () => {
-    for (const bad of ["", "   ", "a b", "x".repeat(41), "=cmd|x", "ab;drop", "é1234", "-abc"]) {
-      expect(() => hashCredential(PEPPER, FAC, bad), JSON.stringify(bad)).toThrow(/Invalid sign-in/);
-    }
-    expect(() => hashCredential("short", FAC, "e-1001")).toThrow(/pepper/);
-  });
-  it("generateUniquePins gives distinct six-digit PINs", () => {
-    const pins = generateUniquePins(300);
-    expect(new Set(pins).size).toBe(300);
-    expect(pins.every((p) => /^\d{6}$/.test(p))).toBe(true);
+  it("refuses a PIN that is the person's Employee ID, and wrong formats", () => {
+    expect(pinProblem("104422", "104422")).toMatch(/Employee ID/);
+    expect(pinProblem("104422", "A-104422")).toMatch(/Employee ID/);
+    expect(pinProblem("12345")).toMatch(/6 digits/);
+    expect(pinProblem("12345a")).toMatch(/6 digits/);
   });
 });

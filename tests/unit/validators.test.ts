@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   assetSchema, historyFilterSchema, idempotencyKeySchema, loginSchema, onboardingSchema,
-  credentialSchema, pinSchema, qrTokenSchema, signUpSchema, staffActionSchema,
+  employeeRefSchema, pinSchema, qrTokenSchema, setupCodeSchema, signUpSchema, staffActionSchema,
 } from "@/lib/validators";
 
 describe("validators", () => {
@@ -10,13 +10,17 @@ describe("validators", () => {
     for (const bad of ["12345", "1234567", "abcdef", "12 456", ""]) expect(pinSchema.safeParse(bad).success, bad).toBe(false);
   });
 
-  it("credential: PIN or Employee ID, trimmed and lower-cased; rejects anything odd", () => {
-    expect(credentialSchema.parse("  E-1001 ")).toBe("e-1001");
-    expect(credentialSchema.parse("012345")).toBe("012345");
-    expect(credentialSchema.parse("AB.12/3#x")).toBe("ab.12/3#x");
+  it("employee id: trimmed and lower-cased; rejects anything odd", () => {
+    expect(employeeRefSchema.parse("  E-1001 ")).toBe("e-1001");
+    expect(employeeRefSchema.parse("AB.12/3#x")).toBe("ab.12/3#x");
     for (const bad of ["", "   ", "a b", "x".repeat(41), "=SUM(A1)", "<script>", "a;b", "é1234"]) {
-      expect(credentialSchema.safeParse(bad).success, JSON.stringify(bad)).toBe(false);
+      expect(employeeRefSchema.safeParse(bad).success, JSON.stringify(bad)).toBe(false);
     }
+  });
+
+  it("setup code: 8 characters from the safe alphabet, typed in any case with a dash or spaces", () => {
+    expect(setupCodeSchema.parse(" abcd-2345 ")).toBe("ABCD2345");
+    for (const bad of ["", "ABC", "ABCD23456", "ABCD-234O", "ABCD-2341", "ABCD 23!5"]) expect(setupCodeSchema.safeParse(bad).success, bad).toBe(false);
   });
 
   it("qr token: url-safe and at least 32 chars", () => {
@@ -34,13 +38,14 @@ describe("validators", () => {
   });
 
   it("staff action: action enum, pin, key, optional trimmed note up to 200 chars", () => {
-    const ok = staffActionSchema.parse({ action: "report_fault", pin: "123456", idempotencyKey: "abcdefgh12", note: "  cracked  " });
+    const ok = staffActionSchema.parse({ action: "report_fault", employeeRef: "E-7", pin: "123456", idempotencyKey: "abcdefgh12", note: "  cracked  " });
     expect(ok.note).toBe("cracked");
-    expect(staffActionSchema.parse({ action: "collect", pin: "123456", idempotencyKey: "abcdefgh12", note: "" }).note).toBeUndefined();
-    expect(staffActionSchema.safeParse({ action: "delete", pin: "123456", idempotencyKey: "abcdefgh12" }).success).toBe(false);
-    expect(staffActionSchema.safeParse({ action: "collect", pin: "123456", idempotencyKey: "abcdefgh12", note: "x".repeat(201) }).success).toBe(false);
-    expect(staffActionSchema.safeParse({ action: "collect", pin: "", idempotencyKey: "abcdefgh12" }).success).toBe(false);
-    expect(staffActionSchema.safeParse({ action: "collect", pin: "bad id!", idempotencyKey: "abcdefgh12" }).success).toBe(false);
+    expect(staffActionSchema.parse({ action: "collect", employeeRef: "e-7", pin: "123456", idempotencyKey: "abcdefgh12", note: "" }).note).toBeUndefined();
+    expect(staffActionSchema.safeParse({ action: "delete", employeeRef: "e-7", pin: "123456", idempotencyKey: "abcdefgh12" }).success).toBe(false);
+    expect(staffActionSchema.safeParse({ action: "collect", employeeRef: "e-7", pin: "123456", idempotencyKey: "abcdefgh12", note: "x".repeat(201) }).success).toBe(false);
+    expect(staffActionSchema.safeParse({ action: "collect", employeeRef: "e-7", pin: "", idempotencyKey: "abcdefgh12" }).success).toBe(false);
+    expect(staffActionSchema.safeParse({ action: "collect", employeeRef: "e-7", pin: "bad id!", idempotencyKey: "abcdefgh12" }).success).toBe(false);
+    expect(staffActionSchema.safeParse({ action: "collect", employeeRef: "bad id", pin: "123456", idempotencyKey: "abcdefgh12" }).success).toBe(false);
   });
 
   it("sign up / login", () => {

@@ -65,13 +65,14 @@ describe("basic flow", () => {
   it("a deactivated person's PIN stops working with the same generic error", async () => {
     await db.query(`update public.staff set active = false where id = $1`, [sam().id]);
     const dead = await act(db, { pin: sam().pin, facilityId: a.facilityId, qr: phone().qr });
-    const unknown = await act(db, { pin: "999999", facilityId: a.facilityId, qr: phone().qr });
+    const unknown = await act(db, { pin: sam().pin, ref: "no-such-id", facilityId: a.facilityId, qr: phone().qr });
     expect(dead).toMatchObject({ ok: false, code: "invalid_pin" });
     expect(dead).toEqual(unknown);
   });
 
   it("a PIN from another facility does not work here, even with a valid-looking hash", async () => {
-    const r = await act(db, { pin: f.b.staff[0]!.pin, facilityId: a.facilityId, qr: phone().qr });
+    // Org B's person and PIN, presented at Org A's label
+    const r = await act(db, { pin: f.b.staff[0]!.pin, ref: f.b.staff[0]!.ref, facilityId: a.facilityId, qr: phone().qr });
     expect(r).toMatchObject({ ok: false, code: "invalid_pin" });
   });
 });
@@ -219,42 +220,75 @@ describe("6. faulty assets", () => {
 });
 
 describe("7. rate limiting", () => {
-  it("the 6th bad PIN in the window is rate limited, even when the PIN is correct", async () => {
+  const wrong = (n: number, ref: string, source: string, extra: Partial<Parameters<typeof act>[1]> = {}) =>
+    Promise.all(Array.from({ length: n }, (_, i) => act(db, { pin: `00000${i % 10}`, ref, facilityId: a.facilityId, qr: phone().qr, source, ...extra })));
+  const wrongSeq = async (n: number, ref: string, source: (i: number) => string) => {
+    for (let i = 0; i < n; i++) await act(db, { pin: `00000${i % 10}`, ref, facilityId: a.facilityId, qr: phone().qr, source: source(i) });
+  };
+
+  it("the 6th bad PIN for one ID from one source is rate limited, even when the PIN is correct", async () => {
     for (let i = 0; i < 5; i++) {
-      const r = await act(db, { pin: `00000${i}`, facilityId: a.facilityId, qr: phone().qr, source: "src:attacker" });
-      expect(r).toMatchObject({ ok: false, code: "invalid_pin" });
+      expect(await act(db, { pin: `00000${i}`, ref: alex().ref, facilityId: a.facilityId, qr: phone().qr, source: "src:attacker" })).toMatchObject({ ok: false, code: "invalid_pin" });
     }
-    const sixth = await collect(alex(), phone(), { source: "src:attacker" });
-    expect(sixth).toMatchObject({ ok: false, code: "rate_limited" });
+    expect(await collect(alex(), phone(), { source: "src:attacker" })).toMatchObject({ ok: false, code: "rate_limited" });
     expect(await status(phone().id)).toBe("available");
-    // a different source (another phone) is unaffected
-    expect((await collect(alex(), phone(), { source: "src:someone-else" })).ok).toBe(true);
+    expect((await collect(alex(), phone(), { source: "src:someone-else" })).ok).toBe(true);   // another source is unaffected
   });
 
-  it("the error for a wrong PIN is generic and identical whether or not the PIN exists elsewhere", async () => {
-    const wrong = await act(db, { pin: "000001", facilityId: a.facilityId, qr: phone().qr, source: "s1" });
-    const otherFacilityPin = await act(db, { pin: f.b.staff[0]!.pin, facilityId: a.facilityId, qr: phone().qr, source: "s2" });
-    expect(wrong).toEqual(otherFacilityPin);
+  it("guessing at one person does not stop colleagues from the same source (typos at handover)", async () => {
+    await wrong(5, alex().ref, "src:shared-wifi");
+    expect((await collect(sam(), phone(), { source: "src:shared-wifi" })).ok).toBe(true);
+  });
+
+  it("the error for a wrong PIN is identical for a real ID and an unknown ID (no way to test which IDs exist)", async () => {
+    const real = await act(db, { pin: "000001", ref: alex().ref, facilityId: a.facilityId, qr: phone().qr, source: "s1" });
+    const ghost = await act(db, { pin: "000001", ref: "nobody-here", facilityId: a.facilityId, qr: phone().qr, source: "s2" });
+    expect(real).toEqual(ghost);
+  });
+
+  it("the unknown-ID path is rate limited the same way, so it is no oracle either", async () => {
+    await wrongSeq(5, "nobody-here", () => "src:probe");
+    expect(await act(db, { pin: "000001", ref: "nobody-here", facilityId: a.facilityId, qr: phone().qr, source: "src:probe" })).toMatchObject({ code: "rate_limited" });
   });
 
   it("the limit lifts once the window has passed", async () => {
-    for (let i = 0; i < 5; i++) await act(db, { pin: `00000${i}`, facilityId: a.facilityId, qr: phone().qr, source: "src:slow" });
+    await wrong(5, alex().ref, "src:slow");
     expect(await collect(alex(), phone(), { source: "src:slow" })).toMatchObject({ code: "rate_limited" });
     await db.exec(`update public.pin_attempts set created_at = now() - interval '16 minutes'`);
     expect((await collect(alex(), phone(), { source: "src:slow" })).ok).toBe(true);
   });
 
-  it("facility-wide ceiling blocks everyone once enough failures pile up from many sources", async () => {
+  it("there is no facility-wide lock: a flood from many sources does not stop anyone", async () => {
     await db.query(
-      `insert into public.pin_attempts (facility_id, source_key, success)
-       select $1, 'src:botnet-' || g, false from generate_series(1, 60) g`, [a.facilityId]);
-    expect(await collect(alex(), phone(), { source: "src:innocent" })).toMatchObject({ ok: false, code: "rate_limited" });
-    // other facilities are not affected
-    const b = f.b;
-    expect((await act(db, { action: "collect", pin: b.staff[0]!.pin, facilityId: b.facilityId, qr: b.assets[2]!.qr })).ok).toBe(true);
+      `insert into public.pin_attempts (facility_id, source_key, success, subject)
+       select $1, 'src:botnet-' || g, false, 'victim-' || g from generate_series(1, 200) g`, [a.facilityId]);
+    expect((await collect(alex(), phone(), { source: "src:innocent" })).ok).toBe(true);
   });
 
-  it("successful PINs do not count against the limit", async () => {
+  it("one source that tries many IDs is blocked after 20 failures, and only that source", async () => {
+    for (let i = 0; i < 20; i++) await act(db, { pin: "000001", ref: `ghost-${i}`, facilityId: a.facilityId, qr: phone().qr, source: "src:stuffer" });
+    expect(await collect(alex(), phone(), { source: "src:stuffer" })).toMatchObject({ ok: false, code: "rate_limited" });
+    expect((await collect(alex(), phone(), { source: "src:other" })).ok).toBe(true);
+  });
+
+  it("guessing at one person from many public sources blocks that person on labels only, never on a tablet", async () => {
+    const k = await makeKiosk(db, a, "5");
+    await wrongSeq(15, alex().ref, (i) => `src:spread-${i}`);       // 1 failure per source, 15 in total
+    expect(await collect(alex(), phone(), { source: "src:fresh" })).toMatchObject({ ok: false, code: "rate_limited" });
+    expect((await collect(sam(), phone(), { source: "src:fresh" })).ok).toBe(true);           // colleagues unaffected
+    expect((await act(db, { pin: alex().pin, facilityId: a.facilityId, kioskId: k })).ok).toBe(true);   // tablet unaffected
+  });
+
+  it("a manager can unlock one person, which is audited", async () => {
+    await wrong(5, alex().ref, "src:locked");
+    expect(await collect(alex(), phone(), { source: "src:locked" })).toMatchObject({ code: "rate_limited" });
+    await withRole(db, "authenticated", a.userId, (tx) => tx.query(`select public.unlock_staff($1)`, [alex().id]));
+    expect((await collect(alex(), phone(), { source: "src:locked" })).ok).toBe(true);
+    const log = await db.query<{ n: number }>(`select count(*)::int n from public.audit_log where action = 'staff_unlocked' and subject_id = $1`, [alex().id]);
+    expect(log.rows[0]!.n).toBe(1);
+  });
+
+  it("successful sign-ins do not count against the limit", async () => {
     for (let i = 0; i < 8; i++) {
       expect((await act(db, { pin: alex().pin, facilityId: a.facilityId, qr: phone().qr, source: "src:busy" })).ok).toBe(true);
     }
@@ -268,7 +302,7 @@ describe("public asset info (shown before any PIN)", () => {
   it("exposes only the asset name and facility, never status or holder", async () => {
     await collect(alex(), phone());
     const r = await info(phone().qr);
-    expect(Object.keys(r).sort()).toEqual(["asset_name", "facility_id", "facility_name", "ok", "timezone"]);
+    expect(Object.keys(r).sort()).toEqual(["asset_name", "facility_id", "facility_name", "ok", "org_id", "timezone"]);
     expect(JSON.stringify(r)).not.toContain(alex().name);
     expect(r).toMatchObject({ ok: true, asset_name: "Phone A", facility_name: "Facility A" });
   });
@@ -330,16 +364,18 @@ describe("kiosk", () => {
     expect(col).toMatchObject({ ok: true, action: "collect" });
     const ret = await act(db, { action: "return", pin: alex().pin, facilityId: a.facilityId, kioskId: kiosk, assetId: phone().id });
     expect(ret.ok).toBe(true);
-    const ev = await db.query<{ kiosk_id: string }>(`select kiosk_id from public.asset_events where asset_id = $1 and type = 'collected'`, [radio().id]);
-    expect(ev.rows[0]!.kiosk_id).toBe(kiosk);
+    // a collection made at the tablet records WHICH tablet (no ORDER BY reliance: row order is not guaranteed)
+    const ev = await db.query<{ n: number }>(`select count(*)::int n from public.asset_events where asset_id = $1 and type = 'collected' and kiosk_id = $2`, [radio().id, kiosk]);
+    expect(ev.rows[0]!.n).toBeGreaterThanOrEqual(1);
   });
 
-  it("kiosk PIN failures are rate limited per kiosk and ignore a client-supplied source", async () => {
+  it("tablet failures are limited per person, ignore a client-supplied source, and never lock the tablet for others", async () => {
     for (let i = 0; i < 5; i++) {
-      await act(db, { pin: `10000${i}`, facilityId: a.facilityId, kioskId: kiosk, source: `spoof-${i}` });
+      await act(db, { pin: `10000${i}`, ref: alex().ref, facilityId: a.facilityId, kioskId: kiosk, source: `spoof-${i}` });
     }
     expect(await act(db, { pin: alex().pin, facilityId: a.facilityId, kioskId: kiosk, source: "fresh" }))
       .toMatchObject({ ok: false, code: "rate_limited" });
+    expect((await act(db, { pin: sam().pin, facilityId: a.facilityId, kioskId: kiosk })).ok).toBe(true);   // the next person is fine
   });
 
   it("a kiosk cannot touch another facility's assets", async () => {
@@ -408,7 +444,7 @@ describe("manager asset actions", () => {
     expect(ev.rows[0]).toEqual({ staff_id: sam().id, by: true });
   });
 
-  it("create, edit and PIN reset are validated and audited; duplicate PINs are refused", async () => {
+  it("create, edit and setup-code reissue are validated and audited; duplicate Employee IDs are refused", async () => {
     await mgr(async (q) => {
       const created = (await q<{ r: { id: string; short_code: string } }>(`select public.create_asset($1, ' New tablet ', ' Tablet ') as r`, [a.facilityId]))[0]!.r;
       expect(created.short_code).toMatch(/^[A-HJ-NP-Z2-9]{6}$/);
@@ -419,18 +455,18 @@ describe("manager asset actions", () => {
       expect(types).toEqual(["created", "updated"]);
     });
     await expect(mgr(async (q) => {
-      await q(`select public.create_staff($1, 'Dup', $2)`, [a.facilityId, alex().hash]);
-    })).rejects.toThrow(/duplicate key|unique/i);
-    // PIN reset: old PIN dies, new one works
-    const newHash = "f".repeat(64);
-    await mgr(async (q) => { await q(`select public.set_staff_pin($1, $2)`, [alex().id, newHash]); });
+      await q(`select public.create_staff($1, 'Dup', $2, $3)`, [a.facilityId, alex().ref.toUpperCase(), "e".repeat(64)]);
+    })).rejects.toThrow(/duplicate key|unique/i);   // an Employee ID is unique per organisation, whatever the letter case
+    // Issuing a setup code ends the old PIN immediately
+    await mgr(async (q) => { await q(`select public.issue_setup_code($1, null, $2)`, [alex().id, "f".repeat(64)]); });
     expect(await collect(alex(), phone())).toMatchObject({ ok: false, code: "invalid_pin" });
-    await mgr(async (q) => { await q(`select public.set_staff_pin($1, $2)`, [alex().id, alex().hash]); });
+    await db.query(`update public.people set pin_hash = $1, credential_state = 'active', setup_hash = null, setup_expires_at = null
+                      where id = (select person_id from public.staff where id = $2)`, [alex().hash, alex().id]);
     expect((await collect(alex(), phone())).ok).toBe(true);
   });
 
   it("invalid input is rejected by the database", async () => {
-    await expect(mgr(async (q) => { await q(`select public.create_staff($1, 'Bad', 'not-a-hash')`, [a.facilityId]); })).rejects.toThrow();
+    await expect(mgr(async (q) => { await q(`select public.create_staff($1, 'Bad', 'ok-ref', 'not-a-hash')`, [a.facilityId]); })).rejects.toThrow();
     await expect(withRole(db, "authenticated", "dddddddd-0000-4000-8000-00000000000d", async () => {})).resolves.toBeUndefined();
     await db.query(`insert into auth.users (id, email) values ('dddddddd-0000-4000-8000-00000000000d', 'd@example.test') on conflict do nothing`);
     await expect(withRole(db, "authenticated", "dddddddd-0000-4000-8000-00000000000d", (tx) =>

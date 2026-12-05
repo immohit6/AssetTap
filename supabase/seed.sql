@@ -1,8 +1,21 @@
 -- AssetTap LOCAL DEVELOPMENT seed. Fictional data only. NEVER run this against a real environment.
 --
 -- Demo manager login:  manager@wattle.example / demo-password-123
--- Demo staff PINs (only valid when your .env has PIN_PEPPER=dev-only-pepper-not-a-secret):
---   Alex Demo 111111, Sam Sample 222222, Jo Placeholder 333333
+-- Demo staff sign-ins (Employee ID + PIN; only valid when your .env has PIN_PEPPER=dev-only-pepper-not-a-secret):
+--   alex-demo / 111111, sam-sample / 222222, jo-placeholder / 333333
+
+-- SAFETY GUARD (audit finding S-9): this script creates a known demo login and uses a development pepper.
+-- It refuses to run unless you opt in explicitly AND the database holds no real organisations.
+--   psql ... -c "set assettap.allow_seed = 'yes'" -f supabase/seed.sql      (or PGOPTIONS="-c assettap.allow_seed=yes")
+do $$
+begin
+  if coalesce(current_setting('assettap.allow_seed', true), '') <> 'yes' then
+    raise exception 'Refusing to seed: this script creates a known demo login and uses a development pepper. Run it only on a disposable local database, with assettap.allow_seed set to yes.';
+  end if;
+  if exists (select 1 from public.organizations where id <> '00000000-0000-4000-8000-0000000000a1') then
+    raise exception 'Refusing to seed: this database already contains real organisations.';
+  end if;
+end $$;
 
 do $$
 declare
@@ -31,11 +44,14 @@ begin
   insert into public.facilities (id, org_id, name, timezone, overdue_hours)
     values (v_fac, v_org, 'Wattle House', 'Australia/Melbourne', 12) on conflict do nothing;
 
-  insert into public.staff (org_id, facility_id, display_name, pin_hash) values
-    (v_org, v_fac, 'Alex Demo',        encode(extensions.hmac(v_fac::text || ':111111', v_pepper, 'sha256'), 'hex')),
-    (v_org, v_fac, 'Sam Sample',       encode(extensions.hmac(v_fac::text || ':222222', v_pepper, 'sha256'), 'hex')),
-    (v_org, v_fac, 'Jo Placeholder',   encode(extensions.hmac(v_fac::text || ':333333', v_pepper, 'sha256'), 'hex'))
-  on conflict do nothing;
+  with d(ref, pin, name) as (values ('alex-demo', '111111', 'Alex Demo'), ('sam-sample', '222222', 'Sam Sample'), ('jo-placeholder', '333333', 'Jo Placeholder')),
+  p as (
+    insert into public.people (org_id, employee_ref, credential_state, pin_hash, pin_set_at)
+    select v_org, d.ref, 'active', encode(extensions.hmac('pin:v1:' || v_org::text || ':' || d.ref || ':' || d.pin, v_pepper, 'sha256'), 'hex'), now() from d
+    on conflict do nothing
+    returning id, employee_ref)
+  insert into public.staff (org_id, facility_id, display_name, person_id)
+  select v_org, v_fac, d.name, p.id from p join d on d.ref = p.employee_ref;
 
   insert into public.assets (org_id, facility_id, name, category, short_code, qr_token) values
     (v_org, v_fac, 'Ward phone 1',        'Phone',         'WPH001', public._new_qr_token()),

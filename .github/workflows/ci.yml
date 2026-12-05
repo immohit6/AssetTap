@@ -24,15 +24,32 @@ jobs:
       # Real-Postgres concurrency suite (throw-away database inside the service container).
       TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
           cache: npm
       - run: npm ci
+      - name: Migrations are additive and existing ones are untouched
+        env:
+          MIGRATION_BASE_REF: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || '' }}
+        run: node scripts/migration-lint.mjs
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+      - name: Browser and accessibility tests (real build, real Postgres)
+        run: |
+          npx playwright install --with-deps chromium
+          E2E_DATABASE_URL="$TEST_DATABASE_URL" npm run test:e2e
+      - name: Keep the browser test report if it failed
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: playwright-report
+          path: playwright-report
+          retention-days: 7
       - name: Dependency audit (high and critical only)
         run: npm audit --audit-level=high

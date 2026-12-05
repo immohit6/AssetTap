@@ -1,0 +1,50 @@
+import { formatInTimeZone } from "@/lib/time";
+
+export type NotificationKind = "overdue_manager" | "overdue_owner" | "fault" | "maintenance_due" | "missing_auto";
+export interface Message { to: string; subject: string; text: string }
+export interface QueuedNotification { id: string; kind: NotificationKind; recipient_email: string; payload: Record<string, unknown>; attempts: number }
+
+/** Plain text only. Control characters are removed from anything a person typed (asset names) so a subject can never be split or forged. */
+const clean = (v: unknown, max = 120) => String(v ?? "").replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
+const when = (iso: unknown, tz: string) => { try { return formatInTimeZone(String(iso), tz); } catch { return clean(iso); } };
+const hoursText = (min: number) => (min >= 120 ? `${Math.floor(min / 60)} hours` : `${Math.max(min, 0)} minutes`);
+
+/** The e-mail for one queued notification. No staff names, notes or PINs are ever in the payload, so none can be in the mail. */
+export function renderNotification(n: QueuedNotification, appUrl: string): Message {
+  const p = n.payload;
+  const tz = clean(p.timezone, 60) || "UTC";
+  const asset = clean(p.asset_name, 120) || "An item";
+  const facility = clean(p.facility_name, 120);
+  const link = typeof p.asset_id === "string" && /^[0-9a-f-]{36}$/.test(p.asset_id) ? `${appUrl}/manage/assets/${p.asset_id}` : `${appUrl}/manage`;
+  const footer = "\n\nYou get this because you manage equipment at this facility. To stop these emails, change your alert settings under Settings in AssetTap.";
+  if (n.kind === "fault") {
+    return {
+      to: n.recipient_email,
+      subject: `Fault reported: ${asset}`,
+      text: `A fault was reported on ${asset}${facility ? ` at ${facility}` : ""} (${when(p.reported_at, tz)}).\n\nSee it here: ${link}${footer}`,
+    };
+  }
+  if (n.kind === "missing_auto") {
+    const days = Number(p.days ?? 0);
+    return {
+      to: n.recipient_email,
+      subject: `Marked missing: ${asset}`,
+      text: `${asset}${facility ? ` at ${facility}` : ""} was due back at ${when(p.due_at, tz)} and had still not been returned ${days} ${days === 1 ? "day" : "days"} later, so AssetTap marked it missing. Staff can no longer collect it.\n\nIf it turns up, record it as found here: ${link}${footer}`,
+    };
+  }
+  if (n.kind === "maintenance_due") {
+    const plan = clean(p.plan_title, 80) || "An inspection";
+    return {
+      to: n.recipient_email,
+      subject: `Inspection due: ${asset}`,
+      text: `"${plan}" for ${asset}${facility ? ` at ${facility}` : ""} was due at ${when(p.due_at, tz)}.\n\nRecord it here: ${appUrl}/manage/maintenance${footer}`,
+    };
+  }
+  const minutes = Number(p.minutes_overdue ?? 0);
+  const escalated = n.kind === "overdue_owner";
+  return {
+    to: n.recipient_email,
+    subject: `${escalated ? "Still not returned" : "Overdue"}: ${asset}`,
+    text: `${asset}${facility ? ` at ${facility}` : ""} was due back at ${when(p.due_at, tz)} and is now ${hoursText(minutes)} overdue.${escalated ? "\n\nIt has not been returned since the first alert, so this reminder is going to the owners." : ""}\n\nSee it here: ${link}${footer}`,
+  };
+}

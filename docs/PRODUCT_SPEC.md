@@ -1,3 +1,5 @@
+> **HISTORICAL.** This is the original pilot MVP specification (1 Dec 2026). It is kept for context and is **no longer the source of requirements**. Several decisions below were later changed: the "no Stripe / no platform dashboard / no notifications / no transfers / no multi-facility" scope (D-001) and the "staff log in with a PIN" model (D-007, D-009) are superseded. Current plan: `docs/MASTER_ROADMAP.md`. Current decisions: `docs/DECISION_LOG.md`.
+
 # AssetTap: Product spec (Pilot MVP)
 
 AssetTap is a B2B SaaS that tracks who has which piece of shared workplace equipment (phones, walkie-talkies, keys, tablets) across shifts. First market: Australian residential aged care.

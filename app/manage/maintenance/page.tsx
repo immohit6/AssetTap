@@ -1,0 +1,145 @@
+import type { Metadata } from "next";
+import { Flash } from "@/components/Flash";
+import { SubmitButton } from "@/components/SubmitButton";
+import { Alert, Badge, Card, EmptyState, PageHeader, type Tone } from "@/components/ui";
+import { redirect } from "next/navigation";
+import { getJobsContext } from "@/lib/auth";
+import { DUE_LABEL, dueStatus, sortPlans, type DueStatus, type PlanRow } from "@/lib/maintenance";
+import { formatInTimeZone } from "@/lib/time";
+import { createPlanAction, recordInspectionAction, redactNoteAction, setPlanActiveAction } from "../actions";
+
+export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Inspections" };
+
+const TONE: Record<DueStatus, Tone> = { overdue: "danger", soon: "warning", ok: "success", paused: "neutral" };
+
+export default async function MaintenancePage({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string }> }) {
+  const sp = await searchParams;
+  const { supabase, facility, can } = await getJobsContext();
+  if (!can("view") && !can("manage_jobs")) redirect("/manage/jobs");
+  const canEdit = can("manage_assets") || can("manage_jobs");
+  const [plansRes, assetsRes, recordsRes] = await Promise.all([
+    supabase.from("maintenance_plans").select("id, asset_id, title, interval_days, checklist, block_collect, active, next_due_at, last_done_at").eq("facility_id", facility.id),
+    supabase.from("assets").select("id, name, category, status").eq("facility_id", facility.id).neq("status", "retired").order("name").limit(500),
+    supabase.from("maintenance_records").select("id, plan_id, asset_id, result, note, done_at").eq("facility_id", facility.id).order("done_at", { ascending: false }).limit(15),
+  ]);
+  const assets = assetsRes.data ?? [];
+  const nameOf = new Map(assets.map((a) => [a.id as string, String(a.name)]));
+  const plans = sortPlans((plansRes.data ?? []) as PlanRow[]);
+  const titleOf = new Map(plans.map((p) => [p.id, p.title]));
+  const overdue = plans.filter((p) => dueStatus(p) === "overdue").length;
+  const loadFailed = Boolean(plansRes.error || assetsRes.error);
+
+  return (
+    <>
+      <PageHeader title="Inspections" intro={`Regular checks for equipment at ${facility.name}, such as a monthly battery test. Times are in ${facility.timezone}.`} />
+      <Flash ok={sp.ok} error={sp.error} />
+      {loadFailed && <Alert tone="danger" className="mb-4">The inspections could not be loaded. Please refresh.</Alert>}
+      {overdue > 0 && <Alert tone="warning" className="mb-4"><strong>{overdue} {overdue === 1 ? "inspection is" : "inspections are"} overdue.</strong> Items set to block collection cannot be collected until the inspection is recorded.</Alert>}
+      {!canEdit && <Alert tone="info" className="mb-4">Your role can see inspections but not add or record them.</Alert>}
+
+      <div className="space-y-4">
+        {plans.length === 0 ? (
+          <EmptyState title="No inspections yet">Add one below. For example, “Battery check” every 30 days for a radio.</EmptyState>
+        ) : plans.map((p) => {
+          const status = dueStatus(p);
+          return (
+            <Card key={p.id} as="article">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <h2 className="text-lg font-semibold">{p.title}</h2>
+                  <p className="text-slate-700">{nameOf.get(p.asset_id) ?? "Item"}: every {p.interval_days} {p.interval_days === 1 ? "day" : "days"}{p.block_collect ? ", blocks collection when overdue" : ""}</p>
+                </div>
+                <Badge tone={TONE[status]}>{DUE_LABEL[status]}</Badge>
+              </div>
+              <p className="mt-2 text-sm text-slate-700">
+                {p.active ? <>Next due {formatInTimeZone(p.next_due_at, facility.timezone)}. </> : null}
+                {p.last_done_at ? <>Last checked {formatInTimeZone(p.last_done_at, facility.timezone)}.</> : <>Not checked yet.</>}
+              </p>
+              {canEdit && (
+                <div className="mt-3 flex flex-wrap items-start gap-2">
+                  {p.active && (
+                    <details className="w-full rounded-lg border border-slate-300 p-3 sm:w-auto sm:min-w-[22rem]">
+                      <summary className="cursor-pointer font-semibold">Record an inspection</summary>
+                      <form action={recordInspectionAction} className="mt-3 space-y-3">
+                        <input type="hidden" name="planId" value={p.id} />
+                        <input type="hidden" name="count" value={p.checklist.length} />
+                        {p.checklist.length > 0 && (
+                          <fieldset className="space-y-1">
+                            <legend className="label">Checklist (tick each one that is OK)</legend>
+                            {p.checklist.map((item, i) => (
+                              <label key={i} className="flex items-start gap-2"><input type="checkbox" name={`tick${i}`} className="mt-1.5 h-4 w-4" /> <span>{item}</span></label>
+                            ))}
+                          </fieldset>
+                        )}
+                        <fieldset className="flex gap-4">
+                          <legend className="label">Result</legend>
+                          <label className="flex items-center gap-2"><input type="radio" name="result" value="pass" defaultChecked className="h-4 w-4" /> Pass</label>
+                          <label className="flex items-center gap-2"><input type="radio" name="result" value="fail" className="h-4 w-4" /> Fail (marks an available item faulty)</label>
+                        </fieldset>
+                        <div><label htmlFor={`note-${p.id}`} className="label">Note (optional, no resident details)</label>
+                          <input id={`note-${p.id}`} name="note" maxLength={200} className="field" /></div>
+                        <SubmitButton pendingText="Saving…">Save inspection</SubmitButton>
+                      </form>
+                    </details>
+                  )}
+                  <form action={setPlanActiveAction}>
+                    <input type="hidden" name="planId" value={p.id} />
+                    <input type="hidden" name="active" value={p.active ? "false" : "true"} />
+                    <button className="btn btn-secondary">{p.active ? "Pause" : "Resume"}</button>
+                  </form>
+                </div>
+              )}
+            </Card>
+          );
+        })}
+      </div>
+
+      {canEdit && (
+        <Card title="Add an inspection" className="mt-6">
+          <form action={createPlanAction} className="space-y-3">
+            <div className="grid gap-3 sm:grid-cols-3">
+              <div><label htmlFor="assetId" className="label">Item</label>
+                <select id="assetId" name="assetId" required className="field" defaultValue="">
+                  <option value="" disabled>Choose an item</option>
+                  {assets.map((a) => <option key={a.id as string} value={a.id as string}>{String(a.name)}{a.category ? ` (${String(a.category)})` : ""}</option>)}
+                </select></div>
+              <div><label htmlFor="title" className="label">Name of the check</label>
+                <input id="title" name="title" required maxLength={80} placeholder="Battery check" className="field" /></div>
+              <div><label htmlFor="days" className="label">Repeat every (days)</label>
+                <input id="days" name="days" type="number" min={1} max={730} required defaultValue={30} className="field" /></div>
+            </div>
+            <div><label htmlFor="checklist" className="label">Checklist (optional, one item per line, up to 20)</label>
+              <textarea id="checklist" name="checklist" rows={4} className="field" placeholder={"Battery holds charge\nScreen is clean and undamaged"} /></div>
+            <label className="flex items-start gap-2"><input type="checkbox" name="block" className="mt-1.5 h-4 w-4" />
+              <span><strong>Stop staff collecting this item when the check is overdue.</strong> They are told to see a manager. Returns and hand-overs always work.</span></label>
+            <SubmitButton pendingText="Adding…">Add inspection</SubmitButton>
+          </form>
+        </Card>
+      )}
+
+      <Card title="Recent inspections" className="mt-6">
+        {(recordsRes.data ?? []).length === 0 ? <p className="text-slate-700">Nothing recorded yet.</p> : (
+          <div className="overflow-x-auto"><table className="w-full min-w-[24rem] text-left text-sm">
+            <caption className="sr-only">Recent inspections</caption>
+            <thead className="bg-slate-100"><tr><th scope="col" className="p-2">When</th><th scope="col" className="p-2">Item</th><th scope="col" className="p-2">Check</th><th scope="col" className="p-2">Result</th><th scope="col" className="p-2">Note</th></tr></thead>
+            <tbody className="divide-y divide-slate-200">
+              {(recordsRes.data ?? []).map((r) => (
+                <tr key={r.id as string}>
+                  <td className="p-2 whitespace-nowrap">{formatInTimeZone(String(r.done_at), facility.timezone)}</td>
+                  <td className="p-2">{nameOf.get(r.asset_id as string) ?? "Item"}</td>
+                  <td className="p-2">{titleOf.get(r.plan_id as string) ?? "Inspection"}</td>
+                  <td className="p-2"><Badge tone={r.result === "pass" ? "success" : "danger"}>{r.result === "pass" ? "Passed" : "Failed"}</Badge></td>
+                  <td className="p-2">{r.note ? String(r.note) : "–"}
+                    {r.note && r.note !== "Note removed for privacy" ? (
+                      <form action={redactNoteAction} className="mt-1"><input type="hidden" name="id" value={r.id as string} /><input type="hidden" name="kind" value="inspection" /><input type="hidden" name="return" value="/manage/maintenance" />
+                        <button className="font-semibold text-red-800 underline">Remove note<span className="sr-only"> on {nameOf.get(r.asset_id as string) ?? "item"}</span></button></form>) : null}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table></div>
+        )}
+      </Card>
+    </>
+  );
+}
