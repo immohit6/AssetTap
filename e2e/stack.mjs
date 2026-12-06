@@ -154,6 +154,21 @@ const server = http.createServer(async (req, res) => {
       await pool.query(`insert into public.staff_job_roles (org_id, staff_id, role_id, assignment) select $1, s.id, $3, 'primary' from public.staff s join public.people pe on pe.id = s.person_id where pe.org_id = $1 and pe.employee_ref = $2`, [orgId, who.ref, pca]);
       return send(res, 200, { ok: true, ref: who.ref, pin: "739154", phone: asset });
     }
+    if (req.method === "POST" && url.pathname === "/__shifts") {
+      // Two shifts overlapping right now (a handover), under the end-of-shift rule. `off` goes back to the hours rule.
+      const { off } = JSON.parse((await readBody(req)) || "{}");
+      if (off) {
+        await pool.query(`delete from public.shifts where facility_id = $1`, [facilityId]);
+        await pool.query(`update public.facilities set due_rule = 'hours' where id = $1`, [facilityId]);
+        return send(res, 200, { ok: true });
+      }
+      const local = (min) => new Intl.DateTimeFormat("en-GB", { timeZone: "Australia/Melbourne", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(Date.now() + min * 60000));
+      await pool.query(`delete from public.shifts where facility_id = $1`, [facilityId]);
+      await pool.query(`insert into public.shifts (org_id, facility_id, name, starts_at, ends_at) values ($1, $2, 'Outgoing', $3, $4), ($1, $2, 'Incoming', $5, $6)`,
+        [orgId, facilityId, local(-120), local(30), local(-5), local(480)]);
+      await pool.query(`update public.facilities set due_rule = 'end_of_shift' where id = $1`, [facilityId]);
+      return send(res, 200, { ok: true, outgoingEnds: local(30), incomingEnds: local(480) });
+    }
     if (req.method === "POST" && url.pathname === "/__badge") {
       // Switch badge sign-in on for the facility and (optionally) give a person a badge. `badge` must already be normalised (upper-case hex).
       const { who, badge } = JSON.parse((await readBody(req)) || "{}");

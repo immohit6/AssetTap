@@ -35,6 +35,8 @@ export default async function JobPage({ params, searchParams }: { params: Promis
   const isOpen = j.status === "open" || j.status === "received";
   const canWork = can("work_jobs");
   const canManage = can("manage_jobs");
+  // Opening the job counts as seeing its pop-up (for this person only).
+  if (canWork || canManage) await supabase.rpc("dismiss_job_notice", { p_job: id });
   const people = canManage && isOpen
     ? (((await supabase.rpc("job_assignees", { p_facility_id: facility.id })).data ?? []) as { user_id: string; label: string }[])
     : [];
