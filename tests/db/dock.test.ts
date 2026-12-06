@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { PGlite } from "@electric-sql/pglite";
 import { act, addStaffWithPin, buildFixtures, createDb, makeKiosk, withRole, type Fixtures, type Org } from "./helpers";
@@ -873,6 +874,179 @@ describe("dock models: DECT and Android are never mixed", () => {
   it("only managers with the right can set handset types", async () => {
     await expect(call(VIEWER, `public.dock_phone_set_type($1, 'dect')`, [phones.dm1!.id])).rejects.toThrow(/not authorised/i);
     await expect(call(f.b.userId, `public.dock_phone_set_type($1, 'dect')`, [phones.dm1!.id])).rejects.toThrow(/not authorised/i);
+  });
+});
+
+describe("controller identity: authenticated, bound to one dock, single-use unlock commands (simulated hardware)", () => {
+  const sha = (s: string) => createHash("sha256").update(s).digest("hex");
+  type Ctl = { id: string; secret: string; n: number };
+  const ctls: Record<string, Ctl> = {};
+  const dockIds: Record<string, string> = {};
+  const dev = (sql: string, p: unknown[]) => svc((q) => q(`select ${sql} as r`, p)).then((r) => r[0]!.r as Row);
+  const ctl = (k: string, secret?: string, counter?: number) => {
+    const c = ctls[k]!;
+    return { id: c.id, hash: sha(secret ?? c.secret), n: counter ?? ++c.n };
+  };
+  const authorise = (k: string, reservation: string, o: { kioskId?: string; ttl?: number; secret?: string; counter?: number } = {}) => {
+    const c = ctl(k, o.secret, o.counter);
+    return dev(`public.dock_ctl_authorise_unlock($1, $2, $3, $4, $5, $6)`, [c.id, c.hash, c.n, reservation, o.kioskId ?? kiosk, o.ttl ?? 20]);
+  };
+  const event = (k: string, command: string, type: string) => {
+    const c = ctl(k);
+    return dev(`public.dock_ctl_event($1, $2, $3, $4, $5)`, [c.id, c.hash, c.n, command, type]);
+  };
+  const confirmCollect = (k: string, command: string) => { const c = ctl(k); return dev(`public.dock_ctl_confirm_collection($1, $2, $3, $4)`, [c.id, c.hash, c.n, command]); };
+  const confirmReturn = (k: string, asset: string, identity: string | null, presence: boolean) => {
+    const c = ctl(k);
+    return dev(`public.dock_ctl_confirm_return($1, $2, $3, $4, $5, $6)`, [c.id, c.hash, c.n, asset, identity, presence]);
+  };
+  const reserveFor = async (who: string, p: string) => {
+    await clearClaims();
+    const r = await reserve(who);
+    expect(r.ok, JSON.stringify(r)).toBe(true);
+    expect(phoneOf(r)).toBe(phones[p]!.id);
+    return ((r.reservation as Row | undefined)?.id ?? r.reservation_id) as string;
+  };
+
+  beforeAll(async () => {
+    await returnAllHeld();
+    for (const k of ["d1", "d2"]) {
+      dockIds[k] = (await call(OWNER(), `public.dock_create($1, $2, 4)`, [dock.facilityId, `Ctl dock ${k}`])).id as string;
+    }
+    await phone("cp1"); await phone("cp2"); await phone("cp3");
+    await person("cpa", ["pca"]); await person("cpb", ["pca"]);
+    await allocate("cp1", "dedicated", { staff: ["cpa"] });
+    await allocate("cp2", "dedicated", { staff: ["cpb"] });
+    await call(OWNER(), `public.dock_assign_bay($1, 1, $2)`, [dockIds.d1, phones.cp1!.id]);
+    await call(OWNER(), `public.dock_assign_bay($1, 1, $2)`, [dockIds.d2, phones.cp2!.id]);
+  });
+
+  it("only owners and granted facility managers register controllers; the secret is shown once and only its hash is kept", async () => {
+    await expect(call(COORD, `public.dock_controller_register($1, 'x')`, [dockIds.d1])).rejects.toThrow(/not authorised/i);
+    await expect(call(f.b.userId, `public.dock_controller_register($1, 'x')`, [dockIds.d1])).rejects.toThrow(/not authorised/i);
+    for (const k of ["d1", "d2"]) {
+      const r = await call(k === "d1" ? OWNER() : FM, `public.dock_controller_register($1, $2)`, [dockIds[k], `Controller ${k}`]);
+      expect(r.ok).toBe(true);
+      ctls[k] = { id: r.id as string, secret: r.secret as string, n: 0 };
+      const row = (await db.query<Row>(`select secret_hash from public.dock_controllers where id = $1`, [r.id])).rows[0]!;
+      expect(row.secret_hash).toBe(sha(r.secret as string));
+      expect(row.secret_hash).not.toBe(r.secret);
+    }
+    await expect(call(OWNER(), `public.dock_controller_register($1, 'again')`, [dockIds.d1])).rejects.toThrow(/already has a controller/);
+  });
+
+  it("tables are closed to every app role", async () => {
+    for (const role of ["anon", "authenticated", "service_role"] as const)
+      await expect(withRole(db, role, role === "authenticated" ? OWNER() : null, (tx) => tx.query(`select secret_hash from public.dock_controllers`))).rejects.toThrow();
+  });
+
+  it("a wrong secret, an unknown controller and a replayed counter are all refused", async () => {
+    const rid = await reserveFor("cpa", "cp1");
+    expect((await authorise("d1", rid, { secret: "not-the-secret" })).code).toBe("device_not_authorised");
+    const unknown = await dev(`public.dock_ctl_authorise_unlock($1, $2, 1, $3, $4, 20)`, [crypto.randomUUID(), sha("x"), rid, kiosk]);
+    expect(unknown.code).toBe("device_not_authorised");
+    const good = await authorise("d1", rid, { counter: 500 });
+    expect(good.ok, JSON.stringify(good)).toBe(true);
+    ctls.d1!.n = 500;
+    // the identical message again (same counter) is a replay
+    expect((await authorise("d1", rid, { counter: 500 })).code).toBe("device_not_authorised");
+    expect((await authorise("d1", rid, { counter: 3 })).code).toBe("device_not_authorised");
+  });
+
+  it("a controller cannot act for another dock's phone, another facility's reservation or an unknown command", async () => {
+    const rid = await reserveFor("cpb", "cp2");          // phone sits in dock d2
+    expect((await authorise("d1", rid)).code).toBe("wrong_controller");
+    const ok = await authorise("d2", rid);
+    expect(ok.ok, JSON.stringify(ok)).toBe(true);
+    // d1's controller cannot report on d2's command, nor confirm it
+    expect((await event("d1", ok.command_id as string, "unlocked")).code).toBe("wrong_controller");
+    expect((await confirmCollect("d1", ok.command_id as string)).code).toBe("wrong_controller");
+    expect((await event("d2", crypto.randomUUID(), "unlocked")).code).toBe("wrong_controller");
+    // a different facility's kiosk cannot be used to unlock this reservation
+    expect((await authorise("d2", rid, { kioskId: otherKiosk })).ok).toBe(false);
+  });
+
+  it("full flow: command → unlocked → removed → confirm gives custody exactly once; replays change nothing", async () => {
+    await returnAllHeld();
+    const rid = await reserveFor("cpa", "cp1");
+    const a = await authorise("d1", rid);
+    expect(a.ok, JSON.stringify(a)).toBe(true);
+    const cmd = a.command_id as string;
+    // events cannot run ahead of the unlock
+    expect((await event("d1", cmd, "removed")).code).toBe("out_of_order");
+    expect((await confirmCollect("d1", cmd)).code).toBe("removal_not_verified");
+    expect((await event("d1", cmd, "unlocked")).ok).toBe(true);
+    expect((await event("d1", cmd, "unlocked")).duplicate).toBe(true);     // delayed duplicate is harmless
+    expect((await confirmCollect("d1", cmd)).code).toBe("removal_not_verified");
+    expect((await event("d1", cmd, "removed")).ok).toBe(true);
+    expect((await confirmCollect("d1", cmd)).ok).toBe(true);
+    expect((await confirmCollect("d1", cmd)).ok).toBe(true);               // idempotent
+    expect((await db.query<Row>(`select count(*)::int n from public.custody where asset_id = $1 and returned_at is null`, [phones.cp1!.id])).rows[0]!.n).toBe(1);
+    // a stale command cannot unlock again
+    expect((await event("d1", cmd, "unlocked")).duplicate).toBe(true);
+  });
+
+  it("an unlock command is short-lived: an expired one is refused", async () => {
+    await returnAllHeld();
+    const rid = await reserveFor("cpa", "cp1");
+    expect((await authorise("d1", rid, { ttl: 2 })).code).toBe("bad_request");
+    expect((await authorise("d1", rid, { ttl: 600 })).code).toBe("bad_request");
+    const a = await authorise("d1", rid, { ttl: 5 });
+    expect(a.ok, JSON.stringify(a)).toBe(true);
+    await db.exec(`set session_replication_role = replica;
+      update public.dock_unlock_commands set issued_at = now() - interval '1 minute', expires_at = now() - interval '55 seconds' where id = '${a.command_id}';
+      set session_replication_role = origin;`);
+    expect((await event("d1", a.command_id as string, "unlocked")).code).toBe("command_expired");
+  });
+
+  it("a command row cannot be altered or deleted, only marked used once", async () => {
+    await expect(db.exec(`update public.dock_unlock_commands set expires_at = expires_at + interval '1 hour'`)).rejects.toThrow(/only be marked used/);
+    await expect(db.exec(`delete from public.dock_unlock_commands`)).rejects.toThrow();
+  });
+
+  it("the older hardware-neutral functions refuse to act for a controlled dock", async () => {
+    await returnAllHeld();
+    const rid = await reserveFor("cpa", "cp1");
+    expect((await dev(`public.dock_authorise_unlock($1, $2)`, [rid, kiosk])).code).toBe("controller_required");
+    expect((await dev(`public.dock_record_device_event($1, 'unlocked', 'x')`, [rid])).code).toBe("controller_required");
+    expect((await dev(`public.dock_confirm_collection($1, 'x')`, [rid])).code).toBe("controller_required");
+    expect((await dev(`public.dock_confirm_return($1, 'x', $2, true)`, [phones.cp1!.id, phones.cp1!.qr])).code).toBe("controller_required");
+  });
+
+  it("return through a controller: right dock only, identity and presence both required", async () => {
+    await returnAllHeld();
+    const rid = await reserveFor("cpa", "cp1");
+    const a = await authorise("d1", rid);
+    await event("d1", a.command_id as string, "unlocked"); await event("d1", a.command_id as string, "removed"); await confirmCollect("d1", a.command_id as string);
+    expect((await confirmReturn("d2", phones.cp1!.id, phones.cp1!.qr, true)).code).toBe("wrong_controller");
+    expect((await confirmReturn("d1", phones.cp1!.id, phones.cp1!.qr, false)).ok).toBe(false);
+    expect((await confirmReturn("d1", phones.cp1!.id, phones.cp2!.qr, true)).ok).toBe(false);
+    expect((await confirmReturn("d1", phones.cp1!.id, null, true)).ok).toBe(false);
+    expect((await confirmReturn("d1", phones.cp1!.id, phones.cp1!.qr, true)).ok).toBe(true);
+  });
+
+  it("state reports must come from the phone's own controller", async () => {
+    const c = ctl("d2");
+    expect((await dev(`public.dock_ctl_report_state($1, $2, $3, $4, '{"battery_pct": 70}'::jsonb)`, [c.id, c.hash, c.n, phones.cp1!.id])).code).toBe("wrong_controller");
+    const c2 = ctl("d2");
+    expect((await dev(`public.dock_ctl_report_state($1, $2, $3, $4, '{"battery_pct": 70}'::jsonb)`, [c2.id, c2.hash, c2.n, phones.cp2!.id])).ok).toBe(true);
+  });
+
+  it("revoking a controller stops it at once and voids its unused commands; a new one can then be registered", async () => {
+    await returnAllHeld();
+    const rid = await reserveFor("cpb", "cp2");
+    const a = await authorise("d2", rid);
+    expect(a.ok).toBe(true);
+    await expect(call(COORD, `public.dock_controller_revoke($1, 'x')`, [ctls.d2!.id])).rejects.toThrow(/not authorised/i);
+    expect((await call(FM, `public.dock_controller_revoke($1, 'Lost in transit')`, [ctls.d2!.id])).ok).toBe(true);
+    expect((await event("d2", a.command_id as string, "unlocked")).code).toBe("device_not_authorised");
+    expect((await authorise("d2", rid)).code).toBe("device_not_authorised");
+    await expect(call(FM, `public.dock_controller_revoke($1, 'again')`, [ctls.d2!.id])).rejects.toThrow(/already revoked/);
+    const fresh = await call(OWNER(), `public.dock_controller_register($1, 'Replacement')`, [dockIds.d2]);
+    expect(fresh.ok).toBe(true);
+    // the old secret does not work on the new controller
+    const oldOnNew = await dev(`public.dock_ctl_authorise_unlock($1, $2, 9, $3, $4, 20)`, [fresh.id, sha(ctls.d2!.secret), rid, kiosk]);
+    expect(oldOnNew.code).toBe("device_not_authorised");
   });
 });
 
