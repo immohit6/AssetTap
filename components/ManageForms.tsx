@@ -14,17 +14,24 @@ export function Feedback({ state }: { state: FormState }) {
     <>
       <p role="alert" aria-live="polite" className="min-h-5 font-medium text-red-700">{state.error ?? ""}</p>
       {state.message && <p role="status" className="font-medium text-emerald-800">{state.message}</p>}
-      {state.secret && <SecretBox label={state.secret.label} value={state.secret.value} />}
+      {state.secret && <SecretBox label={state.secret.label} value={state.secret.value} qrSvg={state.secret.qrSvg} />}
     </>
   );
 }
 
 /** Shown once, straight from the server response. Never stored or logged. */
-function SecretBox({ label, value }: { label: string; value: string }) {
+function SecretBox({ label, value, qrSvg }: { label: string; value: string; qrSvg?: string }) {
   const long = value.length > 12;
   return (
     <div role="status" className="rounded-lg border-2 border-amber-500 bg-amber-50 p-3">
       <p className="text-sm font-semibold text-amber-900">{label}. Shown once: copy it or write it down now.</p>
+      {qrSvg && (
+        <figure className="my-3 flex flex-col items-center gap-2">
+          {/* The SVG is generated on our server from our own link; it contains no user input. */}
+          <div className="h-56 w-56 rounded bg-white p-2" role="img" aria-label="QR code of the enrolment link" dangerouslySetInnerHTML={{ __html: qrSvg }} />
+          <figcaption className="text-sm text-slate-700">On the tablet, open the camera and scan this code, then tap &quot;Set up this tablet&quot;. It registers the tablet to this facility and then stops working.</figcaption>
+        </figure>
+      )}
       <p className={`mt-1 select-all break-all font-mono font-bold text-slate-900 ${long ? "text-sm" : "text-3xl tracking-widest"}`}>{value}</p>
     </div>
   );
@@ -108,7 +115,7 @@ export function ReissueKioskForm({ kioskId }: { kioskId: string }) {
   return (
     <form action={action} className="space-y-2">
       <input type="hidden" name="kioskId" value={kioskId} />
-      <SubmitButton className="btn btn-secondary min-h-10" pendingText="…">New enrolment link</SubmitButton>
+      <SubmitButton className="btn btn-secondary min-h-10" pendingText="…">New link and QR code</SubmitButton>
       <Feedback state={state} />
     </form>
   );

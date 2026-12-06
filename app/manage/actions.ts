@@ -1,4 +1,5 @@
 "use server";
+import QRCode from "qrcode";
 import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
@@ -160,6 +161,13 @@ function enrolLink(token: string) {
   return `${serverEnv().APP_URL}/kiosk/enrol/${token}`;
 }
 
+/** The one-time enrolment link plus a QR code of it, so the tablet can simply scan it with its camera. */
+async function enrolSecret(label: string, token: string): Promise<NonNullable<FormState["secret"]>> {
+  const value = enrolLink(token);
+  const qrSvg = await QRCode.toString(value, { type: "svg", margin: 1, errorCorrectionLevel: "M" });
+  return { label, value, qrSvg };
+}
+
 export async function createKioskAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const parsed = kioskSchema.safeParse({ name: formData.get("name") });
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Enter a name." };
@@ -168,7 +176,7 @@ export async function createKioskAction(_prev: FormState, formData: FormData): P
   const { error } = await supabase.rpc("create_kiosk", { p_facility_id: facility.id, p_name: parsed.data.name, p_enrol_hash: sha256Hex(token) });
   if (error) return { error: friendlyDbError(error.message) };
   revalidatePath("/manage/kiosks");
-  return { ok: true, secret: { label: "One-time enrolment link (valid 24 hours)", value: enrolLink(token) } };
+  return { ok: true, secret: await enrolSecret("One-time enrolment link and QR code (valid 24 hours, works once)", token) };
 }
 
 export async function reissueKioskAction(_prev: FormState, formData: FormData): Promise<FormState> {
@@ -179,7 +187,7 @@ export async function reissueKioskAction(_prev: FormState, formData: FormData): 
   const { error } = await supabase.rpc("reissue_kiosk_enrolment", { p_kiosk_id: id.data, p_enrol_hash: sha256Hex(token) });
   if (error) return { error: friendlyDbError(error.message) };
   revalidatePath("/manage/kiosks");
-  return { ok: true, secret: { label: "New one-time enrolment link (valid 24 hours). The tablet stops working until it is used.", value: enrolLink(token) } };
+  return { ok: true, secret: await enrolSecret("New one-time enrolment link and QR code (valid 24 hours, works once). The old link no longer works, and the tablet stops working until this one is used", token) };
 }
 
 export async function revokeKioskAction(formData: FormData) {
