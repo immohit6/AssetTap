@@ -1,5 +1,8 @@
 > **Partly superseded.** The current, verified readiness checklist and findings register are in `docs/RELEASE_READINESS.md`; the plan is in `docs/MASTER_ROADMAP.md`. This page is kept for its plain-English product description and known-limits discussion.
 
+> **6 Dec 2026:** superseded for launch decisions by `docs/LAUNCH_READINESS.md` and `docs/LAUNCH_BLOCKERS.md`. Nothing here is a claim of compliance or certification.
+
+
 # Commercial readiness
 
 Honest status as of the security-hardening pass. "Done" means implemented and covered by automated tests unless

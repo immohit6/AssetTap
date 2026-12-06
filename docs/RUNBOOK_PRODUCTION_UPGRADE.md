@@ -2,7 +2,9 @@
 
 **Status: written and rehearsed, NOT yet carried out.** Nothing here changes production until you say "go" in the conversation (CLAUDE.md rule 6). Each part below is a separate approval, so you can stop after any of them.
 
-Plain-English summary: production is five migrations behind the code (twenty-three to apply). It holds almost nothing real: 1 organisation, 1 facility, 1 staff member, 6 assets, 6 history rows (checked 3 Dec 2026, read-only). That is why this is low risk, and why it is best done **now, before real customers exist**.
+**Update 6 Dec 2026: this runbook was written when 23-25 migrations were pending. The count is now 35 (production has the first 5 of 40; the newest is `20261231000800_dock_security_review`). The latest rehearsal (`scripts/rehearse-upgrade.mjs`, local) passes 56 of 56 checks. The release-gate wrapper is `PRODUCTION_RELEASE_PLAN.md`; where numbers below disagree, that file and `LAUNCH_READINESS.md` win.**
+
+Plain-English summary: production is five migrations behind the code (older text said twenty-three; it is now thirty-five). It holds almost nothing real: 1 organisation, 1 facility, 1 staff member, 6 assets, 6 history rows (checked 3 Dec 2026, read-only). That is why this is low risk, and why it is best done **now, before real customers exist**.
 
 ## What the rehearsal showed (`node scripts/rehearse-upgrade.mjs`, 3 Dec 2026)
 

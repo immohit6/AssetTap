@@ -1,5 +1,8 @@
 # Progress
 
+> **6 Dec 2026 status note.** `docs/LAUNCH_READINESS.md` is the single authoritative launch checklist and wins on status. Several rows below were written before staging caught up and still say "NOT applied to staging"; as of 6 Dec 2026 **staging has all 40 migrations (through `20261231000800`)** and production still has 5. Test counts here are historical; the latest are in LAUNCH_READINESS.
+
+
 Single source of truth for "what is done, what is next, what is blocked". Update at the end of every milestone. Plan: `docs/MASTER_ROADMAP.md`. Findings: `docs/RELEASE_READINESS.md`. Decisions: `docs/DECISION_LOG.md`.
 
 **Current position (2 Dec 2026):** Wave A (M1.3, M1.2, M1.4, M1.5) is complete in the repository on branch `dev/commercial-programme`. **Stopped for owner review**: nothing is merged, nothing deployed, and migration `20261203000100` IS applied to production (approved), but the app code that goes with Wave A is not merged or deployed. Wave B and later need approval (decision O-1).

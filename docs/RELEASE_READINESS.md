@@ -1,5 +1,8 @@
 # Release readiness
 
+> **6 Dec 2026:** superseded for launch decisions by `docs/LAUNCH_READINESS.md` (three separate gates). Counts in this file are historical.
+
+
 Honest status of testing and commercial readiness. Updated at the end of every milestone. "Verified" means I observed it directly (command output, database query, logs, or reading the code). Nothing here is assumed from documentation.
 
 ## 1. Test baseline (2 Dec 2026, `main` at `1b1cac1`, clean `npm ci`)

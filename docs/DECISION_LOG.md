@@ -141,3 +141,6 @@ Decisions: (1) **Closes the open item in D-048.** A per-facility switch `phones_
 
 Applied to **staging only**. Production is untouched.
 
+
+## D-050 (6 Dec 2026): secured docks stay secured; random-phone rule follows working capacity
+**Context.** Launch security review found three real defects: revoking a controller made secured phones look unsecured (re-opening QR collection), an RN with a leftover PCA role could get random phones, and generic docks could hold mixed handset types. **Decision.** A dock's secured status belongs to the dock (`docks.secured_at`, set on first controller registration), cleared only by the audited `dock_unsecure`. Random eligibility: a current acting responsibility decides, otherwise every current designation must be PCA. A generic dock holds one handset type. **Why.** Revocation is the moment an attacker or fault is most likely; failing open there is the wrong default. **Open.** The "acting up" reading needs the owner's confirmation. Migration `20261231000800`.
