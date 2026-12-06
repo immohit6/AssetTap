@@ -12,14 +12,15 @@ export default function PlanComparison({ contactEmail }: { contactEmail: string 
   const [catalogue, setCatalogue] = useState<PublicCatalogue | null>(null);
   const [loading, setLoading] = useState(true);
   useEffect(() => {
+    let disposed = false;
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 8000);
     void requestPublicCatalogue(controller.signal).then(data => {
-      if (!controller.signal.aborted) setCatalogue(data);
-      // Also finish loading on timeout; an unmounted component is harmless.
+      if (disposed) return;
+      setCatalogue(data);
       setLoading(false);
     }).finally(() => clearTimeout(timeout));
-    return () => { clearTimeout(timeout); controller.abort(); };
+    return () => { disposed = true; clearTimeout(timeout); controller.abort(); };
   }, []);
   if (loading) return <p role="status" style={{ marginTop: 24 }}>Loading current subscription plans…</p>;
   if (!catalogue) return (
