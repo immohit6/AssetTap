@@ -1,6 +1,6 @@
 import { formatInTimeZone } from "@/lib/time";
 
-export type NotificationKind = "overdue_manager" | "overdue_owner" | "fault" | "maintenance_due" | "missing_auto";
+export type NotificationKind = "overdue_manager" | "overdue_owner" | "fault" | "maintenance_due" | "missing_auto" | "guest_access_ended";
 export interface Message { to: string; subject: string; text: string }
 export interface QueuedNotification { id: string; kind: NotificationKind; recipient_email: string; payload: Record<string, unknown>; attempts: number }
 
@@ -9,7 +9,7 @@ const clean = (v: unknown, max = 120) => String(v ?? "").replace(/[\u0000-\u001f
 const when = (iso: unknown, tz: string) => { try { return formatInTimeZone(String(iso), tz); } catch { return clean(iso); } };
 const hoursText = (min: number) => (min >= 120 ? `${Math.floor(min / 60)} hours` : `${Math.max(min, 0)} minutes`);
 
-/** The e-mail for one queued notification. No staff names, notes or PINs are ever in the payload, so none can be in the mail. */
+/** The e-mail for one queued notification. No notes or PINs are ever in the payload. The one staff name is a guest's, in guest_access_ended, so the manager can act on it. */
 export function renderNotification(n: QueuedNotification, appUrl: string): Message {
   const p = n.payload;
   const tz = clean(p.timezone, 60) || "UTC";
@@ -30,6 +30,16 @@ export function renderNotification(n: QueuedNotification, appUrl: string): Messa
       to: n.recipient_email,
       subject: `Marked missing: ${asset}`,
       text: `${asset}${facility ? ` at ${facility}` : ""} was due back at ${when(p.due_at, tz)} and had still not been returned ${days} ${days === 1 ? "day" : "days"} later, so AssetTap marked it missing. Staff can no longer collect it.\n\nIf it turns up, record it as found here: ${link}${footer}`,
+    };
+  }
+  if (n.kind === "guest_access_ended") {
+    const guest = clean(p.guest_name, 80) || "A guest staff member";
+    const held = Math.max(0, Math.floor(Number(p.items_held ?? 0)));
+    const revoked = p.revoked === true;
+    return {
+      to: n.recipient_email,
+      subject: `Guest access ${revoked ? "revoked" : "ended"} with equipment still out: ${guest}`,
+      text: `${guest}'s access${facility ? ` at ${facility}` : ""} ${revoked ? "was revoked" : "ended"} at ${when(p.ended_at, tz)}, and they still hold ${held} ${held === 1 ? "item" : "items"}.\n\nNothing has been returned automatically. They can still return the equipment themselves, or you can return it for them. See who holds what here: ${appUrl}/manage/guests${footer}`,
     };
   }
   if (n.kind === "maintenance_due") {

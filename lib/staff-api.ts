@@ -19,6 +19,10 @@ export interface StaffActionResult {
   timezone?: string;
   facility_name?: string;
   staff_name?: string;
+  /** Guests only: true once their access has ended, so they can only return what they hold. */
+  return_only?: boolean;
+  /** Guests only: when their current access ends (or ended). */
+  access_expires_at?: string | null;
   state?: "available" | "held_by_you" | "held_by_other" | "faulty" | "retired" | "missing" | "inspection_due" | "transfer_offered_to_you";
   transfer?: { id: string; direction: "incoming" | "outgoing"; other_name: string; expires_at: string } | null;
   incoming?: { transfer_id: string; asset_id: string; name: string; short_code: string; from_name: string; expires_at: string }[];

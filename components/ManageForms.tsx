@@ -9,7 +9,7 @@ import {
 type Action = (s: FormState, f: FormData) => Promise<FormState>;
 const EMPTY: FormState = {};
 
-function Feedback({ state }: { state: FormState }) {
+export function Feedback({ state }: { state: FormState }) {
   return (
     <>
       <p role="alert" aria-live="polite" className="min-h-5 font-medium text-red-700">{state.error ?? ""}</p>

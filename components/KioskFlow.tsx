@@ -1,4 +1,5 @@
 "use client";
+import { GuestNotice } from "@/components/GuestNotice";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { SetupPin } from "@/components/SetupPin";
 import { SignInEntry, type Who } from "@/components/SignInEntry";
@@ -124,6 +125,7 @@ export function KioskFlow({ facilityName, timezone, badgeSignin }: { facilityNam
         <div className="space-y-6">
           <div className="flex items-center justify-between">
             <h2 ref={heading} tabIndex={-1} className="text-xl font-semibold outline-none">Hi {data.staff_name}</h2>
+            <GuestNotice returnOnly={data.return_only} expiresAt={data.access_expires_at} timezone={timezone} />
             <button className="btn btn-secondary" onClick={clear}>Finish</button>
           </div>
           <p aria-live="assertive" className="min-h-6 font-medium text-red-700">{error ?? ""}</p>

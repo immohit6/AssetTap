@@ -50,3 +50,6 @@ export function bulkCreateStaff(rows: ImportRow[], orgId: string, facilityId: st
 
 /** Hash of a badge number for storage, computed with the server-only pepper (the number itself is never stored). */
 export const badgeHashFor = (orgId: string, badge: string): string => hashBadge(serverEnv().PIN_PEPPER, orgId, badge);
+
+/** Hash of a one-time setup code for storage, computed with the server-only pepper. Used for guest staff. */
+export const setupHashFor = (orgId: string, employeeRef: string, code: string): string => hashSetupCode(serverEnv().PIN_PEPPER, orgId, employeeRef, code);

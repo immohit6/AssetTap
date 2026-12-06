@@ -17,6 +17,7 @@ const ROLE_LABEL: Record<string, string> = {
   maintenance_technician: "Maintenance technician",
   maintenance_coordinator: "Maintenance coordinator",
   auditor: "Auditor (read-only)",
+  shift_coordinator: "Shift coordinator",
 };
 const ROLE_HELP: Record<string, string> = {
   owner: "Everything, including billing.",
@@ -26,6 +27,7 @@ const ROLE_HELP: Record<string, string> = {
   maintenance_technician: "Jobs only: take and complete repair and inspection jobs.",
   maintenance_coordinator: "Jobs and inspection plans: create, assign and cancel jobs.",
   auditor: "Can look at records, cannot change anything.",
+  shift_coordinator: "Can add, extend and revoke guest staff at the facilities they are given. No other management rights.",
 };
 
 type Member = { user_id: string; email: string; role: string; facility_ids: string[]; is_you: boolean };

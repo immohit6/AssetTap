@@ -1,4 +1,5 @@
 "use client";
+import { GuestNotice } from "@/components/GuestNotice";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { SetupPin } from "@/components/SetupPin";
 import { SignInEntry, type Who } from "@/components/SignInEntry";
@@ -113,6 +114,7 @@ export function AssetFlow({ token, assetName, facilityName, timezone, badgeSigni
       {step === "choose" && lookup && (
         <section aria-labelledby="hi" className="space-y-3">
           <h2 id="hi" ref={heading} tabIndex={-1} className="text-center text-xl font-semibold outline-none">Hi {lookup.staff_name}</h2>
+          <GuestNotice returnOnly={lookup.return_only} expiresAt={lookup.access_expires_at} timezone={timezone} />
           <p aria-live="assertive" className="min-h-6 text-center font-medium text-red-700">{error ?? ""}</p>
           {state === "available" && <button className="btn btn-primary h-16 w-full text-xl" disabled={busy} onClick={() => run("collect")}>{busy ? "Working…" : "Collect"}</button>}
           {state === "held_by_you" && <button className="btn btn-primary h-16 w-full text-xl" disabled={busy} onClick={() => run("return")}>{busy ? "Working…" : "Return"}</button>}
