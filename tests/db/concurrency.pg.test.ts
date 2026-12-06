@@ -9,7 +9,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import pg from "pg";
 import { randomBytes } from "node:crypto";
 import { bootstrapSql, migrationSql, PEPPER, type ActionResult } from "./helpers";
-import { hashSignIn } from "@/lib/pin";
+import { hashSetupCode, hashSignIn } from "@/lib/pin";
 
 const url = process.env.TEST_DATABASE_URL;
 const suite = url ? describe : describe.skip;
@@ -303,5 +303,129 @@ suite("real Postgres: concurrent staff actions", () => {
     const results = await Promise.allSettled(Array.from({ length: 20 }, (_, i) => add(100 + i)));
     expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(2);
     expect((await one(`select count(*)::int n from public.assets where facility_id = $1 and status <> 'retired'`, [fac])).n).toBe(10);
+  });
+
+  describe("guest staff", () => {
+    const owner = "eeeeeeee-0000-4000-8000-0000000000a1";
+    let gOrg = "", gFac = "";
+    const gAssets: { id: string; qr: string }[] = [];
+    let n = 0;
+    const asOwner = async <T,>(fn: (c: pg.PoolClient) => Promise<T>) => {
+      const c = await pool.connect();
+      try {
+        await c.query("begin");
+        await c.query("select set_config('request.jwt.claim.sub', $1, true)", [owner]);
+        await c.query("set local role authenticated");
+        const r = await fn(c);
+        await c.query("commit");
+        return r;
+      } catch (e) { await c.query("rollback").catch(() => {}); throw e; } finally { c.release(); }
+    };
+    async function guest(minutesFrom: number, minutesTo: number, cats = ["test"]) {
+      const ref = `G-${"ABCDEFGHJK"[n % 10]}${"23456789"[Math.floor(n / 10) % 8]}${"MNPQRSTU"[Math.floor(n / 80) % 8]}XYZ2`.slice(0, 8);
+      n++;
+      const pin = String(300000 + n);
+      const code = "ABCD2345";
+      const r = await asOwner((c) => c.query(
+        `select public.guest_register($1, $2, 'temporary', null, $3, $4, now() + ($5 || ' seconds')::interval, now() + ($6 || ' seconds')::interval, 'custom', $7::text[], '{}', null) as r`,
+        [gFac, `Race guest ${n}`, ref, hashSetupCode(PEPPER, gOrg, ref, code), String(minutesFrom), String(minutesTo), cats]));
+      const staffId = r.rows[0].r.staff_id as string;
+      const c = await pool.connect();
+      try {
+        await c.query("begin"); await c.query("set local role service_role");
+        await c.query(`select public.complete_pin_setup($1, $2, $3, $4, 'src:setup')`, [gFac, ref, hashSetupCode(PEPPER, gOrg, ref, code), hashSignIn(PEPPER, gOrg, ref, pin)]);
+        await c.query("commit");
+      } finally { c.release(); }
+      return { staffId, ref, pin };
+    }
+    const gact = async (g: { ref: string; pin: string }, qr: string, action = "collect") => {
+      const c = await pool.connect();
+      try {
+        await c.query("begin"); await c.query("set local role service_role");
+        const r = await c.query(`select public.perform_asset_action($1, $2, $3, $4, 'src:g', $5) as r`,
+          [action, g.ref, hashSignIn(PEPPER, gOrg, g.ref, g.pin), randomBytes(8).toString("hex"), qr]);
+        await c.query("commit");
+        return r.rows[0].r as ActionResult;
+      } catch (e) { await c.query("rollback").catch(() => {}); throw e; } finally { c.release(); }
+    };
+
+    beforeAll(async () => {
+      await pool.query(`insert into auth.users (id, email) values ($1, 'gowner@example.test')`, [owner]);
+      gOrg = (await one(`insert into public.organizations (name) values ('Guest Race Org') returning id`)).id;
+      await pool.query(`insert into public.memberships (user_id, org_id, role) values ($1, $2, 'owner')`, [owner, gOrg]);
+      gFac = (await one(`insert into public.facilities (org_id, name) values ($1, 'Guest Race Facility') returning id`, [gOrg])).id;
+      for (let i = 0; i < 12; i++) {
+        const r = await one(`insert into public.assets (org_id, facility_id, name, short_code, qr_token, category) values ($1, $2, $3, $4, public._new_qr_token(), 'Test') returning id, qr_token`,
+          [gOrg, gFac, `G Asset ${i}`, `GR${String(i).padStart(2, "0")}`]);
+        gAssets.push({ id: r.id, qr: r.qr_token });
+      }
+    });
+
+    it("revoking while the guest is collecting: nothing is collected after the revoke, and the held count is exact", async () => {
+      const g = await guest(-5, 3600);
+      const collects = gAssets.slice(0, 8).map((a, i) => (async () => { await new Promise((r) => setTimeout(r, i * 3)); return gact(g, a.qr); })());
+      const revoke = asOwner((c) => c.query(`select public.guest_revoke($1, 'Race test revoke') as r`, [g.staffId]));
+      const [res, rv] = [await Promise.all(collects), await revoke];
+      const ok = res.filter((r) => r.ok).length;
+      const open = (await one(`select count(*)::int n from public.custody where staff_id = $1 and returned_at is null`, [g.staffId])).n;
+      expect(open).toBe(ok);
+      expect(res.filter((r) => !r.ok).every((r) => r.code === "access_ended" || r.code === "already_collected")).toBe(true);
+      expect(rv.rows[0].r.still_holding).toBeLessThanOrEqual(ok);
+      // after everything settles the door is shut, and returning still works
+      const late = await gact(g, gAssets[8]!.qr);
+      expect(late).toMatchObject({ ok: false, code: "access_ended" });
+      for (const a of gAssets.slice(0, 8)) await gact(g, a.qr, "return");
+      expect((await one(`select count(*)::int n from public.custody where staff_id = $1 and returned_at is null`, [g.staffId])).n).toBe(0);
+    });
+
+    it("access that ends mid-stream: collects succeed, then are refused, and never succeed again", async () => {
+      const g = await guest(-5, 3600);
+      const c0 = await pool.connect();
+      try {
+        await c0.query("set session_replication_role = replica");
+        await c0.query(`update public.staff_access_periods set expires_at = now() + interval '2 seconds' where staff_id = $1`, [g.staffId]);
+        await c0.query("set session_replication_role = origin");
+      } finally { c0.release(); }
+      const seq: boolean[] = [];
+      for (let i = 0; i < 40; i++) {
+        const r = await gact(g, gAssets[i % 4]!.qr);
+        seq.push(r.ok);
+        if (!r.ok && r.code === "access_ended") break;
+        if (r.ok) await gact(g, gAssets[i % 4]!.qr, "return");
+        await new Promise((res) => setTimeout(res, 150));
+      }
+      const firstDenied = seq.indexOf(false);
+      expect(firstDenied).toBeGreaterThan(0);
+      expect(seq.slice(firstDenied).every((x) => !x)).toBe(true);
+      const after = await gact(g, gAssets[0]!.qr);
+      expect(after).toMatchObject({ ok: false, code: "access_ended" });
+    }, 30_000);
+
+    it("a revoked and an active guest racing for one item: only the active one can win", async () => {
+      const a = await guest(-5, 3600);
+      const b = await guest(-5, 3600);
+      await asOwner((c) => c.query(`select public.guest_revoke($1, 'Race test revoke')`, [b.staffId]));
+      const res = await Promise.all([gact(a, gAssets[9]!.qr), gact(b, gAssets[9]!.qr), gact(a, gAssets[9]!.qr), gact(b, gAssets[9]!.qr)]);
+      expect(res.filter((r) => r.ok)).toHaveLength(1);
+      expect((await one(`select staff_id from public.custody where asset_id = $1 and returned_at is null`, [gAssets[9]!.id])).staff_id).toBe(a.staffId);
+      await gact(a, gAssets[9]!.qr, "return");
+    });
+
+    it("extend and revoke racing: the guest ends up revoked, never half-extended and active", async () => {
+      const g = await guest(-5, 3600);
+      const later = new Date(Date.now() + 2 * 3600_000).toISOString();
+      await Promise.allSettled([
+        asOwner((c) => c.query(`select public.guest_extend($1, $2::timestamptz, 'x')`, [g.staffId, later])),
+        asOwner((c) => c.query(`select public.guest_revoke($1, 'Race test revoke')`, [g.staffId])),
+      ]);
+      expect((await one(`select public._staff_access_state($1, clock_timestamp()) s`, [g.staffId])).s).toBe("revoked");
+      expect(await gact(g, gAssets[10]!.qr)).toMatchObject({ ok: false, code: "access_ended" });
+    });
+
+    it("direct database inserts cannot give a revoked or unauthorised guest equipment", async () => {
+      const g = await guest(-5, 3600, ["nothing"]);
+      await expect(pool.query(`insert into public.custody (org_id, facility_id, asset_id, staff_id) values ($1, $2, $3, $4)`, [gOrg, gFac, gAssets[11]!.id, g.staffId]))
+        .rejects.toThrow(/does not allow them to hold/);
+    });
   });
 });

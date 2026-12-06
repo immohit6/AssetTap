@@ -205,10 +205,12 @@ describe("existing organisations are grandfathered explicitly", () => {
     const old = new PGlite({ extensions: { pgcrypto } });
     await old.exec(bootstrapSql());
     const all = migrationSql();
-    for (const sql of all.slice(0, -1)) await old.exec(sql);
+    const at = all.findIndex((sql) => sql.includes("Controlled grandfathering"));   // the customer-activation migration, wherever it sits in the list
+    expect(at).toBeGreaterThan(0);
+    for (const sql of all.slice(0, at)) await old.exec(sql);
     await old.query(`insert into public.organizations (name) values ('Existing pilot A'), ('Existing pilot B')`);
     await old.query(`insert into public.org_billing (org_id, plan_key, status) select id, 'starter', 'active' from public.organizations where name = 'Existing pilot B'`);
-    await old.exec(all.at(-1)!);
+    await old.exec(all[at]!);
     const rows = (await old.query<{ name: string; plan_key: string; status: string; approved: boolean }>(
       `select o.name, b.plan_key, b.status, b.pilot_approved_at is not null as approved from public.organizations o join public.org_billing b on b.org_id = o.id order by o.name`)).rows;
     expect(rows).toEqual([
