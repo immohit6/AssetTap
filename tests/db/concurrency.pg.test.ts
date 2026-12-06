@@ -507,7 +507,7 @@ suite("real Postgres: concurrent staff actions", () => {
       const s = dStaff[9]!;
       const key = "dock-idem-" + randomBytes(6).toString("hex");
       const out = await Promise.all(Array.from({ length: 20 }, () => dact(s, "reserve_phone", { key })));
-      expect(out.every((r) => r.ok)).toBe(true);
+      expect(out.every((r) => r.ok), JSON.stringify(out.filter((r) => !r.ok))).toBe(true);
       expect(new Set(out.map((r) => r.reservation_id)).size).toBe(1);
       expect((await one(`select count(*)::int n from public.equipment_reservations where staff_id = $1 and status = 'reserved'`, [s.id])).n).toBe(1);
     }, 30_000);

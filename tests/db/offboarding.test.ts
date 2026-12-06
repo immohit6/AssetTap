@@ -81,6 +81,9 @@ describe("delete", () => {
 
 describe("purge_old_pin_attempts", () => {
   it("removes rows older than the window, keeps recent ones, refuses a window under 7 days, and is service role only", async () => {
+    // Sign-in attempts are also purged opportunistically (2% of attempts), so seed the two rows here, not earlier, to keep the test deterministic.
+    await db.query(`delete from public.pin_attempts where facility_id = $1 and source_key in ('src:x', 'src:y')`, [f.a.facilityId]);
+    await db.query(`insert into public.pin_attempts (facility_id, source_key, success, created_at) values ($1, 'src:x', false, now() - interval '40 days'), ($1, 'src:y', false, now())`, [f.a.facilityId]);
     expect(Number((await db.query<{ n: string }>(`select count(*) n from public.pin_attempts where facility_id = $1 and source_key in ('src:x', 'src:y')`, [f.a.facilityId])).rows[0]!.n)).toBe(2);
     const n = (await svc((q) => q(`select public.purge_old_pin_attempts() as n`)))[0]!.n;
     expect(n).toBe(1);
