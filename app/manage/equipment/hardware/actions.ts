@@ -44,7 +44,14 @@ export async function revokeControllerAction(_p: FormState, f: FormData): Promis
   const c = id(f, "controllerId"); const reason = reasonSchema.safeParse(str(f, "reason"));
   if (!c) return bad("Choose a controller.");
   if (!reason.success) return bad(reason.error.issues[0]!.message);
-  return call("dock_controller_revoke", () => ({ p_controller: c, p_reason: reason.data }), () => ({ ok: true, message: "Controller revoked. Anything it was sent can no longer be used." }));
+  return call("dock_controller_revoke", () => ({ p_controller: c, p_reason: reason.data }), () => ({ ok: true, message: "Controller revoked. The dock stays in secured use: its phones still cannot be collected by scanning. Register a replacement controller, or end secured use if the dock has been removed." }));
+}
+
+export async function unsecureDockAction(_p: FormState, f: FormData): Promise<FormState> {
+  const d = id(f, "dockId"); const reason = reasonSchema.safeParse(str(f, "reason"));
+  if (!d) return bad("Choose a dock.");
+  if (!reason.success) return bad(reason.error.issues[0]!.message);
+  return call("dock_unsecure", () => ({ p_dock: d, p_reason: reason.data }), () => ({ ok: true, message: "Secured use ended. Phones in this dock can be collected by scanning again." }));
 }
 
 export async function setStationAction(_p: FormState, f: FormData): Promise<FormState> {

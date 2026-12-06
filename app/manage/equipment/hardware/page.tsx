@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import type { RoleOption } from "@/components/EquipmentForms";
 import {
   ActingForm, DesignationForm, EmergencyCustodyForm, EmergencyReturnForm, HandsetTypeForm, RegisterControllerForm, RevokeControllerForm, SetupRequiredForm,
-  StationForm, TelemetryForm,
+  StationForm, TelemetryForm, UnsecureDockForm,
 } from "@/components/HardwareForms";
 import { Badge, type Tone } from "@/components/ui";
 import { getManagerContext } from "@/lib/auth";
@@ -15,7 +15,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Dock hardware and stations" };
 
 type Bay = { bay_no: number; asset_id: string | null; asset_name: string | null; handset_type: string | null; telemetry: string | null };
-type DockRow = { id: string; name: string; model: string; capacity: number; controller: { id: string; label: string; created_at: string; last_seen_at: string | null } | null; bays: Bay[] };
+type DockRow = { id: string; name: string; model: string; capacity: number; secured: boolean; controller: { id: string; label: string; created_at: string; last_seen_at: string | null } | null; bays: Bay[] };
 type Overview = {
   setup_required: boolean; fresh_seconds: number; docks: DockRow[];
   phones: { id: string; name: string; handset_type: string | null; in_dock: boolean; held: boolean }[];
@@ -73,6 +73,11 @@ export default async function HardwarePage() {
                 <div className="space-y-1">
                   <p>Controller <strong>{d.controller.label}</strong>, registered {formatInTimeZone(d.controller.created_at, tz)}. {d.controller.last_seen_at ? `Last heard from ${formatInTimeZone(d.controller.last_seen_at, tz)}.` : "Not heard from yet."}</p>
                   <details className="rounded-lg border border-slate-300 p-2"><summary className="cursor-pointer font-medium">Revoke this controller</summary><div className="mt-2"><RevokeControllerForm controllerId={d.controller.id} /></div></details>
+                </div>
+              ) : d.secured ? (
+                <div className="space-y-1">
+                  <p role="status" className="rounded-lg border border-amber-300 bg-amber-50 p-2 text-amber-900">This dock has no working controller, but it is still in secured use: its phones cannot be collected by scanning and are not offered automatically. Register a replacement controller below, or end secured use only if the dock has been taken away.</p>
+                  <details className="rounded-lg border border-slate-300 p-2"><summary className="cursor-pointer font-medium">End secured use</summary><div className="mt-2"><UnsecureDockForm dockId={d.id} /></div></details>
                 </div>
               ) : (
                 <p className="text-slate-700">No controller yet. Without one, this dock is a record only and phones can still be collected by scanning.</p>

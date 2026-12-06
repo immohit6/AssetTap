@@ -7,7 +7,7 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import pg from "pg";
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { bootstrapSql, migrationSql, PEPPER, type ActionResult } from "./helpers";
 import { hashSetupCode, hashSignIn } from "@/lib/pin";
 
@@ -528,5 +528,71 @@ suite("real Postgres: concurrent staff actions", () => {
       expect(live.length).toBeLessThanOrEqual(1);
       expect(open.length + live.filter((l) => !open.some((o) => o.staff_id === l.staff_id)).length).toBeLessThanOrEqual(1);
     }, 30_000);
+
+    describe("dock controller and hardware safety", () => {
+      const svc = async (sql: string, p: unknown[]) => {
+        const c = await pool.connect();
+        try {
+          await c.query("begin"); await c.query("set local role service_role");
+          const r = await c.query(`select ${sql} as r`, p);
+          await c.query("commit");
+          return r.rows[0].r as Record<string, unknown>;
+        } catch (e) { await c.query("rollback").catch(() => {}); throw e; } finally { c.release(); }
+      };
+      const sha = (x: string) => createHash("sha256").update(x).digest("hex");
+      let dockId = "", ctl: { id: string; secret: string } = { id: "", secret: "" };
+
+      beforeAll(async () => {
+        dockId = (await asOwner((c) => c.query(`select public.dock_create($1, 'Controller race dock', 4, 'android') as r`, [dFac]))).rows[0].r.id;
+        const ph = (await asOwner((c) => c.query(`select public.dock_phone_add($1, 'Controller race phone', null, 'CR1', null) as r`, [dFac]))).rows[0].r.id as string;
+        await asOwner((c) => c.query(`select public.dock_phone_set_type($1, 'android')`, [ph]));
+        await asOwner((c) => c.query(`select public.dock_assign_bay($1, 1, $2)`, [dockId, ph]));
+        (ctl as Record<string, unknown>).phone = ph;
+      });
+
+      it("two managers registering a controller for the same dock at once: exactly one succeeds, and the dock is secured", async () => {
+        const res = await Promise.allSettled(Array.from({ length: 6 }, (_, i) => asOwner((c) => c.query(`select public.dock_controller_register($1, $2) as r`, [dockId, `Racer ${i}`]))));
+        const won = res.filter((r) => r.status === "fulfilled") as PromiseFulfilledResult<pg.QueryResult>[];
+        expect(won.length).toBe(1);
+        ctl = { ...ctl, id: won[0]!.value.rows[0].r.id, secret: won[0]!.value.rows[0].r.secret };
+        expect((await one(`select count(*)::int n from public.dock_controllers where dock_id = $1 and revoked_at is null`, [dockId])).n).toBe(1);
+        expect((await one(`select secured_at is not null v from public.docks where id = $1`, [dockId])).v).toBe(true);
+      });
+
+      it("the same message counter sent twenty times at once is accepted once; a lower counter is refused", async () => {
+        const phone = (ctl as unknown as { phone: string }).phone;
+        const st = JSON.stringify({ present: true, door_closed: true, lock_ok: true, dock_online: true, hardware_fault: false, compartment_available: true });
+        const res = await Promise.all(Array.from({ length: 20 }, () => svc(`public.dock_ctl_report_state($1, $2, 7, $3, $4::jsonb)`, [ctl.id, sha(ctl.secret), phone, st])));
+        expect(res.filter((r) => r.ok === true).length).toBe(1);
+        expect(res.filter((r) => r.code === "device_not_authorised").length).toBe(19);
+        expect((await svc(`public.dock_ctl_report_state($1, $2, 3, $3, $4::jsonb)`, [ctl.id, sha(ctl.secret), phone, st])).code).toBe("device_not_authorised");
+        expect((await one(`select last_counter from public.dock_controllers where id = $1`, [ctl.id])).last_counter).toBe("7");
+      });
+
+      it("revoking racing a report: after the revoke nothing is accepted, and the dock stays secured", async () => {
+        const phone = (ctl as unknown as { phone: string }).phone;
+        const st = JSON.stringify({ present: true });
+        const results = await Promise.allSettled([
+          asOwner((c) => c.query(`select public.dock_controller_revoke($1, 'race') as r`, [ctl.id])),
+          ...Array.from({ length: 8 }, (_, i) => svc(`public.dock_ctl_report_state($1, $2, $3, $4, $5::jsonb)`, [ctl.id, sha(ctl.secret), 100 + i, phone, st])),
+        ]);
+        expect(results[0]!.status).toBe("fulfilled");
+        for (let i = 0; i < 3; i++) expect((await svc(`public.dock_ctl_report_state($1, $2, $3, $4, $5::jsonb)`, [ctl.id, sha(ctl.secret), 500 + i, phone, st])).code).toBe("device_not_authorised");
+        expect((await one(`select public._asset_secured($1) v`, [phone])).v).toBe(true);
+      });
+
+      it("two handset types racing into one software-only dock: at most one type ever ends up there", async () => {
+        const g = (await asOwner((c) => c.query(`select public.dock_create($1, 'Race generic dock', 6) as r`, [dFac]))).rows[0].r.id as string;
+        const mk = async (name: string, ext: string, type: string) => {
+          const id = (await asOwner((c) => c.query(`select public.dock_phone_add($1, $2, null, $3, null) as r`, [dFac, name, ext]))).rows[0].r.id as string;
+          await asOwner((c) => c.query(`select public.dock_phone_set_type($1, $2)`, [id, type]));
+          return id;
+        };
+        const phones = [await mk("Mix D1", "MX1", "dect"), await mk("Mix D2", "MX2", "dect"), await mk("Mix A1", "MX3", "android"), await mk("Mix A2", "MX4", "android")];
+        await Promise.allSettled(phones.map((id, i) => asOwner((c) => c.query(`select public.dock_assign_bay($1, $2, $3)`, [g, i + 1, id]))));
+        const types = (await pool.query(`select distinct a.handset_type from public.dock_bays b join public.assets a on a.id = b.asset_id where b.dock_id = $1`, [g])).rows;
+        expect(types.length).toBe(1);
+      });
+    });
   });
 });

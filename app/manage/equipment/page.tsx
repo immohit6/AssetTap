@@ -39,8 +39,9 @@ const RES_TONE: Record<string, Tone> = { reserved: "info", consumed: "success", 
 export default async function EquipmentPage() {
   const { supabase, can, facility } = await getManagerContext();
   if (!can("manage_allocation")) redirect("/manage");
-  const [ov, rolesRes, staffRolesRes, hist] = await Promise.all([
+  const [ov, hw, rolesRes, staffRolesRes, hist] = await Promise.all([
     supabase.rpc("dock_overview", { p_facility: facility.id }),
+    supabase.rpc("dock_hardware_overview", { p_facility: facility.id }),
     supabase.rpc("dock_roles_list", { p_facility: facility.id }),
     supabase.rpc("dock_staff_roles", { p_facility: facility.id }),
     supabase.rpc("dock_history", { p_facility: facility.id, p_limit: 40 }),
@@ -49,6 +50,23 @@ export default async function EquipmentPage() {
     return <p role="alert" className="card border-red-300 text-red-800">Equipment allocation couldn&apos;t be loaded. Please refresh, or try again in a moment.</p>;
   }
   const o = ov.data as unknown as Overview;
+  const hardware = (hw.data ?? { docks: [], phones: [] }) as unknown as {
+    docks: { id: string; model: string; bays: { handset_type: string | null; asset_id: string | null }[] }[];
+    phones: { id: string; handset_type: string | null; in_dock: boolean }[];
+  };
+  // A phone may be offered for a dock only if its handset type fits: DECT for DECT, Android for Android, and the same type as the others in a generic dock.
+  // (The database enforces this too; this keeps people from choosing something that would be refused.)
+  const phonesForDock = (dockId: string) => {
+    const d = hardware.docks.find((x) => x.id === dockId);
+    const types = new Map(hardware.phones.map((p) => [p.id, p]));
+    const others = (d?.bays ?? []).filter((b) => b.asset_id);
+    return o.phones.filter((p) => {
+      const hp = types.get(p.id);
+      if (!hp || hp.in_dock) return false;
+      if (d && d.model !== "generic") return hp.handset_type === d.model;
+      return others.every((b) => b.handset_type === hp.handset_type);
+    }).map((p) => ({ id: p.id, name: p.name }));
+  };
   const roles = ((rolesRes.data ?? []) as unknown as Role[]).map((r) => ({ ...r, group: (r as unknown as { group: string }).group }));
   const people = (staffRolesRes.data ?? []) as unknown as StaffRoles;
   const staff = people.map((s) => ({ id: s.staff_id, name: s.name }));
@@ -182,7 +200,7 @@ export default async function EquipmentPage() {
                   <li key={b.bay_no} className="space-y-1">Bay {b.bay_no}: {b.asset_name ?? <span className="text-slate-600">empty</span>}{b.asset_id && <ClearBayForm dockId={d.id} bay={b.bay_no} />}</li>
                 ))}
               </ul>
-              <BayForm dockId={d.id} phones={o.phones.map((p) => ({ id: p.id, name: p.name }))} />
+              <BayForm dockId={d.id} phones={phonesForDock(d.id)} />
             </li>
           ))}
         </ul>

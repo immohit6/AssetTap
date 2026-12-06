@@ -1542,6 +1542,121 @@ describe("\"phones must be set up before use\": the switch, the warning list and
   });
 });
 
+describe("launch security review: secured docks stay secured, random phones follow the working capacity, generic docks are not mixed", () => {
+  const sha = (x: string) => createHash("sha256").update(x).digest("hex");
+  const eligible = async (who: string) => (await db.query<{ v: boolean }>(`select public._staff_random_eligible($1, now()) v`, [people[who]!.id])).rows[0]!.v;
+  const secured = async (p: string) => (await db.query<{ v: boolean }>(`select public._asset_secured($1) v`, [phones[p]!.id])).rows[0]!.v;
+  const dev = (sql: string, p: unknown[]) => svc((q) => q(`select ${sql} as r`, p)).then((r) => r[0]!.r as Row);
+  let secDock = "";
+  let ctl: { id: string; secret: string } | null = null;
+
+  it("finding 1: revoking, replacing or losing the controller leaves the phone secured; a QR scan still cannot collect it", async () => {
+    await returnAllHeld(); await clearClaims();
+    secDock = (await call(OWNER(), `public.dock_create($1, 'Secured dock', 3, 'android')`, [dock.facilityId])).id as string;
+    await person("sc1", ["pca"]); await phone("s1");
+    await call(OWNER(), `public.dock_phone_set_type($1, 'android')`, [phones.s1!.id]);
+    await allocate("s1", "dedicated", { staff: ["sc1"] });
+    await call(OWNER(), `public.dock_assign_bay($1, 1, $2)`, [secDock, phones.s1!.id]);
+    expect(await secured("s1")).toBe(false);                    // no controller has ever been registered: still a software-only dock
+    const r = await call(OWNER(), `public.dock_controller_register($1, 'First')`, [secDock]);
+    ctl = { id: r.id as string, secret: r.secret as string };
+    expect(await secured("s1")).toBe(true);
+    await call(OWNER(), `public.dock_controller_revoke($1, 'Stolen')`, [ctl.id]);
+    expect(await secured("s1")).toBe(true);                     // the defect: this used to flip to false
+    expect(await collectQr("sc1", "s1")).toMatchObject({ ok: false, code: "dock_required" });
+    expect((await db.query<Row>(`select 1 from public.custody where asset_id = $1 and returned_at is null`, [phones.s1!.id])).rows.length).toBe(0);
+  });
+
+  it("finding 1: with its controller revoked, the old hardware-neutral functions and automatic release still refuse", async () => {
+    const r = await reserve("sc1");
+    expect(r.ok === true && ((r.reservation as Row | undefined)?.id ?? r.reservation_id)).toBeFalsy();   // not offered while nothing can report it ready
+    await clearClaims();
+    expect((await dev(`public.dock_confirm_return($1, 'x', $2, true)`, [phones.s1!.id, phones.s1!.qr])).code).toBe("controller_required");
+  });
+
+  it("finding 1: a replacement controller is the only way the dock works again, and the old secret never does", async () => {
+    const fresh = await call(OWNER(), `public.dock_controller_register($1, 'Replacement')`, [secDock]);
+    expect(await secured("s1")).toBe(true);
+    const old = await dev(`public.dock_ctl_report_state($1, $2, 5, $3, $4::jsonb)`, [ctl!.id, sha(ctl!.secret), phones.s1!.id, JSON.stringify({ present: true })]);
+    expect(old.code).toBe("device_not_authorised");
+    await call(OWNER(), `public.dock_controller_revoke($1, 'Replace again')`, [fresh.id]);
+    expect(await secured("s1")).toBe(true);
+  });
+
+  it("finding 1: only a manager with the right can take a dock out of secured use, never while a controller is live, and always with a reason", async () => {
+    await expect(call(COORD, `public.dock_unsecure($1, 'Dock removed from the wall')`, [secDock])).rejects.toThrow(/not authorised/i);
+    await expect(call(f.b.userId, `public.dock_unsecure($1, 'Dock removed from the wall')`, [secDock])).rejects.toThrow(/not authorised/i);
+    await expect(call(OWNER(), `public.dock_unsecure($1, '')`, [secDock])).rejects.toThrow(/reason/i);
+    const live = await call(OWNER(), `public.dock_controller_register($1, 'Third')`, [secDock]);
+    await expect(call(OWNER(), `public.dock_unsecure($1, 'Dock removed from the wall')`, [secDock])).rejects.toThrow(/controller/i);
+    await call(OWNER(), `public.dock_controller_revoke($1, 'Decommissioned')`, [live.id]);
+    expect(await secured("s1")).toBe(true);
+    expect((await call(OWNER(), `public.dock_unsecure($1, 'Dock removed from the wall')`, [secDock])).ok).toBe(true);
+    expect(await secured("s1")).toBe(false);
+    const a = await db.query<{ n: number }>(`select count(*)::int n from public.audit_log where facility_id = $1 and detail like 'Dock secured use ended%'`, [dock.facilityId]);
+    expect(a.rows[0]!.n).toBe(1);
+    expect((await collectQr("sc1", "s1")).ok).toBe(true);        // now a plain phone again
+    await returnQr("sc1", "s1");
+    // registering a controller again re-secures it
+    await call(OWNER(), `public.dock_controller_register($1, 'Fourth')`, [secDock]);
+    expect(await secured("s1")).toBe(true);
+  });
+
+  it("finding 5: a secured phone cannot be collected by short code or asset id either, and cannot be handed over from the dock", async () => {
+    await returnAllHeld(); await clearClaims();
+    const code = (await db.query<{ short_code: string }>(`select short_code from public.assets where id = $1`, [phones.s1!.id])).rows[0]!.short_code;
+    const bySc = await act(db, { action: "collect", pin: people.sc1!.pin, facilityId: dock.facilityId, qr: code });
+    expect(bySc).toMatchObject({ ok: false, code: "dock_required" });
+    await person("sc2", ["pca"]);
+    const handover = await act(db, { action: "handover", pin: people.sc2!.pin, facilityId: dock.facilityId, qr: phones.s1!.qr, toRef: people.sc1!.ref });
+    expect(handover.ok).toBe(false);
+    expect((await db.query<Row>(`select 1 from public.custody where asset_id = $1 and returned_at is null`, [phones.s1!.id])).rows.length).toBe(0);
+  });
+
+  it("finding 2: random phones go only to people working as a PCA; any current non-PCA working capacity removes the right", async () => {
+    await person("rq1", ["pca"]);
+    expect(await eligible("rq1")).toBe(true);
+    await person("rq2", ["registered_nurse"]);
+    expect(await eligible("rq2")).toBe(false);
+    // an RN holding a leftover PCA designation from before one-designation-at-a-time was enforced
+    await db.exec(`insert into public.staff_job_roles (org_id, staff_id, role_id, assignment, starts_at)
+                   values ('${dock.orgId}', '${people.rq2!.id}', '${roleIds.pca}', 'primary', now() - interval '1 day')`);
+    expect(await eligible("rq2")).toBe(false);
+    // an RN covering a PCA shift is working as a PCA for that period
+    await person("rq3", ["registered_nurse"]);
+    await call(OWNER(), `public.dock_staff_role_assign($1, $2, 'acting', now() + interval '2 hours', 'covering a shift')`, [people.rq3!.id, roleIds.pca]);
+    expect(await eligible("rq3")).toBe(true);
+    // a PCA acting as Team Leader is working as a Team Leader for that period
+    await person("rq4", ["pca"]);
+    await call(OWNER(), `public.dock_staff_role_assign($1, $2, 'acting', now() + interval '2 hours', 'acting up')`, [people.rq4!.id, roleIds.team_leader]);
+    expect(await eligible("rq4")).toBe(false);
+    // a role that has ended no longer counts
+    await db.exec(`set session_replication_role = replica; update public.staff_job_roles set starts_at = now() - interval '2 hours', ends_at = now() - interval '1 minute' where staff_id = '${people.rq4!.id}' and assignment = 'acting'; set session_replication_role = origin;`);
+    expect(await eligible("rq4")).toBe(true);
+    // nobody with no role at all
+    await person("rq5");
+    expect(await eligible("rq5")).toBe(false);
+  });
+
+  it("finding 3 and 4: a generic dock never holds two handset types, and DECT and Android docks never hold the other", async () => {
+    const g = await call(OWNER(), `public.dock_create($1, 'Old generic dock', 4)`, [dock.facilityId]);
+    await phone("g1"); await phone("g2"); await phone("g3");
+    await call(OWNER(), `public.dock_phone_set_type($1, 'dect')`, [phones.g1!.id]);
+    await call(OWNER(), `public.dock_phone_set_type($1, 'android')`, [phones.g2!.id]);
+    expect((await call(OWNER(), `public.dock_assign_bay($1, 1, $2)`, [g.id, phones.g1!.id])).ok).toBe(true);
+    await expect(call(OWNER(), `public.dock_assign_bay($1, 2, $2)`, [g.id, phones.g2!.id])).rejects.toThrow(/different handset type|mix/i);
+    await expect(call(OWNER(), `public.dock_assign_bay($1, 2, $2)`, [g.id, phones.g3!.id])).rejects.toThrow(/handset type/i);   // a phone with no type beside a typed one
+    await expect(db.exec(`update public.dock_bays set asset_id = '${phones.g2!.id}' where dock_id = '${g.id}' and bay_no = 3`)).rejects.toThrow(/different handset type|mix/i);
+    // retyping a phone cannot create a mix either
+    await call(OWNER(), `public.dock_phone_set_type($1, 'dect')`, [phones.g3!.id]);
+    expect((await call(OWNER(), `public.dock_assign_bay($1, 2, $2)`, [g.id, phones.g3!.id])).ok).toBe(true);
+    await expect(call(OWNER(), `public.dock_phone_set_type($1, 'android')`, [phones.g3!.id])).rejects.toThrow();
+    // an empty generic dock takes either type
+    const g2 = await call(OWNER(), `public.dock_create($1, 'Second generic dock', 2)`, [dock.facilityId]);
+    expect((await call(OWNER(), `public.dock_assign_bay($1, 1, $2)`, [g2.id, phones.g2!.id])).ok).toBe(true);
+  });
+});
+
 describe("equipment transfers respect allocation rules", () => {
   let tp = "";
   beforeAll(async () => {

@@ -321,6 +321,7 @@ export function BayForm({ dockId, phones }: { dockId: string; phones: { id: stri
           <option value="" disabled>Choose…</option>
           {phones.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
         </select>
+        {phones.length === 0 && <p className="mt-1 text-sm text-slate-700">No phone fits this dock yet. Set a phone&apos;s handset type on the Hardware page (DECT or Android must match the dock).</p>}
       </div>
     </MiniForm>
   );

@@ -1,7 +1,7 @@
 "use client";
 import { useActionState } from "react";
 import {
-  emergencyCustodyAction, emergencyReturnAction, registerControllerAction, revokeControllerAction, setActingAction, setDesignationAction, setHandsetTypeAction,
+  emergencyCustodyAction, emergencyReturnAction, registerControllerAction, revokeControllerAction, unsecureDockAction, setActingAction, setDesignationAction, setHandsetTypeAction,
   setStationAction, setupRequiredAction, telemetrySettingsAction,
 } from "@/app/manage/equipment/hardware/actions";
 import { Hidden, MiniForm, Reason, Text, type RoleOption } from "@/components/EquipmentForms";
@@ -61,6 +61,15 @@ export function RevokeControllerForm({ controllerId }: { controllerId: string })
     <MiniForm action={revokeControllerAction as Action} submit="Revoke controller">
       <Hidden name="controllerId" value={controllerId} />
       <Reason id={`rv-${controllerId}`} />
+    </MiniForm>
+  );
+}
+
+export function UnsecureDockForm({ dockId }: { dockId: string }) {
+  return (
+    <MiniForm action={unsecureDockAction as Action} submit="End secured use">
+      <Hidden name="dockId" value={dockId} />
+      <Reason id={`us-${dockId}`} />
     </MiniForm>
   );
 }
