@@ -1342,6 +1342,130 @@ describe("stations: automatic allocation only offers phones from the kiosk's own
   });
 });
 
+describe("staff roles: designation, acting responsibility and bulk role import", () => {
+  const F = () => dock.facilityId;
+  const rowsOf = (r: Row) => r.rows as Row[];
+  const FUT = (days: number) => new Date(Date.now() + days * 86400_000).toISOString();
+
+  it("a designation is set by a manager, replaces the old one in one step, and is audited", async () => {
+    await person("rr1", ["pca"]);
+    await expect(call(COORD, `public.dock_staff_designation_set($1, $2, 'x')`, [people.rr1!.id, roleIds.registered_nurse])).rejects.toThrow(/not authorised/i);
+    await expect(call(f.b.userId, `public.dock_staff_designation_set($1, $2, 'x')`, [people.rr1!.id, roleIds.registered_nurse])).rejects.toThrow(/not authorised/i);
+    expect((await call(FM, `public.dock_staff_designation_set($1, $2, 'Registered as RN')`, [people.rr1!.id, roleIds.registered_nurse])).ok).toBe(true);
+    const now = (await db.query<Row>(`select jr.key from public.staff_job_roles x join public.job_roles jr on jr.id = x.role_id where x.staff_id = $1 and x.assignment = 'primary' and x.revoked_at is null`, [people.rr1!.id])).rows.map((r) => r.key);
+    expect(now).toEqual(["registered_nurse"]);
+    expect((await db.query<Row>(`select 1 from public.audit_log where action = 'staff_role_changed' and detail like 'Designation set to%'`)).rows.length).toBeGreaterThan(0);
+  });
+
+  it("staff cannot change their own role: no staff-facing function exposes it, and a PIN gives no manager rights", async () => {
+    for (const fn of [`public.dock_staff_designation_set($1, $2, 'x')`, `public.dock_staff_role_assign($1, $2, 'primary', null, 'x')`]) {
+      await expect(svc((q) => q(`select ${fn}`, [people.rr1!.id, roleIds.team_leader]))).rejects.toThrow();
+      await expect(withRole(db, "anon", null, (tx) => tx.query(`select ${fn}`, [people.rr1!.id, roleIds.team_leader]))).rejects.toThrow();
+    }
+    // the staff action door has no role parameter: collecting never changes roles
+    const before = (await db.query<Row>(`select count(*)::int n from public.staff_job_roles where staff_id = $1`, [people.rr1!.id])).rows[0]!.n;
+    await act(db, { action: "lookup", pin: people.rr1!.pin, facilityId: F(), kioskId: kiosk });
+    expect((await db.query<Row>(`select count(*)::int n from public.staff_job_roles where staff_id = $1`, [people.rr1!.id])).rows[0]!.n).toBe(before);
+  });
+
+  it("an acting responsibility needs a start and a compulsory expiry; an expired one stops applying", async () => {
+    await person("rr2", ["registered_nurse"]);
+    await expect(call(OWNER(), `public.dock_staff_acting_set($1, $2, null, null, 'x')`, [people.rr2!.id, roleIds.team_leader])).rejects.toThrow(/needs an end time/);
+    await expect(call(OWNER(), `public.dock_staff_acting_set($1, $2, null, $3, 'x')`, [people.rr2!.id, roleIds.team_leader, FUT(200)])).rejects.toThrow(/within 90 days/);
+    await expect(call(COORD, `public.dock_staff_acting_set($1, $2, null, $3, 'x')`, [people.rr2!.id, roleIds.team_leader, FUT(1)])).rejects.toThrow(/not authorised/i);
+    expect((await call(OWNER(), `public.dock_staff_acting_set($1, $2, null, $3, 'Covering the TL shift')`, [people.rr2!.id, roleIds.team_leader, FUT(1)])).ok).toBe(true);
+    // a future-dated acting role is not active yet
+    await person("rr3", ["registered_nurse"]);
+    await call(OWNER(), `public.dock_staff_acting_set($1, $2, $3, $4, 'Next week')`, [people.rr3!.id, roleIds.team_leader, FUT(5), FUT(6)]);
+    const active = async (k: string) => (await db.query<Row>(`select count(*)::int n from public._staff_roles_now($1, now()) where assignment = 'acting'`, [people[k]!.id])).rows[0]!.n;
+    expect(await active("rr2")).toBe(1);
+    expect(await active("rr3")).toBe(0);
+    await db.exec(`set session_replication_role = replica;
+      update public.staff_job_roles set starts_at = now() - interval '2 days', ends_at = now() - interval '1 minute' where staff_id = '${people.rr2!.id}' and assignment = 'acting';
+      set session_replication_role = origin;`);
+    expect(await active("rr2")).toBe(0);
+  });
+
+  it("import preview flags duplicates, unknown roles, missing data and conflicts, and changes nothing", async () => {
+    await person("im1", []);                              // exists, no designation
+    await person("im2", ["pca"]);                         // exists, already PCA
+    await person("im3", ["registered_nurse"]);            // exists, a different designation
+    const rows = [
+      { employee_ref: "dk-im1", display_name: "A", designation: "registered_nurse", category: "permanent" },
+      { employee_ref: "dk-im2", display_name: "B", designation: "pca" },
+      { employee_ref: "dk-im3", display_name: "C", designation: "pca" },
+      { employee_ref: "new-person-1", display_name: "D", designation: "Enrolled Nurse" },
+      { employee_ref: "dk-im1", display_name: "A again", designation: "registered_nurse" },
+      { employee_ref: "x-unknown", display_name: "E", designation: "Wizard" },
+      { employee_ref: "x-missing", display_name: "", designation: "" },
+      { employee_ref: "x-agency", display_name: "F", designation: "pca", category: "agency" },
+      { employee_ref: "x-acting", display_name: "G", designation: "registered_nurse", acting_role: "team_leader" },
+    ];
+    const before = (await db.query<Row>(`select count(*)::int n from public.staff_job_roles`)).rows[0]!.n;
+    const pv = await call(OWNER(), `public.dock_staff_import_preview($1, $2::jsonb)`, [F(), JSON.stringify(rows)]);
+    const st = rowsOf(pv).map((r) => r.status);
+    expect(st).toEqual(["existing_no_role", "unchanged", "conflict_existing_role", "new", "duplicate_in_file", "error", "error", "use_guest_registration", "error"]);
+    expect(rowsOf(pv)[5]!.issues).toEqual(['Role "Wizard" is not recognised']);
+    expect(rowsOf(pv)[6]!.issues).toEqual(expect.arrayContaining(["Name is missing", "Professional designation is missing"]));
+    expect(String(rowsOf(pv)[8]!.issues)).toMatch(/needs an end date/);
+    expect(rowsOf(pv)[2]!.current_roles).toMatch(/Registered Nurse/);
+    expect((await db.query<Row>(`select count(*)::int n from public.staff_job_roles`)).rows[0]!.n).toBe(before);
+    await expect(call(COORD, `public.dock_staff_import_preview($1, $2::jsonb)`, [F(), JSON.stringify(rows)])).rejects.toThrow(/not authorised/i);
+    await expect(call(f.b.userId, `public.dock_staff_import_preview($1, $2::jsonb)`, [F(), JSON.stringify(rows)])).rejects.toThrow(/not authorised/i);
+    await expect(call(OWNER(), `public.dock_staff_import_preview($1, '[]'::jsonb)`, [F()])).rejects.toThrow(/between 1 and 500/);
+  });
+
+  it("applying only adds a designation where there is none; an existing designation is never overwritten", async () => {
+    await person("ap1", []); await person("ap2", ["registered_nurse"]); await person("ap3", ["registered_nurse"]);
+    const rows = [
+      { employee_ref: "dk-ap1", display_name: "A", designation: "enrolled_nurse", acting_role: "team_leader", acting_until: FUT(2) },
+      { employee_ref: "dk-ap2", display_name: "B", designation: "pca" },
+      { employee_ref: "dk-ap3", display_name: "C", designation: "registered_nurse" },
+      { employee_ref: "not-created-yet", display_name: "D", designation: "pca" },
+    ];
+    const r = await call(OWNER(), `public.dock_staff_import_apply_roles($1, $2::jsonb)`, [F(), JSON.stringify(rows)]);
+    expect(r.roles_set).toEqual(["dk-ap1", "dk-ap3"]);
+    expect(r.not_changed).toEqual([{ employee_ref: "dk-ap2", status: "conflict_existing_role" }]);
+    expect(r.create_first).toEqual(["not-created-yet"]);
+    const keys = async (k: string) => (await db.query<Row>(`select jr.key || ':' || x.assignment k from public.staff_job_roles x join public.job_roles jr on jr.id = x.role_id where x.staff_id = $1 and x.revoked_at is null order by 1`, [people[k]!.id])).rows.map((q) => q.k);
+    expect(await keys("ap1")).toEqual(["enrolled_nurse:primary", "team_leader:acting"]);
+    expect(await keys("ap2")).toEqual(["registered_nurse:primary"]);       // not overwritten
+    // running it again changes nothing further
+    const again = await call(OWNER(), `public.dock_staff_import_apply_roles($1, $2::jsonb)`, [F(), JSON.stringify(rows)]);
+    expect(again.roles_set).toEqual(["dk-ap1", "dk-ap3"]);
+    expect(await keys("ap1")).toEqual(["enrolled_nurse:primary", "team_leader:acting"]);
+    await expect(call(COORD, `public.dock_staff_import_apply_roles($1, $2::jsonb)`, [F(), JSON.stringify(rows)])).rejects.toThrow(/not authorised/i);
+  });
+
+  it("an RN acting as Team Leader gets the Team Leader phone during the period, and the RN phone otherwise", async () => {
+    await clearClaims(); await returnAllHeld();
+    await person("ac1", ["registered_nurse"]);
+    await phone("ac-tl"); await allocate("ac-tl", "dedicated", { roles: ["team_leader"] });
+    await phone("ac-rn"); await allocate("ac-rn", "dedicated", { roles: ["registered_nurse"] });
+    await call(OWNER(), `public.dock_staff_acting_set($1, $2, null, $3, 'Acting TL')`, [people.ac1!.id, roleIds.team_leader, FUT(1)]);
+    const r = await reserve("ac1", { key: "acting-rn-1" });
+    expect(r.ok, JSON.stringify(r)).toBe(true);
+    expect(nameOf(phoneOf(r))).toBe("ac-tl");
+    await clearClaims();
+    await db.exec(`set session_replication_role = replica;
+      update public.staff_job_roles set starts_at = now() - interval '2 days', ends_at = now() - interval '1 minute' where staff_id = '${people.ac1!.id}' and assignment = 'acting';
+      set session_replication_role = origin;`);
+    const r2 = await reserve("ac1", { key: "acting-rn-2" });
+    expect(r2.ok, JSON.stringify(r2)).toBe(true);
+    expect(nameOf(phoneOf(r2))).not.toBe("ac-tl");
+    await clearClaims();
+  });
+
+  it("a person with no required role configured is denied a restricted phone and told to contact their manager", async () => {
+    await clearClaims();
+    await person("nr1", []);
+    const r = await reserve("nr1", { key: "no-role-key1" });
+    expect(r.ok).toBe(false);
+    expect(r.code).toBe("not_configured");
+    expect(String(r.message)).toMatch(/ask your manager/i);
+  });
+});
+
 describe("organisation offboarding and export include the new tables", () => {
   it("exports roles, allocations, reservations and dock events, and deletes everything cleanly", async () => {
     const exp = (await svc((q) => q(`select public.export_organisation($1) as r`, [dock.orgId])))[0]!.r as Record<string, unknown[]>;

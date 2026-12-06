@@ -58,7 +58,7 @@ try {
     try { await db.query(readFileSync(join(dir, f), "utf8")); check(`apply ${f} (${Date.now() - t0} ms)`, true); }
     catch (e) { check(`apply ${f}`, false, e.message); throw new Error("stopped at " + f); }
   }
-  check(`applied all ${pending.length} pending migrations`, pending.length === 32, `found ${pending.length}`);
+  check(`applied all ${pending.length} pending migrations`, pending.length === 33, `found ${pending.length}`);
 
   // What must survive.
   for (const [k, t] of [["orgs", "organizations"], ["facs", "facilities"], ["assets", "assets"], ["events", "asset_events"], ["audit", "audit_log"], ["staff", "staff"], ["members", "memberships"]])
