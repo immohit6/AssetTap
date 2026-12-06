@@ -29,10 +29,22 @@ Setup: two organisations; each with two facilities; owner, org admin, facility m
 | 9 | Expired session on manager page | Redirect to sign-in |
 | 10 | Revoked kiosk; revoked controller | Refused; secured dock stays secured |
 | 11 | Expired trial / failed payment | Returns still work; new assets blocked |
-| 12 | Duplicate/invalid/out-of-order Stripe events (test mode) | Needs owner's Stripe test account: **blocked** |
+| 12 | Duplicate/invalid/out-of-order Stripe events (test mode) | **Partly run** (6 Dec 2026, see Stripe test-mode record). Database-backed end-to-end flow still not run |
 | 13 | Failed email delivery | Retries logged: **blocked** (no provider) |
 | 14 | App and database version mismatch | Friendly error, no raw database text |
 | 15 | Internet interruption during collect | Retry is safe |
 | 16 | Missing equipment and recovery | Auto-missing then recover |
 
 Record results here with date, who ran it and hosted vs local.
+
+## Stripe test-mode record (6 Dec 2026, run by Claude in the cloud sandbox, Stripe test account, not hosted app)
+
+Ran for real against Stripe test mode, using the app's own billing code:
+- Created 3 products and 6 AUD prices (Essential/Standard/Plus, monthly and annual: 990, 9900, 1990, 19900, 3990, 39900 cents).
+- Created a Checkout Session for each of the six prices; totals were correct.
+- Created a Customer Portal session.
+- Created test subscriptions; the app's event parser read the real created/updated/deleted events correctly; webhook signature verification passed a round trip.
+
+Not run: the database-backed flow (no staging service-role key here), paying in a browser (checkout.stripe.com is not allow-listed), a real past_due path (needs a Stripe test clock).
+
+Gaps found (not fixed, need owner decisions or approval): payment-failed and incomplete subscriptions are ignored by design (past_due only arrives through subscription updates); quantity changes are not carried into the database; automatic tax is off until decision D6 (prices, GST, consent wording).
