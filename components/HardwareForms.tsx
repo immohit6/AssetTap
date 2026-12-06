@@ -1,9 +1,12 @@
 "use client";
+import { useActionState } from "react";
 import {
   emergencyCustodyAction, emergencyReturnAction, registerControllerAction, revokeControllerAction, setActingAction, setDesignationAction, setHandsetTypeAction,
   setStationAction, setupRequiredAction, telemetrySettingsAction,
 } from "@/app/manage/equipment/hardware/actions";
 import { Hidden, MiniForm, Reason, Text, type RoleOption } from "@/components/EquipmentForms";
+import { Feedback } from "@/components/ManageForms";
+import { SubmitButton } from "@/components/SubmitButton";
 import { EMERGENCY_STATES, HANDSET_LABEL } from "@/lib/dock";
 import type { FormState } from "@/lib/form-state";
 
@@ -33,12 +36,23 @@ export function HandsetTypeForm({ assetId, current, locked }: { assetId: string;
   );
 }
 
-export function RegisterControllerForm({ dockId }: { dockId: string }) {
+/**
+ * Stays mounted after a controller exists so the one-time secret (shown straight after registering) is not lost
+ * when the page refreshes and the form itself is no longer needed.
+ */
+export function RegisterControllerForm({ dockId, hasController }: { dockId: string; hasController: boolean }) {
+  const [state, run] = useActionState<FormState, FormData>(registerControllerAction, {});
   return (
-    <MiniForm action={registerControllerAction as Action} submit="Register controller">
-      <Hidden name="dockId" value={dockId} />
-      <Text id={`rc-${dockId}`} name="label" label="Controller name" required maxLength={60} placeholder="Ward 2 dock controller" />
-    </MiniForm>
+    <form action={run} className="space-y-1">
+      {!hasController && (
+        <div className="flex flex-wrap items-end gap-2">
+          <Hidden name="dockId" value={dockId} />
+          <Text id={`rc-${dockId}`} name="label" label="Controller name" required maxLength={60} placeholder="Ward 2 dock controller" />
+          <SubmitButton className="btn btn-secondary min-h-10">Register controller</SubmitButton>
+        </div>
+      )}
+      <Feedback state={state} />
+    </form>
   );
 }
 

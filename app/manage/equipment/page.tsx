@@ -186,7 +186,7 @@ export default async function EquipmentPage() {
             </li>
           ))}
         </ul>
-        <details className="card mt-3" open={o.docks.length === 0}><summary className="cursor-pointer font-semibold">Add a dock</summary><div className="mt-2"><DockForm /></div></details>
+        <details className="card mt-3"><summary className="cursor-pointer font-semibold">Add a dock</summary><div className="mt-2"><DockForm /></div></details>
       </section>
 
       <section aria-labelledby="settings" className="mt-8">

@@ -75,11 +75,9 @@ export default async function HardwarePage() {
                   <details className="rounded-lg border border-slate-300 p-2"><summary className="cursor-pointer font-medium">Revoke this controller</summary><div className="mt-2"><RevokeControllerForm controllerId={d.controller.id} /></div></details>
                 </div>
               ) : (
-                <div>
-                  <p className="text-slate-700">No controller yet. Without one, this dock is a record only and phones can still be collected by scanning.</p>
-                  <RegisterControllerForm dockId={d.id} />
-                </div>
+                <p className="text-slate-700">No controller yet. Without one, this dock is a record only and phones can still be collected by scanning.</p>
               )}
+              <RegisterControllerForm dockId={d.id} hasController={!!d.controller} />
               <ul className="grid gap-1 sm:grid-cols-2">
                 {d.bays.map((b) => (
                   <li key={b.bay_no} className="flex flex-wrap items-center gap-2">
