@@ -18,9 +18,9 @@ export async function assetState(id: string): Promise<{ status: string; open: nu
   return (await fetch(`${STUB}/__asset?id=${id}`)).json();
 }
 
-/** Switches badge sign-in on for the test facility and gives `ref` a badge (number already upper-case hex). */
-export async function enableBadge(ref: string, badge: string): Promise<void> {
-  await fetch(`${STUB}/__badge`, { method: "POST", body: JSON.stringify({ ref, badge }) });
+/** Switches badge sign-in on for the test facility and gives one of the two fixture people a badge (number already upper-case hex). The stack looks the person up itself. */
+export async function enableBadge(who: "alice" | "bob", badge: string): Promise<void> {
+  await fetch(`${STUB}/__badge`, { method: "POST", body: JSON.stringify({ who, badge }) });
 }
 
 /** Fails the test on any WCAG 2.x A/AA violation (and best-practice rules axe considers certain). */

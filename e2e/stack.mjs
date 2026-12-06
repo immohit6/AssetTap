@@ -129,7 +129,8 @@ const server = http.createServer(async (req, res) => {
     }
     if (req.method === "POST" && url.pathname === "/__badge") {
       // Switch badge sign-in on for the facility and (optionally) give a person a badge. `badge` must already be normalised (upper-case hex).
-      const { ref, badge } = JSON.parse((await readBody(req)) || "{}");
+      const { who, badge } = JSON.parse((await readBody(req)) || "{}");
+      const ref = staff[who]?.ref;
       await pool.query(`update public.facilities set badge_signin = true where id = $1`, [facilityId]);
       if (ref && badge) await pool.query(`update public.people set badge_hash = $3, badge_set_at = now() where org_id = $1 and lower(employee_ref) = lower($2)`, [orgId, String(ref), badgeHash(orgId, String(badge))]);
       return send(res, 200, { ok: true });

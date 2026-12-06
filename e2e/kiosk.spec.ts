@@ -76,7 +76,7 @@ test.describe("shared tablet", () => {
 test.describe("shared tablet: tap your badge", () => {
   const BADGE = "04A1B2C3D4E5F6";
   test.beforeEach(async ({ context, baseURL }) => {
-    await enableBadge(fixture().staff.bob.ref, BADGE);
+    await enableBadge("bob", BADGE);
     await context.addCookies([{ name: "kiosk_device", value: fixture().kioskToken, url: baseURL! }]);
   });
 
