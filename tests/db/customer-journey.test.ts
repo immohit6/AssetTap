@@ -1,7 +1,7 @@
 /**
  * The whole customer journey, with the real database migrations and the real route code. Only two things are stand-ins:
  * Stripe (a local server that records what it is asked) and the browser session (a user id).
- *   website link -> plan hint -> verified account -> onboarding -> trial -> Stripe test checkout -> signed event -> verified activation
+ *   website link -> plan hint -> verified account -> onboarding -> payment required (no trial) -> Stripe test checkout -> signed event -> verified activation
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import http from "node:http";
@@ -112,10 +112,10 @@ describe("every plan and interval, from website link to verified activation", ()
     for (const interval of INTERVALS) {
       it(`${plan} ${interval}`, async () => {
         const acct = await verifiedAccount(plan, interval);
-        // Trial first: the right plan, the right allowance, no card, never the unlimited pilot.
+        // No trial: the organisation waits for payment with the chosen plan noted, and nothing is usable yet.
         let s = await status();
         expect(s.mode).toBe("test");
-        expect(s.status).toMatchObject({ state: "trial", plan_key: plan, interval });
+        expect(s.status).toMatchObject({ state: "payment_required", plan_key: plan, interval, operational: false, setup_fee_due: true });
         expect(s.status.facilities[0]!.asset_limit).toBe(LIMITS[plan]);
 
         // Checkout: the server picks the price and organisation.
@@ -127,7 +127,7 @@ describe("every plan and interval, from website link to verified activation", ()
         s = await status();
         expect(s.status.state).toBe("processing");                      // returning from checkout is NOT activation
         expect(s.status.plan_key).toBe(plan);
-        // Still limited by the trial plan's allowance until the provider confirms (a downgrade of trial rights never happens early either).
+        expect((s.status as unknown as { operational: boolean }).operational).toBe(false);   // still locked until the provider confirms
 
         // The provider's signed event, built from the metadata we sent, is what activates.
         const meta = { plan: form.get("subscription_data[metadata][plan_key]")!, org: form.get("subscription_data[metadata][org_id]")! };
@@ -135,7 +135,7 @@ describe("every plan and interval, from website link to verified activation", ()
         const ok = await send(subEvent(`evt_${acct.org_id}_1`, meta.org, meta.plan, "active", interval === "annual" ? "year" : "month", created));
         expect(await ok.json()).toMatchObject({ ok: true, outcome: "applied" });
         s = await status();
-        expect(s.status).toMatchObject({ state: "active", plan_key: plan, interval });
+        expect(s.status).toMatchObject({ state: "active", plan_key: plan, interval, operational: true, setup_fee_due: false });
         expect(s.status.facilities[0]).toMatchObject({ asset_limit: LIMITS[plan], active_assets: 0 });
 
         // Exactly the plan's allowance, then rejected.
@@ -158,14 +158,17 @@ describe("failure and attack paths", () => {
     await checkout("professional", "monthly");
     // no event ever arrives
     await db.query(`update public.billing_checkouts set created_at = now() - interval '3 hours' where org_id = $1`, [acct.org_id]);
-    expect((await status()).status).toMatchObject({ state: "trial", plan_key: "professional" });
-    await expect(addAsset(acct.org_id, acct.facility_id, "x")).resolves.toBeDefined();   // trial limits still apply and still work
+    expect((await status()).status).toMatchObject({ state: "payment_required", plan_key: "professional", operational: false });
+    // A second attempt expires the first, unfinished checkout link, so the customer can never end up paying twice.
+    seen = [];
+    expect((await checkout("professional", "monthly")).status).toBe(200);
+    expect(seen.map((x) => x.path)).toEqual([expect.stringMatching(/^\/v1\/checkout\/sessions\/cs_test_\d+\/expire$/), "/v1/checkout/sessions"]);
   });
   it("an event with a wrong signature, or a stale one, changes nothing", async () => {
     const acct = await verifiedAccount("business", "monthly");
     const forged = await send(subEvent("evt_forged", acct.org_id, "business", "active", "month", Math.floor(Date.now() / 1000)), "whsec_attacker_attacker_attacker");
     expect(forged.status).toBe(400);
-    expect((await status()).status.state).toBe("trial");
+    expect((await status()).status.state).toBe("payment_required");
   });
   it("an event for one organisation never changes another, and an unknown organisation is ignored", async () => {
     const a = await verifiedAccount("starter", "monthly");
@@ -174,7 +177,7 @@ describe("failure and attack paths", () => {
     await send(subEvent("evt_a_up", a.org_id, "business", "active", "month", Math.floor(Date.now() / 1000) + 5));
     expect((await status()).status).toMatchObject({ state: "active", plan_key: "business" });
     session.user = b.id;
-    expect((await status()).status).toMatchObject({ state: "trial", plan_key: "starter" });
+    expect((await status()).status).toMatchObject({ state: "payment_required", plan_key: "starter" });
     const ghost = await send(subEvent("evt_ghost", "99999999-9999-4999-8999-999999999999", "business", "active", "month", Math.floor(Date.now() / 1000)));
     expect(await ghost.json()).toMatchObject({ outcome: "ignored_unknown_org" });
   });
@@ -193,12 +196,22 @@ describe("failure and attack paths", () => {
     expect((await checkout("starter", "monthly")).status).toBe(401);
     expect((await statusGET()).status).toBe(401);
   });
-  it("tampered, internal or expired plan hints give the default Essential trial, never an error or an unlimited account", async () => {
+  it("tampered, internal or expired plan hints fall back to Essential awaiting payment, never an error or an unlimited account", async () => {
     for (const [plan, interval, age] of [["pilot", "monthly", 0], ["enterprise", "annual", 0], ["../../x", "monthly", 0], ["business", "annual", 30]] as const) {
       const acct = await verifiedAccount(plan, interval, age);
       expect(acct.intent).toMatchObject({ plan: "starter", interval: "monthly" });
-      expect((await status()).status).toMatchObject({ state: "trial", plan_key: "starter" });
+      expect((await status()).status).toMatchObject({ state: "payment_required", plan_key: "starter" });
     }
+  });
+  it("a second subscription for an organisation that is already paying is recorded, not applied (no double billing state)", async () => {
+    const acct = await verifiedAccount("starter", "monthly");
+    const t = Math.floor(Date.now() / 1000) + 10;
+    await send(subEvent("evt_d1", acct.org_id, "starter", "active", "month", t));
+    const other = subEvent("evt_d2", acct.org_id, "business", "active", "month", t + 1);
+    (other.data.object as { id: string }).id = "sub_second_one";
+    const r = await (await send(other)).json();
+    expect(r.outcome).toBe("duplicate_subscription");
+    expect((await status()).status).toMatchObject({ state: "active", plan_key: "starter" });
   });
   it("payment failure, grace and recovery are driven by verified events and never remove a suspension", async () => {
     const acct = await verifiedAccount("professional", "monthly");
