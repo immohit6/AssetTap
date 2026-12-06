@@ -132,3 +132,12 @@ Decisions: (1) **Reverses part of D-047**: the fallback pool for non-PCA staff i
 Open for the owner: phones with no allocation row remain collectable by anyone ("unmanaged"); whether to close that in facilities that use allocation is undecided. The Platform Owner's phone-configuration access is not granted.
 
 Migrations `20261231000100` to `20261231000600`: local only, not applied to staging or production.
+
+## D-049: "Phones must be set up before use" and the dock manager screens (6 Dec 2026)
+
+Owner instruction: after D-048 the owner said "go ahead" to the recommendations (apply to staging, close the unmanaged-phone gap, build the manager screens) and "also make manager screen as well".
+
+Decisions: (1) **Closes the open item in D-048.** A per-facility switch `phones_require_setup`. When on, a phone that is phone-like (category "phone", has an extension, or sits in a dock) and has no allocation row cannot be collected by QR or kiosk (`phone_not_set_up`, "ask your manager"). Returns, hand-overs, manager actions and emergency custody are unaffected. Default **off for every existing facility** (no behaviour change for them); the first dock created at a facility switches it **on** for that facility. A Shift Readiness warning and the hardware page list the phones that are not set up. (2) An acting responsibility now always needs an end (within 90 days) through the older `dock_staff_role_assign` too; before, a blank end meant "no end". (3) The manager screens live on a new page, `/manage/equipment/hardware` (switch, docks with model and controller, handset types, stations, report freshness, emergency handover/return, designation and acting roles) and `/manage/staff/import/roles` (preview then apply). The fallback-pool choice was removed from the allocation form (the database still stores the column; the app passes none). The kiosk already names the dock and compartment for any reserved phone, including a manager-lent phone from another station. (4) Facility managers need the allocation grant for these pages; the Platform Owner still gets no phone configuration.
+
+Applied to **staging only**. Production is untouched.
+

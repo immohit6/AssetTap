@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+const text = (max: number, label: string) => z.string().trim().min(1, `Enter ${label}`).max(max, `${label} is too long`);
+
 /** Messages for the codes the equipment-allocation functions can return to staff. Plain English, no internals. */
 export const DOCK_CODE_MESSAGE: Record<string, string> = {
   not_allocated: "This item is set aside for someone else. Ask a manager if you need it.",
@@ -13,7 +15,32 @@ export const DOCK_CODE_MESSAGE: Record<string, string> = {
   reservation_ended: "That request has ended. Please ask for your phone again.",
   no_reservation: "You don't have a phone reserved.",
   busy: "Someone else just took that phone. Please try again.",
+  phone_not_set_up: "This phone has not been set up for use yet. Please ask your manager.",
+  other_station: "Your phone belongs to a different station. Please go to your station, or ask your manager.",
+  dock_required: "This phone is released by its dock. Please use the dock, or ask your manager.",
+  telemetry_not_ready: "The dock cannot confirm this phone is ready. Please ask your manager to give you the phone.",
+  return_not_verified: "The dock cannot confirm the phone is back, the door closed and locked. Close the door and try again, or tell your manager.",
 };
+
+export const DOCK_MODELS = ["dect", "android"] as const;
+export const DOCK_MODEL_LABEL: Record<string, string> = { dect: "AssetTap Dock DECT", android: "AssetTap Dock Android", generic: "Record only" };
+export const HANDSET_LABEL: Record<string, string> = { dect: "DECT handset", android: "Android phone" };
+/** The database accepts 1 to 48 compartments per dock. */
+export const DOCK_MIN_BAYS = 1;
+export const DOCK_MAX_BAYS = 48;
+export const TELEMETRY_LABEL: Record<string, string> = {
+  fresh: "Ready", stale: "No recent report", unknown: "Not reported yet", offline: "Dock offline", sensor_fault: "Sensor fault",
+  door_lock_fault: "Door or lock problem", not_present: "Phone not in place", not_applicable: "Not controlled by a dock",
+};
+export const EMERGENCY_STATES: Record<string, string> = {
+  unknown: "I don't know what the dock was doing", dock_offline: "The dock was offline", power_failure: "Power failure", door_stuck: "A door was stuck",
+};
+export const dockCreateSchema = z.object({
+  name: text(60, "a dock name"),
+  model: z.enum(DOCK_MODELS, { message: "Choose AssetTap Dock DECT or Android" }),
+  capacity: z.coerce.number().int(`Compartments must be a whole number from ${DOCK_MIN_BAYS} to ${DOCK_MAX_BAYS}`)
+    .min(DOCK_MIN_BAYS, `A dock holds at least ${DOCK_MIN_BAYS} compartment`).max(DOCK_MAX_BAYS, `A dock holds at most ${DOCK_MAX_BAYS} compartments`),
+});
 
 export interface DockReservation {
   reservation_id: string;
@@ -50,7 +77,6 @@ export function minutesPhrase(minutes: number): string {
 }
 
 /** What a manager may type on the equipment forms. Everything is re-validated in the database; these only give friendly errors first. */
-const text = (max: number, label: string) => z.string().trim().min(1, `Enter ${label}`).max(max, `${label} is too long`);
 const optionalText = (max: number) => z.string().trim().max(max).optional().transform((v) => (v ? v : null));
 export const phoneFormSchema = z.object({
   name: text(120, "a phone name"),

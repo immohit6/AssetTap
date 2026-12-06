@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { AddKioskForm, ReissueKioskForm } from "@/components/ManageForms";
 import { Flash } from "@/components/Flash";
 import { SubmitButton } from "@/components/SubmitButton";
@@ -13,8 +14,10 @@ export default async function Kiosks({ searchParams }: { searchParams: Promise<{
   const sp = await searchParams;
   const { supabase, facility, can } = await getManagerContext();
   const canManage = can("manage_kiosks");
-  const { data } = await supabase.from("kiosks").select("id, name, enrolled_at, revoked_at, enrol_expires_at, created_at").eq("facility_id", facility.id).order("created_at", { ascending: false });
+  const { data } = await supabase.from("kiosks").select("id, name, enrolled_at, revoked_at, enrol_expires_at, created_at, dock_id").eq("facility_id", facility.id).order("created_at", { ascending: false });
   const kiosks = data ?? [];
+  const { data: dockRows } = await supabase.from("docks").select("id, name").eq("facility_id", facility.id);
+  const dockName = new Map((dockRows ?? []).map((d) => [d.id, d.name]));
   const status = (k: (typeof kiosks)[number]) =>
     k.revoked_at ? "Switched off" : k.enrolled_at ? `In use (set up ${formatInTimeZone(k.enrolled_at, facility.timezone)})`
       : k.enrol_expires_at && new Date(k.enrol_expires_at) > new Date() ? "Waiting to be set up" : "Link expired";
@@ -30,7 +33,7 @@ export default async function Kiosks({ searchParams }: { searchParams: Promise<{
         <ul className="grid gap-3">
           {kiosks.map((k) => (
             <li key={k.id} className="card flex flex-wrap items-start justify-between gap-3">
-              <div><p className="text-lg font-semibold">{k.name}</p><p className="text-slate-700">{status(k)}</p></div>
+              <div><p className="text-lg font-semibold">{k.name}</p><p className="text-slate-700">{status(k)}</p>{k.dock_id && <p className="text-sm text-slate-700">Station: {dockName.get(k.dock_id) ?? "a dock"}. <Link className="underline" href="/manage/equipment/hardware">Change</Link></p>}</div>
               {canManage && !k.revoked_at && (
                 <div className="flex flex-wrap items-start gap-2">
                   <ReissueKioskForm kioskId={k.id} />

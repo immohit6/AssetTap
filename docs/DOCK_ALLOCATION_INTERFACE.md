@@ -246,3 +246,10 @@ A kiosk can be tied to one dock by `dock_kiosk_station_set`. At that kiosk, auto
 ## O. Remaining dependencies (not software)
 
 Dock hardware and controller selection; transport and gateway authentication; sensor set and reporting rate (sets sensible freshness windows); mechanical override and the power-failure procedure; the handset compatibility catalogue; notification provider choice; manager screens for models, controllers, stations, telemetry, emergency custody and role import (software, next).
+
+## P. "Phones must be set up before use" and the manager screens (migration `20261231000700`, D-049)
+
+- Facility switch `phones_require_setup`: when on, a phone with no allocation row is refused on collect (`phone_not_set_up`). Off by default for existing facilities, switched on when the first dock is created at a facility. `dock_setup_required_set(facility, on)` (manage_allocation, audited), `dock_unmanaged_phones(facility)` (view; feeds the Shift Readiness warning), `dock_hardware_overview(facility)` (feeds the hardware page).
+- An acting responsibility always has an end within 90 days, through `dock_staff_acting_set` and `dock_staff_role_assign`.
+- Screens: `/manage/equipment/hardware` (switch and warning list, docks with model and controller status and per-compartment telemetry, handset types, stations per tablet, report freshness, emergency handover and return, designation and acting roles) and `/manage/staff/import/roles` (preview, then apply; never overwrites an existing designation). Controller secrets are shown once when registered. All of them call the database functions above; the browser sends no facility, organisation or permission that is trusted.
+

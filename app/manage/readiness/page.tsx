@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Badge } from "@/components/ui";
 import { AutoRefresh } from "@/components/AutoRefresh";
@@ -21,7 +22,11 @@ const LABEL: Record<string, string> = { available: "Available", held: "In use", 
 export default async function ReadinessPage() {
   const { supabase, can, facility } = await getManagerContext();
   if (!can("view")) redirect("/manage");
-  const { data, error } = await supabase.rpc("dock_readiness", { p_facility: facility.id });
+  const [{ data, error }, unmanagedRes] = await Promise.all([
+    supabase.rpc("dock_readiness", { p_facility: facility.id }),
+    supabase.rpc("dock_unmanaged_phones", { p_facility: facility.id }),
+  ]);
+  const unmanaged = (unmanagedRes.data ?? { required: false, phones: [] }) as unknown as { required: boolean; phones: { id: string; name: string }[] };
   if (error || !data) return <p role="alert" className="card border-red-300 text-red-800">Shift readiness couldn&apos;t be loaded. Please refresh.</p>;
   const r = data as unknown as Readiness;
   const tz = facility.timezone;
@@ -36,6 +41,14 @@ export default async function ReadinessPage() {
         {!r.ready && <ul className="mt-2 list-disc pl-5">{r.issues.map((i, n) => <li key={n}>{i}</li>)}</ul>}
         {r.ready && <p className="text-slate-700">Every dedicated phone is available, every pool has a phone free, and nothing is overdue.</p>}
       </section>
+
+      {unmanaged.phones.length > 0 && (
+        <section aria-labelledby="unmanaged" role="status" className="card mb-4 border-2 border-amber-500 bg-amber-50">
+          <h2 id="unmanaged" className="font-semibold">{unmanaged.phones.length} phone{unmanaged.phones.length === 1 ? " has" : "s have"} not been set up</h2>
+          <p>{unmanaged.phones.map((p) => p.name).join(", ")}</p>
+          <p className="text-sm text-slate-700">{unmanaged.required ? "Staff cannot collect these until they are set up." : "Anyone can collect these at the moment."} Set them up under <Link className="underline" href="/manage/equipment">Equipment allocation</Link>.</p>
+        </section>
+      )}
 
       <section aria-labelledby="counts" className="mb-6">
         <h2 id="counts" className="mb-2 text-lg font-semibold">All phones</h2>

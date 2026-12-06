@@ -20,7 +20,7 @@ export interface PhoneRow {
 }
 
 /** One small form: its own feedback, its own button. Every field is re-validated in the database. */
-function MiniForm({ action, children, submit, pendingText, className = "flex flex-wrap items-end gap-2" }: {
+export function MiniForm({ action, children, submit, pendingText, className = "flex flex-wrap items-end gap-2" }: {
   action: Action; children: React.ReactNode; submit: string; pendingText?: string; className?: string;
 }) {
   const [state, run] = useActionState<FormState, FormData>(action, EMPTY);
@@ -35,7 +35,7 @@ function MiniForm({ action, children, submit, pendingText, className = "flex fle
   );
 }
 
-function Text({ id, name, label, defaultValue, required, maxLength, placeholder, inputMode }: {
+export function Text({ id, name, label, defaultValue, required, maxLength, placeholder, inputMode }: {
   id: string; name: string; label: string; defaultValue?: string | null; required?: boolean; maxLength?: number; placeholder?: string; inputMode?: "numeric" | "tel" | "text";
 }) {
   return (
@@ -45,8 +45,8 @@ function Text({ id, name, label, defaultValue, required, maxLength, placeholder,
     </div>
   );
 }
-const Reason = ({ id }: { id: string }) => <Text id={id} name="reason" label="Reason (kept in the history)" required maxLength={200} />;
-const Hidden = ({ name, value }: { name: string; value: string }) => <input type="hidden" name={name} value={value} />;
+export const Reason = ({ id }: { id: string }) => <Text id={id} name="reason" label="Reason (kept in the history)" required maxLength={200} />;
+export const Hidden = ({ name, value }: { name: string; value: string }) => <input type="hidden" name={name} value={value} />;
 
 // ---------------------------------------------------------------- phones
 export function AddPhoneForm() {
@@ -114,24 +114,17 @@ export function AllocationForm({ p, roles, pools, staff }: { p: PhoneRow; roles:
       <div>
         <label className="label" htmlFor={`al-m-${p.id}`}>This phone is</label>
         <select id={`al-m-${p.id}`} name="mode" className="field" defaultValue={p.mode ?? "none"}>
-          <option value="none">Not managed (anyone may collect it)</option>
-          <option value="dedicated">Dedicated to the roles or people below (with an optional fallback pool)</option>
+          <option value="none">Not set up yet (staff are told to ask their manager if the set-up switch is on)</option>
+          <option value="dedicated">Assigned to the roles or people below (no one else is ever given it)</option>
           <option value="restricted">Restricted to the roles or people below (never given out automatically)</option>
           <option value="pool">In a shared pool (picked at random)</option>
         </select>
       </div>
       <div className="grid gap-2 sm:grid-cols-2">
         <div>
-          <label className="label" htmlFor={`al-p-${p.id}`}>Shared pool (for pool phones)</label>
+          <label className="label" htmlFor={`al-p-${p.id}`}>Random pool (PCA phones only)</label>
           <select id={`al-p-${p.id}`} name="poolId" className="field" defaultValue={p.pool_id ?? ""}>
             <option value="">None</option>
-            {pools.filter((x) => x.active).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
-          </select>
-        </div>
-        <div>
-          <label className="label" htmlFor={`al-f-${p.id}`}>Fallback pool (if this dedicated phone is not free)</label>
-          <select id={`al-f-${p.id}`} name="fallbackPoolId" className="field" defaultValue={p.fallback_pool_id ?? ""}>
-            <option value="">No fallback. Ask a manager.</option>
             {pools.filter((x) => x.active).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
           </select>
         </div>
@@ -302,9 +295,17 @@ export function SettingsForm({ s }: { s: { reservation_seconds: number; manual_p
 
 export function DockForm() {
   return (
-    <MiniForm action={createDockAction as Action} submit="Add dock">
+    <MiniForm action={createDockAction as Action} submit="Add dock" className="grid gap-2 sm:grid-cols-3">
       <Text id="dk-n" name="name" label="Dock name" required maxLength={60} placeholder="Nurses' station dock" />
-      <Text id="dk-c" name="capacity" label="Compartments" required maxLength={2} inputMode="numeric" defaultValue="8" />
+      <div>
+        <label className="label" htmlFor="dk-m">Dock model</label>
+        <select id="dk-m" name="model" className="field" required defaultValue="">
+          <option value="" disabled>Choose…</option>
+          <option value="dect">AssetTap Dock DECT</option>
+          <option value="android">AssetTap Dock Android</option>
+        </select>
+      </div>
+      <Text id="dk-c" name="capacity" label="Compartments (1 to 48)" required maxLength={2} inputMode="numeric" defaultValue="8" />
     </MiniForm>
   );
 }

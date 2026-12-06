@@ -185,7 +185,9 @@ describe("phone registry: numbers, extensions, replacement", () => {
 
   it("refuses to replace or retire a phone that someone is holding", async () => {
     const p = await phone("held1");
+    await call(OWNER(), `public.dock_setup_required_set($1, false)`, [dock.facilityId]);   // an unmanaged phone is only collectable while the switch is off
     expect((await collectQr("repl-rn", "held1")).ok).toBe(true);
+    await call(OWNER(), `public.dock_setup_required_set($1, true)`, [dock.facilityId]);
     await expect(call(OWNER(), `public.dock_phone_replace($1, 'X', null, null, null, 'x')`, [p.id])).rejects.toThrow(/in use|holding|checked out|return/i);
     await expect(call(OWNER(), `public.dock_phone_set_state($1, 'retired', 'old')`, [p.id])).rejects.toThrow(/in use|holding|checked out|return/i);
     expect((await returnQr("repl-rn", "held1")).ok).toBe(true);
@@ -491,8 +493,10 @@ describe("reservations: lifecycle, safety and races", () => {
   it("manual QR collection still works for phones that are not managed, and for managed ones the person is allowed", async () => {
     await clearClaims();
     const free = await phone("unmanaged");
+    await call(OWNER(), `public.dock_setup_required_set($1, false)`, [dock.facilityId]);   // facilities that have not switched on "must be set up" keep the old behaviour
     expect((await collectQr("r2", "unmanaged")).ok).toBe(true);
     expect((await returnQr("r2", "unmanaged")).ok).toBe(true);
+    await call(OWNER(), `public.dock_setup_required_set($1, true)`, [dock.facilityId]);
     expect(free.id).toBeTruthy();
   });
 
@@ -1463,6 +1467,78 @@ describe("staff roles: designation, acting responsibility and bulk role import",
     expect(r.ok).toBe(false);
     expect(r.code).toBe("not_configured");
     expect(String(r.message)).toMatch(/ask your manager/i);
+  });
+});
+
+describe("\"phones must be set up before use\": the switch, the warning list and the manager hardware overview", () => {
+  const setSwitch = (on: boolean, user = OWNER()) => call(user, `public.dock_setup_required_set($1, $2)`, [dock.facilityId, on]);
+  const flag = async () => (await db.query<{ v: boolean }>(`select phones_require_setup v from public.facilities where id = $1`, [dock.facilityId])).rows[0]!.v;
+
+  it("the first dock created at a facility switches it on; the owner can switch it off and on, with an audit entry", async () => {
+    expect(await flag()).toBe(true);   // this facility already has docks
+    expect((await setSwitch(false)).ok).toBe(true);
+    expect(await flag()).toBe(false);
+    expect((await setSwitch(true)).ok).toBe(true);
+    const a = await db.query<{ n: number }>(`select count(*)::int n from public.audit_log where facility_id = $1 and action = 'dock_settings_changed' and detail like 'Phones must be set up%'`, [dock.facilityId]);
+    expect(a.rows[0]!.n).toBeGreaterThanOrEqual(2);
+  });
+
+  it("only people who may configure allocation can change it", async () => {
+    await expect(setSwitch(false, VIEWER)).rejects.toThrow();
+    await expect(setSwitch(false, COORD)).rejects.toThrow();
+    expect(await flag()).toBe(true);
+  });
+
+  it("with the switch on, a phone nobody has set up cannot be collected by QR; once set up, or with the switch off, it can", async () => {
+    await person("su1", ["pca"]);
+    await phone("unset1");
+    const refused = await collectQr("su1", "unset1");
+    expect(refused).toMatchObject({ ok: false, code: "phone_not_set_up" });
+    expect(String(refused.message)).toMatch(/ask your manager/i);
+    await setSwitch(false);
+    expect((await collectQr("su1", "unset1")).ok).toBe(true);   // switch off: exactly the old behaviour
+    await returnQr("su1", "unset1");
+    await setSwitch(true);
+    await allocate("unset1", "dedicated", { staff: ["su1"] });
+    expect((await collectQr("su1", "unset1")).ok).toBe(true);
+    await returnQr("su1", "unset1");
+  });
+
+  it("returns always work for a phone that is not set up, even with the switch on", async () => {
+    await person("su2", ["pca"]);
+    await phone("unset2");
+    await setSwitch(false);
+    expect((await collectQr("su2", "unset2")).ok).toBe(true);
+    await setSwitch(true);
+    expect((await returnQr("su2", "unset2")).ok).toBe(true);
+  });
+
+  it("the warning list names unmanaged phones and drops them once they are set up", async () => {
+    await phone("unset3");
+    const before = await call(OWNER(), `public.dock_unmanaged_phones($1)`, [dock.facilityId]);
+    expect(before.required).toBe(true);
+    expect((before.phones as { id: string }[]).map((p) => p.id)).toContain(phones.unset3!.id);
+    await allocate("unset3", "pool", { pool: await pool("Setup list pool", { open: true }) });
+    const after = await call(OWNER(), `public.dock_unmanaged_phones($1)`, [dock.facilityId]);
+    expect((after.phones as { id: string }[]).map((p) => p.id)).not.toContain(phones.unset3!.id);
+    // anyone who can view may see the warning, nobody outside the facility can
+    expect((await call(VIEWER, `public.dock_unmanaged_phones($1)`, [dock.facilityId])).required).toBe(true);
+    await expect(call(FM_NONE, `public.dock_unmanaged_phones($1)`, [dock.facilityId])).rejects.toThrow();
+  });
+
+  it("an acting responsibility always needs an end, through either function", async () => {
+    const who = await person("su3", ["pca"]);
+    await expect(call(OWNER(), `public.dock_staff_role_assign($1, $2, 'acting', null, 'cover')`, [who.id, roleIds.team_leader])).rejects.toThrow(/end time/i);
+    await expect(call(OWNER(), `public.dock_staff_acting_set($1, $2, null, null, 'cover')`, [who.id, roleIds.team_leader])).rejects.toThrow(/end time/i);
+    expect((await call(OWNER(), `public.dock_staff_role_assign($1, $2, 'acting', now() + interval '8 hours', 'cover')`, [who.id, roleIds.team_leader])).ok).toBe(true);
+  });
+
+  it("the hardware overview lists docks with model and controller, phones with handset type, and kiosks with their station", async () => {
+    const o = await call(OWNER(), `public.dock_hardware_overview($1)`, [dock.facilityId]);
+    expect(o.setup_required).toBe(true);
+    expect(Array.isArray(o.docks) && Array.isArray(o.phones) && Array.isArray(o.kiosks)).toBe(true);
+    expect((o.docks as { model: string }[]).every((d) => ["dect", "android", "generic"].includes(d.model))).toBe(true);
+    await expect(call(VIEWER, `public.dock_hardware_overview($1)`, [dock.facilityId])).rejects.toThrow();
   });
 });
 

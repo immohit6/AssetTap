@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import {
   AddPhoneForm, AllocationForm, BayForm, CancelReservationForm, ClearBayForm, DockForm, EditPhoneForm, PhoneStateForm, PoolForm, RemoveRoleForm, ReplacePhoneForm,
-  ResolveForm, RoleForm, SettingsForm, StaffRoleForm, TempAssignForm, TempRevokeForm, type PhoneRow, type RoleOption,
+  ResolveForm, RoleForm, SettingsForm, TempAssignForm, TempRevokeForm, type PhoneRow, type RoleOption,
 } from "@/components/EquipmentForms";
 import { Badge, type Tone } from "@/components/ui";
 import { getManagerContext } from "@/lib/auth";
@@ -62,9 +63,10 @@ export default async function EquipmentPage() {
     <>
       <h1 className="mb-1 text-2xl font-bold">Equipment allocation</h1>
       <p className="mb-4 max-w-3xl text-slate-700">
-        Decide which phone goes to whom. Phones can be dedicated to a role or a person, or shared in a pool and picked at random. Changes apply to the next request:
-        anyone already holding a phone keeps it, and every change is recorded with your name and the reason.
+        Decide which phone goes to whom. Only PCAs are given a random phone from a shared pool. Everyone else is given the phone assigned to them or to their role, and is told to contact their manager if it is not available.
+        Changes apply to the next request: anyone already holding a phone keeps it, and every change is recorded with your name and the reason.
       </p>
+      <p className="mb-4"><Link className="btn btn-secondary" href="/manage/equipment/hardware">Dock hardware, stations, emergency handover and who is what</Link></p>
 
       {needsCheck.length > 0 && (
         <section aria-labelledby="needs-check" className="card mb-4 border-2 border-red-400">
@@ -123,7 +125,7 @@ export default async function EquipmentPage() {
 
       <section aria-labelledby="pools" className="mt-8">
         <h2 id="pools" className="mb-3 text-xl font-semibold">Shared pools ({o.pools.length})</h2>
-        <p className="mb-2 max-w-3xl text-slate-700">A pool is a group of phones people share. Each request gets a free phone chosen at random, never one set aside for another role, never one in use, faulty or out of service.</p>
+        <p className="mb-2 max-w-3xl text-slate-700">A pool is a group of phones that PCAs share. Each PCA request gets a free phone chosen at random, never one assigned to someone else, never one in use, faulty or out of service. Other roles are never given a pool phone.</p>
         <ul className="grid gap-3">
           {o.pools.map((p) => (
             <li key={p.id} className="card space-y-2">
@@ -149,7 +151,7 @@ export default async function EquipmentPage() {
           ))}
         </div>
         <details className="card mt-3"><summary className="cursor-pointer font-semibold">Add your own role</summary><div className="mt-2"><RoleForm /></div></details>
-        <details className="card mt-3"><summary className="cursor-pointer font-semibold">Give someone a role</summary><div className="mt-2"><StaffRoleForm staff={staff} roles={roles} /></div></details>
+        <p className="card mt-3">To set someone&apos;s professional designation or an acting responsibility (with its start and end), or to import them from a spreadsheet, use <Link className="underline" href="/manage/equipment/hardware">Dock hardware and who is what</Link>.</p>
         <details className="card mt-3"><summary className="cursor-pointer font-semibold">Who has which role ({people.filter((p) => p.roles.length).length} of {people.length})</summary>
           <ul className="mt-2 space-y-2">
             {people.map((p) => (
@@ -170,7 +172,7 @@ export default async function EquipmentPage() {
 
       <section aria-labelledby="docks" className="mt-8">
         <h2 id="docks" className="mb-1 text-xl font-semibold">Docks and compartments</h2>
-        <p className="mb-3 max-w-3xl text-slate-700">Record where each phone lives. One phone per compartment. This is only a record: it does not need any dock hardware, and it never limits how many phones your plan allows.</p>
+        <p className="mb-3 max-w-3xl text-slate-700">Record where each phone lives. One phone per compartment, and a dock holds only DECT handsets or only Android phones. Without a registered controller this is only a record: it needs no dock hardware and never limits how many phones your plan allows.</p>
         <ul className="grid gap-3">
           {o.docks.map((d) => (
             <li key={d.id} className="card space-y-2">

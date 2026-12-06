@@ -2,7 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { getManagerContext } from "@/lib/auth";
 import type { FormState } from "@/lib/form-state";
-import { dockError, phoneFormSchema, phoneStateSchema, reasonSchema, settingsSchema } from "@/lib/dock";
+import { dockCreateSchema, dockError, phoneFormSchema, phoneStateSchema, reasonSchema, settingsSchema } from "@/lib/dock";
 import { uuidSchema } from "@/lib/validators";
 
 /**
@@ -66,7 +66,7 @@ export async function setAllocationAction(_p: FormState, f: FormData): Promise<F
   if (!asset || !["dedicated", "restricted", "pool", "none"].includes(mode)) return bad("Choose a phone and who it is for.");
   if (!reason.success) return bad(reason.error.issues[0]!.message);
   return run("dock_allocation_set", () => ({
-    p_asset: asset, p_mode: mode, p_pool: id(f, "poolId"), p_fallback: id(f, "fallbackPoolId"),
+    p_asset: asset, p_mode: mode, p_pool: id(f, "poolId"), p_fallback: null,
     p_role_ids: ids(f, "roleIds"), p_staff_ids: ids(f, "staffIds"), p_reason: reason.data,
   }), "Allocation saved. It applies to the next request. Anyone already holding this phone keeps it.");
 }
@@ -76,7 +76,7 @@ export async function savePoolAction(_p: FormState, f: FormData): Promise<FormSt
   if (!name) return bad("Enter a pool name.");
   return run("dock_pool_save", (fac) => ({
     p_facility: fac, p_pool: id(f, "poolId"), p_name: name, p_is_open: f.get("isOpen") === "on", p_role_ids: ids(f, "roleIds"),
-    p_fallback: id(f, "fallbackPoolId"), p_active: f.get("activeField") ? f.get("active") === "on" : true,
+    p_fallback: null, p_active: f.get("activeField") ? f.get("active") === "on" : true,
   }), "Pool saved.");
 }
 
@@ -147,10 +147,9 @@ export async function saveSettingsAction(_p: FormState, f: FormData): Promise<Fo
 }
 
 export async function createDockAction(_p: FormState, f: FormData): Promise<FormState> {
-  const name = str(f, "name").trim();
-  const cap = Number(f.get("capacity"));
-  if (!name || !Number.isInteger(cap) || cap < 1 || cap > 60) return bad("Enter a dock name and a number of compartments from 1 to 60.");
-  return run("dock_create", (fac) => ({ p_facility: fac, p_name: name, p_capacity: cap }), "Dock added.");
+  const v = dockCreateSchema.safeParse({ name: str(f, "name"), model: str(f, "model"), capacity: str(f, "capacity") });
+  if (!v.success) return bad(v.error.issues[0]?.message ?? "Please check the form.");
+  return run("dock_create", (fac) => ({ p_facility: fac, p_name: v.data.name, p_capacity: v.data.capacity, p_model: v.data.model }), "Dock added.");
 }
 
 export async function assignBayAction(_p: FormState, f: FormData): Promise<FormState> {
