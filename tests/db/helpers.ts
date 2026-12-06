@@ -138,6 +138,8 @@ export interface ActionArgs {
   kioskId?: string | null;
   assetId?: string | null;
   note?: string | null;
+  /** Shift choice during a handover overlap: a shift name, optionally "|double". */
+  shift?: string | null;
   /** Employee ID of the colleague an item is offered to. */
   toRef?: string | null;
 }
@@ -150,9 +152,9 @@ export async function act(db: PGlite | Transaction, a: ActionArgs): Promise<Acti
   const who = signInFor(a.facilityId, a.pin, a.ref);
   const run = async (tx: PGlite | Transaction) => {
     const r = await tx.query<{ r: ActionResult }>(
-      `select public.perform_asset_action($1, $2, $3, $4, $5, $6, $7::uuid, $8::uuid, $9, $10) as r`,
+      `select public.perform_asset_action($1, $2, $3, $4, $5, $6, $7::uuid, $8::uuid, $9, $10, $11) as r`,
       [a.action ?? "lookup", who.ref, hashSignIn(PEPPER, who.orgId, who.ref, a.pin), a.key ?? newKey(), a.source ?? "src:test",
-        a.qr ?? null, a.kioskId ?? null, a.assetId ?? null, a.note ?? null, a.toRef ?? null]);
+        a.qr ?? null, a.kioskId ?? null, a.assetId ?? null, a.note ?? null, a.toRef ?? null, a.shift ?? null]);
     return r.rows[0]!.r;
   };
   if ("transaction" in db) {

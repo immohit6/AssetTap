@@ -118,10 +118,13 @@ describe("collection stores the due time, and overdue follows due time plus grac
 describe("set_facility_rules validation, permission and audit", () => {
   const bad = (rule: string, hours: number, grace: number, shifts: unknown[], message: RegExp) => expect(rules(rule, hours, grace, shifts)).rejects.toThrow(message);
 
-  it("refuses overlapping shifts, including overnight ones", async () => {
-    await bad("hours", 12, 0, [{ name: "A", start: "07:00", end: "15:00" }, { name: "B", start: "14:00", end: "22:00" }], /must not overlap/);
-    await bad("hours", 12, 0, [{ name: "Night", start: "22:00", end: "06:00" }, { name: "Early", start: "05:00", end: "09:00" }], /must not overlap/);
-    await bad("hours", 12, 0, [{ name: "Night", start: "22:00", end: "06:00" }, { name: "Late", start: "21:00", end: "23:00" }], /must not overlap/);
+  it("allows handover overlaps of up to 2 hours, but not three shifts at once or longer overlaps", async () => {
+    await rules("hours", 12, 0, [{ name: "A", start: "07:00", end: "15:15" }, { name: "B", start: "15:00", end: "23:15" }, { name: "C", start: "23:00", end: "07:15" }]);
+    await rules("hours", 12, 0, [{ name: "Night", start: "22:00", end: "06:00" }, { name: "Late", start: "21:00", end: "23:00" }]);   // 60 minutes, overnight
+    await bad("hours", 12, 0, [{ name: "A", start: "07:00", end: "15:00" }, { name: "B", start: "12:00", end: "22:00" }], /at most 2 hours/);
+    await bad("hours", 12, 0, [{ name: "Night", start: "22:00", end: "06:00" }, { name: "Early", start: "03:00", end: "09:00" }], /at most 2 hours/);
+    await bad("hours", 12, 0, [{ name: "A", start: "07:00", end: "15:00" }, { name: "B", start: "14:00", end: "22:00" }, { name: "C", start: "14:30", end: "16:00" }], /two shifts can overlap/i);
+    await bad("hours", 12, 0, [{ name: "A|B", start: "07:00", end: "15:00" }], /cannot contain/);
     await rules("hours", 12, 0, [{ name: "A", start: "07:00", end: "15:00" }, { name: "B", start: "15:00", end: "22:00" }, { name: "C", start: "22:00", end: "07:00" }]);   // touching is fine
   });
 

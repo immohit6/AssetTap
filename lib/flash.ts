@@ -14,6 +14,7 @@ export const OK_MESSAGES = {
   pin_unlocked: "Unblocked. The wrong attempts stay in the record.",
   staff_anonymised: "Name and Employee ID removed. The equipment history is kept.",
   item_missing: "Marked as missing. Staff cannot collect it until it is found.",
+  due_extended: "Due time extended.",
   item_recovered: "Recorded as found.",
   item_moved: "Item moved to the chosen person. Any waiting hand-over was cancelled.",
   badge_saved: "Badge saved. They can now tap it, then enter their PIN.",
@@ -46,6 +47,7 @@ export const OK_MESSAGES = {
 
 export const ERROR_MESSAGES = {
   unknown_item: "Unknown item.",
+  extend_invalid: "Choose how much longer (up to 7 days from now) and give a short reason.",
   unknown_person: "Unknown person.",
   unknown_tablet: "Unknown tablet.",
   no_access: "You don't have access to that.",

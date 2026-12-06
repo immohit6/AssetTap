@@ -5,7 +5,7 @@ import { z } from "zod";
 import { adminClient } from "@/lib/supabase/admin";
 import { completePinSetup, performAssetAction, type StaffActionResult } from "@/lib/staff-api";
 import { newToken, sha256Hex } from "@/lib/tokens";
-import { employeeRefSchema, exactlyOneWho, idempotencyKeySchema, pinSchema, setupCodeSchema, uuidSchema, whoFields } from "@/lib/validators";
+import { employeeRefSchema, exactlyOneWho, idempotencyKeySchema, pinSchema, setupCodeSchema, shiftChoiceSchema, uuidSchema, whoFields } from "@/lib/validators";
 
 const KIOSK_COOKIE = "kiosk_device";
 
@@ -45,6 +45,7 @@ const actSchema = z.object({
   ...whoFields, pin: pinSchema, assetId: uuidSchema, idempotencyKey: idempotencyKeySchema,
   action: z.enum(["collect", "return", "offer_transfer", "accept_transfer", "decline_transfer", "cancel_transfer"]),
   toRef: employeeRefSchema.optional(),
+  shiftChoice: shiftChoiceSchema,
 }).refine(exactlyOneWho);
 
 export async function kioskAct(raw: unknown): Promise<StaffActionResult> {
@@ -56,6 +57,7 @@ export async function kioskAct(raw: unknown): Promise<StaffActionResult> {
     action: p.data.action, employeeRef: p.data.employeeRef, badge: p.data.badge, facilityId: kiosk.facility_id,
     pin: p.data.pin, orgId: kiosk.org_id, kioskId: kiosk.kiosk_id,
     assetId: p.data.assetId, idempotencyKey: p.data.idempotencyKey, toRef: p.data.toRef,
+    shiftChoice: p.data.action === "collect" ? p.data.shiftChoice : undefined,
   });
 }
 

@@ -226,6 +226,23 @@ export async function recoverAssetAction(formData: FormData) {
   backOk(back, "item_recovered");
 }
 
+/** A manager gives the holder more time: the new due time is the current one (or now, if already late) plus N hours. Audited. */
+export async function extendDueAction(formData: FormData) {
+  const asset = uuidSchema.safeParse(formData.get("assetId"));
+  const back = safeReturn(formData.get("returnTo"), "/manage");
+  if (!asset.success) backError(back, "unknown_item");
+  const hours = Number(formData.get("hours"));
+  const reason = String(formData.get("reason") ?? "").trim().slice(0, 200);
+  if (![1, 2, 4, 8, 12, 24].includes(hours) || reason.length < 3) backError(back, "extend_invalid");
+  const { supabase } = await getManagerContext();
+  const { data: row } = await supabase.from("asset_board").select("due_at").eq("id", asset.data!).maybeSingle();
+  const from = Math.max(Date.now(), row?.due_at ? Date.parse(String(row.due_at)) : 0);
+  const { error } = await supabase.rpc("extend_due", { p_asset: asset.data!, p_until: new Date(from + hours * 3600_000).toISOString(), p_reason: reason });
+  if (error) backError(back, "extend_invalid");
+  revalidatePath("/manage", "layout");
+  backOk(back, "due_extended");
+}
+
 // ----------------------------------------------------------- hand-overs
 
 /** A manager moves an item to someone directly (for example when the holder has gone home). Audited. */
@@ -310,7 +327,7 @@ export async function saveRulesAction(formData: FormData) {
 /** Only these fixed sentences from our own database function are ever shown back; anything else becomes a generic error. */
 function ruleMessage(message: string): string | null {
   const known = [
-    "Shifts must not overlap", "Shift times must look like 07:00", "A shift must start and end at different times", "Shift names must be different",
+    "Shifts must not overlap", "At most two shifts can overlap at the same time", "Two shifts can overlap by at most 2 hours (a handover)", "Shift names cannot contain |", "Shift times must look like 07:00", "A shift must start and end at different times", "Shift names must be different",
     "Each shift needs a name of up to 40 characters", "Add at least one shift to use end-of-shift due times", "Hours must be between 1 and 720",
     "Grace must be between 0 and 1440 minutes", "Use at most 6 shifts",
   ];

@@ -2,9 +2,10 @@
 import { GuestNotice } from "@/components/GuestNotice";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { SetupPin } from "@/components/SetupPin";
+import { ShiftPicker, shiftChoiceValue } from "@/components/ShiftPicker";
 import { SignInEntry, type Who } from "@/components/SignInEntry";
 import { useIdleReset } from "@/components/useIdle";
-import { formatInTimeZone } from "@/lib/time";
+import { formatInTimeZone, formatTimeOnly } from "@/lib/time";
 import type { StaffAction, StaffActionResult } from "@/lib/staff-api";
 import { assetAction, setupPinAction } from "@/app/a/[token]/actions";
 
@@ -28,6 +29,7 @@ export function AssetFlow({ token, assetName, facilityName, timezone, badgeSigni
   const [result, setResult] = useState<StaffActionResult | null>(null);
   const [note, setNote] = useState("");
   const [toRef, setToRef] = useState("");
+  const [shift, setShift] = useState<{ name: string; double: boolean }>({ name: "", double: false });
   const pinRef = useRef("");      // memory only: never stored, cleared on reset
   const whoRef = useRef<Who | null>(null);      // who signed in (Employee ID or badge) for this sign-in, memory only
   const [setupDone, setSetupDone] = useState(false);
@@ -41,7 +43,7 @@ export function AssetFlow({ token, assetName, facilityName, timezone, badgeSigni
   const reset = useCallback(() => {
     session.current += 1;
     pinRef.current = ""; whoRef.current = null; keys.current.clear();
-    setStep("pin"); setSetupDone(false); setLookup(null); setResult(null); setError(null); setNote(""); setToRef(""); setBusy(false);
+    setStep("pin"); setSetupDone(false); setShift({ name: "", double: false }); setLookup(null); setResult(null); setError(null); setNote(""); setToRef(""); setBusy(false);
   }, []);
   const secondsLeft = useIdleReset(60_000, reset, step !== "pin", 10_000);
 
@@ -55,7 +57,7 @@ export function AssetFlow({ token, assetName, facilityName, timezone, badgeSigni
       const r = await assetAction({ token, ...who, pin, action: "lookup" });
       if (s !== session.current) return;
       if (!r.ok) { setError(r.message ?? "That didn't work."); return; }
-      pinRef.current = pin; whoRef.current = who; setLookup(r); setStep("choose");
+      pinRef.current = pin; whoRef.current = who; setLookup(r); setShift({ name: r.shift_options?.[0]?.name ?? "", double: false }); setStep("choose");
     } catch {
       if (s === session.current) setError("No connection. Check your signal and try again.");
     } finally { if (s === session.current) setBusy(false); }
@@ -82,7 +84,8 @@ export function AssetFlow({ token, assetName, facilityName, timezone, badgeSigni
     const key = keys.current.get(action) ?? crypto.randomUUID();
     keys.current.set(action, key);
     try {
-      const r = await assetAction({ token, ...whoRef.current, pin: pinRef.current, action, idempotencyKey: key, note: note || undefined, toRef: colleague });
+      const shiftChoice = action === "collect" && shift.name ? shiftChoiceValue(shift.name, shift.double) : undefined;
+      const r = await assetAction({ token, ...whoRef.current, pin: pinRef.current, action, idempotencyKey: key, note: note || undefined, toRef: colleague, shiftChoice });
       if (s !== session.current) return;
       keys.current.delete(action);
       if (r.ok) { setResult(r); setStep("done"); pinRef.current = ""; whoRef.current = null; }
@@ -116,6 +119,9 @@ export function AssetFlow({ token, assetName, facilityName, timezone, badgeSigni
           <h2 id="hi" ref={heading} tabIndex={-1} className="text-center text-xl font-semibold outline-none">Hi {lookup.staff_name}</h2>
           <GuestNotice returnOnly={lookup.return_only} expiresAt={lookup.access_expires_at} timezone={timezone} />
           <p aria-live="assertive" className="min-h-6 text-center font-medium text-red-700">{error ?? ""}</p>
+          {state === "available" && !!lookup.shift_options?.length && (
+            <ShiftPicker options={lookup.shift_options} timezone={timezone} name={shift.name} double={shift.double} disabled={busy} onChange={(name, double) => setShift({ name, double })} />
+          )}
           {state === "available" && <button className="btn btn-primary h-16 w-full text-xl" disabled={busy} onClick={() => run("collect")}>{busy ? "Working…" : "Collect"}</button>}
           {state === "held_by_you" && <button className="btn btn-primary h-16 w-full text-xl" disabled={busy} onClick={() => run("return")}>{busy ? "Working…" : "Return"}</button>}
           {state === "held_by_you" && !lookup.transfer && (
@@ -174,6 +180,7 @@ export function AssetFlow({ token, assetName, facilityName, timezone, badgeSigni
           <p className="text-5xl" aria-hidden>✓</p>
           <h2 ref={heading} tabIndex={-1} className="text-2xl font-bold outline-none">{ACTION_LABEL[(result.action ?? "lookup") as keyof typeof ACTION_LABEL]}</h2>
           <p className="text-lg">{result.asset?.name}</p>
+          {result.action === "collect" && result.due_at && <p className="font-semibold">Please return it by {formatTimeOnly(result.due_at, result.timezone ?? timezone)}.</p>}
           {result.transfer?.other_name && result.action === "offer_transfer" && <p>Offered to <strong>{result.transfer.other_name}</strong>.</p>}
           {ACTION_NOTE[(result.action ?? "lookup") as keyof typeof ACTION_LABEL] && <p className="text-slate-700">{ACTION_NOTE[(result.action ?? "lookup") as keyof typeof ACTION_LABEL]}</p>}
           <p className="text-slate-600">{result.at ? formatInTimeZone(result.at, result.timezone ?? timezone) : ""}</p>

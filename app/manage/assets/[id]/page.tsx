@@ -9,7 +9,7 @@ import { getManagerContext } from "@/lib/auth";
 import { formatInTimeZone } from "@/lib/time";
 import { uuidSchema } from "@/lib/validators";
 import { TYPE_LABEL, whoLabel } from "@/lib/history";
-import { manageAssetAction, managerTransferAction, markMissingAction, moveAssetAction, recoverAssetAction } from "../../actions";
+import { extendDueAction, manageAssetAction, managerTransferAction, markMissingAction, moveAssetAction, recoverAssetAction } from "../../actions";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Edit equipment" };
@@ -21,7 +21,7 @@ export default async function AssetDetail({ params, searchParams }: { params: Pr
   const { supabase, facility, facilities, can } = await getManagerContext();
   const canManage = can("manage_assets");
   const [{ data: asset }, { data: events }, { data: staffList }] = await Promise.all([
-    supabase.from("asset_board").select("id, name, category, short_code, status, display_status, holder_name").eq("id", id).eq("facility_id", facility.id).maybeSingle(),
+    supabase.from("asset_board").select("id, name, category, short_code, status, display_status, holder_name, due_at").eq("id", id).eq("facility_id", facility.id).maybeSingle(),
     supabase.from("event_log").select("id, type, note, staff_name, related_staff_name, by_manager, created_at").eq("asset_id", id).eq("facility_id", facility.id).order("created_at", { ascending: false }).limit(15),
     canManage ? supabase.from("staff").select("id, display_name").eq("facility_id", facility.id).eq("active", true).order("display_name") : Promise.resolve({ data: [] as { id: string; display_name: string }[] }),
   ]);
@@ -46,6 +46,22 @@ export default async function AssetDetail({ params, searchParams }: { params: Pr
             <Link className="btn btn-secondary" href={`/manage/labels?id=${id}`}>Print QR label</Link>
             {canManage && asset.status === "faulty" && <form action={manageAssetAction}>{hidden("resolve_fault")}<SubmitButton>Mark fault as resolved</SubmitButton></form>}
             {canManage && asset.status === "checked_out" && <form action={manageAssetAction}>{hidden("force_return")}<p className="mb-2 text-sm text-slate-700">Held by {asset.holder_name}. Use this if they left without returning it.</p><SubmitButton className="btn btn-secondary">Mark as returned</SubmitButton></form>}
+            {canManage && asset.status === "checked_out" && (
+              <details className="rounded-lg border border-slate-300 p-3">
+                <summary className="cursor-pointer font-medium">Give more time{asset.due_at ? ` (due ${formatInTimeZone(String(asset.due_at), facility.timezone)})` : ""}</summary>
+                <form action={extendDueAction} className="mt-3 space-y-2">
+                  <input type="hidden" name="assetId" value={id} /><input type="hidden" name="returnTo" value={back} />
+                  <p className="text-sm text-slate-700">For an extension or a double shift. Counted from the current due time (or from now if it is already late). Recorded in the audit log.</p>
+                  <label className="label" htmlFor="ext-hours">Extra time</label>
+                  <select id="ext-hours" name="hours" className="field" defaultValue="8">
+                    {[1, 2, 4, 8, 12, 24].map((h) => <option key={h} value={h}>{h} hour{h === 1 ? "" : "s"}</option>)}
+                  </select>
+                  <label className="label" htmlFor="ext-reason">Reason</label>
+                  <input id="ext-reason" name="reason" required minLength={3} maxLength={200} className="field" placeholder="e.g. working a double shift" />
+                  <SubmitButton className="btn btn-secondary">Extend</SubmitButton>
+                </form>
+              </details>
+            )}
             {canManage && asset.status === "checked_out" && (
               <details className="rounded-lg border border-slate-300 p-3">
                 <summary className="cursor-pointer font-medium">Move to someone else</summary>
