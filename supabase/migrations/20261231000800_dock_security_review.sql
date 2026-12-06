@@ -139,8 +139,6 @@ begin
 end;
 $$;
 
--- An acting responsibility always has an end. (The earlier function let a missing end mean "no end"; this closes that.)
-
 revoke all on function public._dock_mark_secured(), public._asset_secured(uuid), public._asset_controller(uuid), public._staff_random_eligible(uuid, timestamptz),
   public._dock_bay_compat(), public.dock_unsecure(uuid, text), public.dock_phone_set_type(uuid, text), public.dock_hardware_overview(uuid) from public, anon, authenticated, service_role;
 grant execute on function public.dock_unsecure(uuid, text), public.dock_phone_set_type(uuid, text), public.dock_hardware_overview(uuid) to authenticated;
