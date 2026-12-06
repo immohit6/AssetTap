@@ -4,14 +4,14 @@ import { getSiteSettings } from "@/lib/site-settings";
 import PlanComparison from "./PlanComparison";
 
 export const metadata: Metadata = {
-  title: "Pricing preview",
-  description: "Compare proposed affordable AssetTap plans for shared equipment in Australian aged care.",
+  title: "Pricing",
+  description: "Compare affordable AssetTap plans for shared equipment in Australian aged care.",
 };
 
 const faqs = [
   ["What happens if we reach our asset limit?", "The proposed paid plans will allow existing equipment workflows to continue. New asset registration will require an upgrade or the retirement of an unused asset. Historical records will be preserved."],
-  ["Can we pay or start a paid subscription today?", "Not yet. These prices are a commercial preview. Contact us to discuss pilot access; online checkout and automatic renewal are not enabled by this page."],
-  ["Will there be a free trial?", "A 30-day trial without card details is proposed. Trial eligibility, start date and final terms will be confirmed before commercial launch."],
+  ["How do we subscribe?", "If trial signup is available, choose your plan, verify your manager account and set up your facility. Paid subscriptions are managed by an authorised billing owner after onboarding, when checkout is enabled. Contact us if signup or payment is unavailable."],
+  ["Is there a free trial?", "When trial signup is available, the current trial duration and card requirements are shown with the plans. Your trial starts after verified account registration and facility setup, subject to eligibility and terms."],
   ["Will subscriptions renew automatically?", "Automatic monthly and annual renewal is planned, subject to the customer's agreement and the final subscription terms. Authorised billing contacts will be able to manage renewal and cancellation once billing is released."],
   ["What happens if a renewal payment fails?", "The planned system will notify the authorised billing contact and allow a grace period. Growth and premium access may be restricted while essential staff equipment operations continue under the proposed aged-care safety policy."],
   ["Do staff need their own paid account?", "No per-staff charge is proposed. Staff use the equipment QR workflow or shared kiosk with the facility's supported credentials."],
@@ -24,15 +24,14 @@ export default async function Page() {
   return (
     <section className="pricing landing-detail" aria-labelledby="pricing-title">
       <div className="wrap">
-        <p className="kicker">Commercial pricing preview</p>
+        <p className="kicker">Subscription plans</p>
         <h1 className="page-title" id="pricing-title">Track more. Spend less.</h1>
         <p className="section-intro">
-          Compare proposed plans for Australian care homes, sized around the shared equipment your team uses.
-          Online payments are not enabled.
+          Compare plans for Australian care homes, sized around the shared equipment your team uses.
         </p>
         <PlanComparison contactEmail={contactEmail} />
         <div className="pricing-notes">
-          <p>AUD, proposed prices excluding GST. Final tax treatment, trial and contract terms subject to approval.</p>
+          <p>Final contract terms and tax treatment are subject to approval. Confirm the terms before subscribing.</p>
           <p>Hardware and optional onboarding quoted separately.</p>
         </div>
         <div className="route-actions">
