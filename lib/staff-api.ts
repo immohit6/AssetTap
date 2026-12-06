@@ -2,7 +2,7 @@ import "server-only";
 import { headers } from "next/headers";
 import { adminClient } from "@/lib/supabase/admin";
 import { serverEnv } from "@/lib/env";
-import { hashSetupCode, hashSignIn } from "@/lib/pin";
+import { hashBadge, hashSetupCode, hashSignIn } from "@/lib/pin";
 import { pinProblem } from "@/lib/pin-rules";
 import { clientIpFromHeaders } from "@/lib/ip";
 import { logServerError } from "@/lib/log";
@@ -35,14 +35,45 @@ export async function requestSourceKey(): Promise<string> {
   return sourceKeyFromIp(clientIpFromHeaders((name) => h.get(name)));
 }
 
+const BADGE_FAILED = "That badge or PIN didn't work. Try again, or sign in with your Employee ID.";
+
+/**
+ * Turns a tapped badge into the Employee ID it belongs to (only where a manager switched badge sign-in on). The badge number is
+ * hashed here with the server-only pepper; the database never sees it. The caller still has to supply the PIN, so a badge on its own
+ * proves nothing. `facilityId` must come from the server's own lookup of the label or tablet, never from the browser.
+ */
+async function resolveBadge(input: { facilityId: string; orgId: string; badge: string; kioskId?: string }): Promise<{ employeeRef: string } | StaffActionResult> {
+  try {
+    const { data, error } = await adminClient().rpc("resolve_badge", {
+      p_facility_id: input.facilityId,
+      p_badge_hash: hashBadge(serverEnv().PIN_PEPPER, input.orgId, input.badge),
+      p_source_key: await requestSourceKey(),
+      p_kiosk_id: input.kioskId ?? null,
+    });
+    if (error || !data) {
+      logServerError("resolve_badge_failed", error);
+      return GENERIC;
+    }
+    const r = data as StaffActionResult & { employee_ref?: string };
+    if (r.ok && r.employee_ref) return { employeeRef: r.employee_ref };
+    return r.ok ? { ok: false, code: "invalid_pin", message: BADGE_FAILED } : r;
+  } catch (e) {
+    logServerError("resolve_badge_threw", e);
+    return GENERIC;
+  }
+}
+
 /**
  * The only way staff actions reach the database: one SECURITY DEFINER function, service role, server side.
  * The PIN is hashed here with the server-only pepper; the database never sees the PIN itself.
+ * Sign in with an Employee ID, or with a badge number plus `facilityId` (then the badge is turned into the Employee ID first).
  */
 export async function performAssetAction(input: {
   action: StaffAction;
   orgId: string;
-  employeeRef: string;
+  employeeRef?: string;
+  badge?: string;
+  facilityId?: string;
   pin: string;
   idempotencyKey: string;
   qrToken?: string;
@@ -51,11 +82,19 @@ export async function performAssetAction(input: {
   note?: string;
   toRef?: string;
 }): Promise<StaffActionResult> {
+  let employeeRef = input.employeeRef;
+  if (input.badge) {
+    if (!input.facilityId) return GENERIC;
+    const who = await resolveBadge({ facilityId: input.facilityId, orgId: input.orgId, badge: input.badge, kioskId: input.kioskId });
+    if (!("employeeRef" in who)) return who;
+    employeeRef = who.employeeRef;
+  }
+  if (!employeeRef) return { ok: false, code: "bad_request", message: "Please try again." };
   try {
     const { data, error } = await adminClient().rpc("perform_asset_action", {
       p_action: input.action,
-      p_employee_ref: input.employeeRef,
-      p_pin_hash: hashSignIn(serverEnv().PIN_PEPPER, input.orgId, input.employeeRef, input.pin),
+      p_employee_ref: employeeRef,
+      p_pin_hash: hashSignIn(serverEnv().PIN_PEPPER, input.orgId, employeeRef, input.pin),
       p_idempotency_key: input.idempotencyKey,
       p_source_key: await requestSourceKey(),
       p_qr_token: input.qrToken ?? null,
@@ -68,7 +107,9 @@ export async function performAssetAction(input: {
       logServerError("perform_asset_action_failed", error);
       return GENERIC;
     }
-    return data as StaffActionResult;
+    const r = data as StaffActionResult;
+    // Same words whether the badge was unknown or the PIN was wrong, so nobody can use the message to test badges.
+    return input.badge && r.code === "invalid_pin" ? { ...r, message: BADGE_FAILED } : r;
   } catch (e) {
     logServerError("perform_asset_action_threw", e);
     return GENERIC;

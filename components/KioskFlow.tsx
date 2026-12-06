@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { SetupPin } from "@/components/SetupPin";
-import { SignInEntry } from "@/components/SignInEntry";
+import { SignInEntry, type Who } from "@/components/SignInEntry";
 import { useIdleReset } from "@/components/useIdle";
 import { formatInTimeZone, formatDuration } from "@/lib/time";
 import type { StaffActionResult } from "@/lib/staff-api";
@@ -16,13 +16,13 @@ import { kioskAct, kioskLookup, kioskSetup } from "@/app/kiosk/actions";
 const IDLE_MS = 30_000;
 const DONE_MS = 4_000;
 
-export function KioskFlow({ facilityName, timezone }: { facilityName: string; timezone: string }) {
+export function KioskFlow({ facilityName, timezone, badgeSignin }: { facilityName: string; timezone: string; badgeSignin?: boolean }) {
   const [data, setData] = useState<StaffActionResult | null>(null);
   const [done, setDone] = useState<StaffActionResult | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const pinRef = useRef("");
-  const refRef = useRef("");
+  const whoRef = useRef<Who | null>(null);
   const [settingUp, setSettingUp] = useState(false);
   const [handoverFor, setHandoverFor] = useState<string | null>(null);
   const [colleague, setColleague] = useState("");
@@ -34,7 +34,7 @@ export function KioskFlow({ facilityName, timezone }: { facilityName: string; ti
   // "session clears": drop the PIN, the person's name and every item list from memory and from the screen.
   const clear = useCallback(() => {
     session.current += 1;
-    pinRef.current = ""; refRef.current = ""; keys.current.clear();
+    pinRef.current = ""; whoRef.current = null; keys.current.clear();
     setData(null); setDone(null); setBusy(false); setSettingUp(false); setSetupDone(false); setHandoverFor(null); setColleague("");
   }, []);
 
@@ -48,14 +48,14 @@ export function KioskFlow({ facilityName, timezone }: { facilityName: string; ti
     return () => clearTimeout(t);
   }, [done, clear]);
 
-  async function submitSignIn(employeeRef: string, pin: string) {
+  async function submitSignIn(who: Who, pin: string) {
     const s = session.current;
     setBusy(true); setError(null);
     try {
-      const r = await kioskLookup(employeeRef, pin);
+      const r = await kioskLookup(who, pin);
       if (s !== session.current) return;
       if (!r.ok) { setError(r.message ?? "That didn't work."); return; }
-      pinRef.current = pin; refRef.current = employeeRef; setData(r);
+      pinRef.current = pin; whoRef.current = who; setData(r);
     } catch { if (s === session.current) setError("No connection. Please try again."); }
     finally { if (s === session.current) setBusy(false); }
   }
@@ -79,14 +79,14 @@ export function KioskFlow({ facilityName, timezone }: { facilityName: string; ti
     const key = keys.current.get(k) ?? crypto.randomUUID();
     keys.current.set(k, key);
     try {
-      const r = await kioskAct({ employeeRef: refRef.current, pin: pinRef.current, assetId, action, idempotencyKey: key, toRef: colleague });
+      const r = await kioskAct({ ...whoRef.current, pin: pinRef.current, assetId, action, idempotencyKey: key, toRef: colleague });
       if (s !== session.current) return;
       keys.current.delete(k);
-      if (r.ok) { pinRef.current = ""; refRef.current = ""; setData(null); setDone(r); }
+      if (r.ok) { pinRef.current = ""; whoRef.current = null; setData(null); setDone(r); }
       else if (r.code === "rate_limited" || r.code === "kiosk_invalid") { clear(); setError(r.message ?? null); }
       else {
         setError(r.message ?? "That didn't work.");
-        const again = await kioskLookup(refRef.current, pinRef.current).catch(() => null);
+        const again = await kioskLookup(whoRef.current, pinRef.current).catch(() => null);
         if (s === session.current && again?.ok) setData(again);
       }
     } catch { if (s === session.current) setError("No connection. Tap again to retry. It won't be counted twice."); }
@@ -106,7 +106,7 @@ export function KioskFlow({ facilityName, timezone }: { facilityName: string; ti
         </p>
       )}
 
-      {!data && !done && !settingUp && <SignInEntry onSubmit={submitSignIn} onSetup={() => { setError(null); setSettingUp(true); }} disabled={busy} error={error} intro="Sign in to start" />}
+      {!data && !done && !settingUp && <SignInEntry badgeEnabled={badgeSignin} onSubmit={submitSignIn} onSetup={() => { setError(null); setSettingUp(true); }} disabled={busy} error={error} intro="Sign in to start" />}
       {!data && !done && settingUp && <SetupPin disabled={busy} error={error} done={setupDone} onBack={() => { setSettingUp(false); setSetupDone(false); setError(null); }} onSubmit={submitSetup} />}
 
       {done && (

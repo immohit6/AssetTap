@@ -16,6 +16,10 @@ export const OK_MESSAGES = {
   item_missing: "Marked as missing. Staff cannot collect it until it is found.",
   item_recovered: "Recorded as found.",
   item_moved: "Item moved to the chosen person. Any waiting hand-over was cancelled.",
+  badge_saved: "Badge saved. They can now tap it, then enter their PIN.",
+  badge_removed: "Badge switched off. It no longer signs anyone in.",
+  badge_signin_on: "Badge sign-in is on for this facility. Staff with a registered badge can tap it, then enter their PIN.",
+  badge_signin_off: "Badge sign-in is off for this facility. Everyone signs in with their Employee ID and PIN.",
   client_created: "Client set up. Their administrator can now sign in and will see the organisation. You are its owner.",
   member_role_saved: "Role saved. It applies the next time they open a page.",
   member_access_saved: "Facility access saved.",
@@ -85,6 +89,10 @@ export const ERROR_MESSAGES = {
   plan_paused_error: "That inspection is paused. Resume it first.",
   too_many_plans: "An item can have up to 10 active inspections.",
   deactivate_first: "Deactivate this person first, then remove their details.",
+  badge_invalid: "That doesn't look like a badge number. Tap the badge on the reader, or type the number printed on it (letters A-F and digits only).",
+  badge_taken: "That badge is already registered to someone else. Remove it from them first.",
+  badge_none: "This person has no badge.",
+  badge_inactive: "Switch this person back on before giving them a badge.",
   generic: "Something went wrong. Please try again.",
 } as const;
 
@@ -115,6 +123,10 @@ export function errorCodeFromDb(message: string | undefined): ErrorCode {
   if (/Give the facility a name|up to 100 facilities/i.test(message)) return "facility_invalid";
   if (/already works at this facility/i.test(message)) return "already_assigned";
   if (/Reactivate this person/i.test(message)) return "inactive_person";
+  if (/already registered to someone else/i.test(message)) return "badge_taken";
+  if (/has no badge/i.test(message)) return "badge_none";
+  if (/before giving them a badge/i.test(message)) return "badge_inactive";
+  if (/Invalid badge/i.test(message)) return "badge_invalid";
   if (/Tick every checklist item|Answer every checklist item|Choose pass or fail/i.test(message)) return "checklist_incomplete";
   if (/inspection is paused/i.test(message)) return "plan_paused_error";
   if (/up to 10 active inspections/i.test(message)) return "too_many_plans";

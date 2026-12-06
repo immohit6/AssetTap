@@ -1,6 +1,6 @@
 import { createHmac, randomInt } from "node:crypto";
 
-import { normaliseEmployeeRef, normaliseSetupCode, PIN_REGEX, SETUP_CODE_ALPHABET, SETUP_CODE_LENGTH } from "./pin-format";
+import { normaliseBadge, normaliseEmployeeRef, normaliseSetupCode, PIN_REGEX, SETUP_CODE_ALPHABET, SETUP_CODE_LENGTH } from "./pin-format";
 
 export { PIN_REGEX, normaliseSetupCode };
 const MIN_PEPPER_LENGTH = 16;
@@ -29,6 +29,19 @@ export function hashSetupCode(pepper: string, orgId: string, employeeRef: string
   const clean = normaliseSetupCode(code);
   if (clean.length !== SETUP_CODE_LENGTH) throw new Error("Invalid setup code");
   return mac(pepper, "setup", orgId, employeeRef, clean);
+}
+
+/**
+ * Hash of a badge number: HMAC-SHA256(pepper, "badge:v1:<org>:<badge>"). The badge number itself is never stored. A different
+ * domain from PINs and setup codes, so one can never stand in for another. Bound to the organisation, so the same card in two
+ * organisations has two different hashes.
+ */
+export function hashBadge(pepper: string, orgId: string, badge: string): string {
+  if (pepper.length < MIN_PEPPER_LENGTH) throw new Error(`The PIN pepper must be at least ${MIN_PEPPER_LENGTH} characters`);
+  if (!orgId) throw new Error("orgId is required");
+  const clean = normaliseBadge(badge);
+  if (!clean) throw new Error("Invalid badge");
+  return createHmac("sha256", pepper).update(`badge:v${CURRENT_PEPPER_VERSION}:${orgId}:${clean}`).digest("hex");
 }
 
 /** Random one-time code from an alphabet without look-alike characters (no 0/O, 1/I/L). About 40 bits. */

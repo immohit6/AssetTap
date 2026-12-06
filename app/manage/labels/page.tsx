@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import QRCode from "qrcode";
+import { NfcWriter } from "@/components/NfcWriter";
 import { PrintButton } from "@/components/PrintButton";
 import { getManagerContext } from "@/lib/auth";
 import { serverEnv } from "@/lib/env";
@@ -35,8 +36,11 @@ export default async function Labels({ searchParams }: { searchParams: Promise<{
           : <><p className="text-slate-700">{labels.length} label{labels.length === 1 ? "" : "s"} on A4 (3 across). In the print dialog choose A4 and 100% scale. Stick labels on with clear tape so they survive cleaning.</p><PrintButton /></>}
         <details className="card max-w-2xl text-sm text-slate-700">
           <summary className="cursor-pointer font-medium">Using NFC stickers instead of (or as well as) QR codes</summary>
-          <p className="mt-2">The address a QR label opens is the same address an NFC sticker can hold, so both work with no extra setup. To make an NFC sticker, open the item&apos;s label address on a phone you trust, then write that address to the sticker as a &quot;URL / website&quot; record using any free NFC writer app. Staff then tap the sticker instead of scanning. Anyone who can read a sticker can open the same page, so the sign-in (Employee ID and PIN) is what protects the equipment, exactly as with QR. If a label or sticker is lost or copied, create a new QR token for that item and the old address stops working at once.</p>
+          <p className="mt-2">An NFC sticker holds the same address the QR label opens, so both work with no extra setup. Staff tap the sticker with their phone instead of scanning. iPhones and Android phones both open it with no app. Buy plain NFC stickers (NTAG213 or NTAG215), and for metal items such as radios choose the &quot;on-metal&quot; kind.</p>
+          <p className="mt-2"><strong>Writing a sticker:</strong> on an Android phone with Chrome, use the &quot;Write NFC stickers&quot; box below. On an iPhone, any free NFC writer app can write the address as a &quot;URL / website&quot; record (open the item&apos;s label address on your phone first).</p>
+          <p className="mt-2">Anyone who can read a sticker can open the same page, so the sign-in (Employee ID or badge, plus PIN) is what protects the equipment, exactly as with QR. If a label or sticker is lost or copied, create a new QR token for that item and the old address stops working at once. Keep the QR label on the item too, for phones without NFC.</p>
         </details>
+        <NfcWriter items={labels.map((l) => ({ id: l.id, name: l.name, url: `${base}/a/${l.qr_token}` }))} />
       </div>
       <div className="label-sheet">
         {labels.map((l) => (

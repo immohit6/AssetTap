@@ -2,21 +2,21 @@
 import { z } from "zod";
 import { completePinSetup, performAssetAction, type StaffActionResult } from "@/lib/staff-api";
 import { adminClient } from "@/lib/supabase/admin";
-import { employeeRefSchema, idempotencyKeySchema, noteSchema, pinSchema, qrTokenSchema, setupCodeSchema } from "@/lib/validators";
+import { employeeRefSchema, exactlyOneWho, idempotencyKeySchema, noteSchema, pinSchema, qrTokenSchema, setupCodeSchema, whoFields } from "@/lib/validators";
 
 const inputSchema = z.object({
   token: qrTokenSchema,
-  employeeRef: employeeRefSchema,
+  ...whoFields,
   pin: pinSchema,
   action: z.enum(["lookup", "collect", "return", "report_fault", "offer_transfer", "accept_transfer", "decline_transfer", "cancel_transfer"]),
   toRef: employeeRefSchema.optional(),
   idempotencyKey: idempotencyKeySchema.optional(),
   note: noteSchema,
-});
+}).refine(exactlyOneWho);
 
 const BAD: StaffActionResult = { ok: false, code: "bad_request", message: "Please check your Employee ID and PIN and try again." };
 
-export interface AssetInfo { ok: boolean; message?: string; asset_name?: string; facility_name?: string; facility_id?: string; org_id?: string; timezone?: string }
+export interface AssetInfo { ok: boolean; message?: string; asset_name?: string; facility_name?: string; facility_id?: string; org_id?: string; timezone?: string; badge_signin?: boolean }
 
 /** Public, pre-PIN info: asset name and facility only. */
 export async function getAssetInfo(token: string): Promise<AssetInfo> {
@@ -30,15 +30,15 @@ export async function getAssetInfo(token: string): Promise<AssetInfo> {
 export async function assetAction(raw: unknown): Promise<StaffActionResult> {
   const parsed = inputSchema.safeParse(raw);
   if (!parsed.success) return BAD;
-  const { token, employeeRef, pin, action, idempotencyKey, note, toRef } = parsed.data;
+  const { token, employeeRef, badge, pin, action, idempotencyKey, note, toRef } = parsed.data;
   if (action === "offer_transfer" && !toRef) return { ok: false, code: "receiver_unknown", message: "Enter your colleague's Employee ID." };
   if (action !== "lookup" && !idempotencyKey) return BAD;
 
   const info = await getAssetInfo(token);
-  if (!info.ok || !info.org_id) return { ok: false, code: "label_invalid", message: info.message };
+  if (!info.ok || !info.org_id || !info.facility_id) return { ok: false, code: "label_invalid", message: info.message };
 
   return performAssetAction({
-    action, employeeRef, pin, qrToken: token, orgId: info.org_id,
+    action, employeeRef, badge, facilityId: info.facility_id, pin, qrToken: token, orgId: info.org_id,
     idempotencyKey: idempotencyKey ?? "lookup-no-key", note, toRef,
   });
 }

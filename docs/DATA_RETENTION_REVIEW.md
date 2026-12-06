@@ -11,6 +11,7 @@ All hosted data is in Supabase Sydney (Postgres 17) and the app runs on Vercel f
 | Staff display name | `staff` | Yes | Until anonymised (see "Removing a person") |
 | Employee ID | `people` | Yes (identifier) | Until anonymised |
 | PIN hash, setup-code hash | `people` | Credential (hashed with a server secret; PIN never stored) | Until reset or anonymised |
+| Badge hash (optional NFC card or fob) | `people` | Credential (hashed with a server secret; the badge number is never stored; never exported) | Until the badge is removed or the person is anonymised |
 | Who collected/returned what, and when | `asset_events`, `custody` | Yes (pseudonymous: a staff id) | **Forever** (append-only by design) |
 | Manager actions | `audit_log` | Yes (actor id and **actor email**) | **Forever** (append-only) |
 | Inspection results and notes | `maintenance_records` | Possibly (who did it; free-text note) | **Forever** (append-only) |

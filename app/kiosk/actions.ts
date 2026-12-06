@@ -5,13 +5,13 @@ import { z } from "zod";
 import { adminClient } from "@/lib/supabase/admin";
 import { completePinSetup, performAssetAction, type StaffActionResult } from "@/lib/staff-api";
 import { newToken, sha256Hex } from "@/lib/tokens";
-import { employeeRefSchema, idempotencyKeySchema, pinSchema, setupCodeSchema, uuidSchema } from "@/lib/validators";
+import { employeeRefSchema, exactlyOneWho, idempotencyKeySchema, pinSchema, setupCodeSchema, uuidSchema, whoFields } from "@/lib/validators";
 
 const KIOSK_COOKIE = "kiosk_device";
 
 export interface KioskDevice {
   ok: boolean; message?: string; kiosk_id?: string; kiosk_name?: string;
-  facility_id?: string; org_id?: string; facility_name?: string; timezone?: string;
+  facility_id?: string; org_id?: string; facility_name?: string; timezone?: string; badge_signin?: boolean;
 }
 
 /** Resolves the httpOnly device cookie to an active kiosk. Checked on every call, so revocation is immediate. */
@@ -27,29 +27,34 @@ export async function currentKiosk(): Promise<KioskDevice> {
 
 const BAD: StaffActionResult = { ok: false, code: "bad_request", message: "Please try again." };
 
-const lookupSchema = z.object({ employeeRef: employeeRefSchema, pin: pinSchema });
+const lookupSchema = z.object({ ...whoFields, pin: pinSchema }).refine(exactlyOneWho);
 
-export async function kioskLookup(employeeRef: unknown, pin: unknown): Promise<StaffActionResult> {
-  const p = lookupSchema.safeParse({ employeeRef, pin });
+/** `who` is `{ employeeRef }` or, where the facility has switched badge sign-in on, `{ badge }`. The PIN is needed either way. */
+export async function kioskLookup(who: unknown, pin: unknown): Promise<StaffActionResult> {
+  const p = lookupSchema.safeParse({ ...(who as object), pin });
   if (!p.success) return BAD;
   const kiosk = await currentKiosk();
-  if (!kiosk.ok || !kiosk.kiosk_id || !kiosk.org_id) return { ok: false, code: "kiosk_invalid", message: kiosk.message };
-  return performAssetAction({ action: "lookup", employeeRef: p.data.employeeRef, pin: p.data.pin, orgId: kiosk.org_id, kioskId: kiosk.kiosk_id, idempotencyKey: "lookup-no-key" });
+  if (!kiosk.ok || !kiosk.kiosk_id || !kiosk.org_id || !kiosk.facility_id) return { ok: false, code: "kiosk_invalid", message: kiosk.message };
+  return performAssetAction({
+    action: "lookup", employeeRef: p.data.employeeRef, badge: p.data.badge, facilityId: kiosk.facility_id,
+    pin: p.data.pin, orgId: kiosk.org_id, kioskId: kiosk.kiosk_id, idempotencyKey: "lookup-no-key",
+  });
 }
 
 const actSchema = z.object({
-  employeeRef: employeeRefSchema, pin: pinSchema, assetId: uuidSchema, idempotencyKey: idempotencyKeySchema,
+  ...whoFields, pin: pinSchema, assetId: uuidSchema, idempotencyKey: idempotencyKeySchema,
   action: z.enum(["collect", "return", "offer_transfer", "accept_transfer", "decline_transfer", "cancel_transfer"]),
   toRef: employeeRefSchema.optional(),
-});
+}).refine(exactlyOneWho);
 
 export async function kioskAct(raw: unknown): Promise<StaffActionResult> {
   const p = actSchema.safeParse(raw);
   if (!p.success) return BAD;
   const kiosk = await currentKiosk();
-  if (!kiosk.ok || !kiosk.kiosk_id || !kiosk.org_id) return { ok: false, code: "kiosk_invalid", message: kiosk.message };
+  if (!kiosk.ok || !kiosk.kiosk_id || !kiosk.org_id || !kiosk.facility_id) return { ok: false, code: "kiosk_invalid", message: kiosk.message };
   return performAssetAction({
-    action: p.data.action, employeeRef: p.data.employeeRef, pin: p.data.pin, orgId: kiosk.org_id, kioskId: kiosk.kiosk_id,
+    action: p.data.action, employeeRef: p.data.employeeRef, badge: p.data.badge, facilityId: kiosk.facility_id,
+    pin: p.data.pin, orgId: kiosk.org_id, kioskId: kiosk.kiosk_id,
     assetId: p.data.assetId, idempotencyKey: p.data.idempotencyKey, toRef: p.data.toRef,
   });
 }

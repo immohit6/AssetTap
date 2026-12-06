@@ -27,6 +27,7 @@ if (!baseUrl) {
 
 const pinHash = (orgId, ref, pin) => createHmac("sha256", PEPPER).update(`pin:v1:${orgId}:${ref.toLowerCase()}:${pin}`).digest("hex");
 const setupHash = (orgId, ref, code) => createHmac("sha256", PEPPER).update(`setup:v1:${orgId}:${ref.toLowerCase()}:${code}`).digest("hex");
+const badgeHash = (orgId, badge) => createHmac("sha256", PEPPER).update(`badge:v1:${orgId}:${badge}`).digest("hex");
 const sha256 = (s) => createHash("sha256").update(s).digest("hex");
 
 const dbName = `assettap_e2e_${randomBytes(4).toString("hex")}`;
@@ -125,6 +126,13 @@ const server = http.createServer(async (req, res) => {
     if (req.method === "POST" && url.pathname === "/__person") {
       const { name, code, pin } = JSON.parse((await readBody(req)) || "{}");
       return send(res, 200, await newPerson(String(name ?? "New Person").slice(0, 60), String(code), pin ? String(pin) : undefined));
+    }
+    if (req.method === "POST" && url.pathname === "/__badge") {
+      // Switch badge sign-in on for the facility and (optionally) give a person a badge. `badge` must already be normalised (upper-case hex).
+      const { ref, badge } = JSON.parse((await readBody(req)) || "{}");
+      await pool.query(`update public.facilities set badge_signin = true where id = $1`, [facilityId]);
+      if (ref && badge) await pool.query(`update public.people set badge_hash = $3, badge_set_at = now() where org_id = $1 and lower(employee_ref) = lower($2)`, [orgId, String(ref), badgeHash(orgId, String(badge))]);
+      return send(res, 200, { ok: true });
     }
     if (req.method === "GET" && url.pathname === "/__asset") {
       const r = await one(

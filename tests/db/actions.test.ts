@@ -302,7 +302,7 @@ describe("public asset info (shown before any PIN)", () => {
   it("exposes only the asset name and facility, never status or holder", async () => {
     await collect(alex(), phone());
     const r = await info(phone().qr);
-    expect(Object.keys(r).sort()).toEqual(["asset_name", "facility_id", "facility_name", "ok", "org_id", "timezone"]);
+    expect(Object.keys(r).sort()).toEqual(["asset_name", "badge_signin", "facility_id", "facility_name", "ok", "org_id", "timezone"]);
     expect(JSON.stringify(r)).not.toContain(alex().name);
     expect(r).toMatchObject({ ok: true, asset_name: "Phone A", facility_name: "Facility A" });
   });

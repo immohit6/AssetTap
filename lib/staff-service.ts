@@ -2,7 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { serverEnv } from "@/lib/env";
 import { runBulkImport, type BulkRpc } from "@/lib/bulk-staff";
-import { formatSetupCode, generateSetupCode, hashSetupCode } from "@/lib/pin";
+import { formatSetupCode, generateSetupCode, hashBadge, hashSetupCode } from "@/lib/pin";
 import { normaliseEmployeeRef } from "@/lib/pin-format";
 import type { ImportRow } from "@/lib/staff-import";
 
@@ -47,3 +47,6 @@ export async function issueSetupCodeFor(supabase: SupabaseClient, orgId: string,
 export function bulkCreateStaff(rows: ImportRow[], orgId: string, facilityId: string, rpc: BulkRpc) {
   return runBulkImport({ rows, orgId, facilityId, pepper: serverEnv().PIN_PEPPER, rpc });
 }
+
+/** Hash of a badge number for storage, computed with the server-only pepper (the number itself is never stored). */
+export const badgeHashFor = (orgId: string, badge: string): string => hashBadge(serverEnv().PIN_PEPPER, orgId, badge);

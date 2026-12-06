@@ -17,7 +17,7 @@ export default async function KioskPage() {
   }
   return (
     <main id="main">
-      <KioskFlow facilityName={kiosk.facility_name} timezone={kiosk.timezone ?? "Australia/Melbourne"} />
+      <KioskFlow facilityName={kiosk.facility_name} timezone={kiosk.timezone ?? "Australia/Melbourne"} badgeSignin={kiosk.badge_signin === true} />
     </main>
   );
 }

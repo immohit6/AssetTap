@@ -9,6 +9,7 @@ export const AUDIT_LABEL: Record<string, string> = {
   kiosk_revoked: "Switched off a tablet", pin_lockout_cleared: "Cleared sign-in attempt counts",
   setup_code_issued: "Created a PIN setup code", staff_unlocked: "Unblocked a staff member", staff_bulk_imported: "Imported staff",
   staff_anonymised: "Removed a person's name and ID", note_redacted: "Removed a note", asset_moved: "Moved an item to another facility", facility_archived: "Archived a facility", job_created: "Created a job", job_assigned: "Assigned a job", job_cancelled: "Cancelled a job", client_created: "Organisation set up by the AssetTap team", facility_rules_changed: "Changed shifts or due times", transfer_forced: "Moved an item to another person", assets_bulk_imported: "Imported equipment", alert_settings_changed: "Changed alert settings", auto_missing_changed: "Changed automatic missing-equipment setting", facility_created: "Added a facility", facility_updated: "Changed a facility", staff_assigned: "Added a person to another facility", maintenance_plan_created: "Added an inspection plan", maintenance_plan_changed: "Paused or resumed an inspection plan",
+  badge_registered: "Registered a staff badge", badge_removed: "Switched off a staff badge", badge_signin_changed: "Changed badge sign-in for a facility",
   member_role_changed: "Changed a manager's role", facility_grant_changed: "Changed a manager's facility access",
 };
 

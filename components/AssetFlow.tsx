@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { SetupPin } from "@/components/SetupPin";
-import { SignInEntry } from "@/components/SignInEntry";
+import { SignInEntry, type Who } from "@/components/SignInEntry";
 import { useIdleReset } from "@/components/useIdle";
 import { formatInTimeZone } from "@/lib/time";
 import type { StaffAction, StaffActionResult } from "@/lib/staff-api";
@@ -17,8 +17,8 @@ const ACTION_NOTE: Partial<Record<keyof typeof ACTION_LABEL, string>> = {
   accept_transfer: "This item is now yours. Return it when you are done.",
 };
 
-export function AssetFlow({ token, assetName, facilityName, timezone }: {
-  token: string; assetName: string; facilityName: string; timezone: string;
+export function AssetFlow({ token, assetName, facilityName, timezone, badgeSignin }: {
+  token: string; assetName: string; facilityName: string; timezone: string; badgeSignin?: boolean;
 }) {
   const [step, setStep] = useState<Step>("pin");
   const [busy, setBusy] = useState(false);
@@ -28,7 +28,7 @@ export function AssetFlow({ token, assetName, facilityName, timezone }: {
   const [note, setNote] = useState("");
   const [toRef, setToRef] = useState("");
   const pinRef = useRef("");      // memory only: never stored, cleared on reset
-  const refRef = useRef("");      // the Employee ID for this sign-in, memory only
+  const whoRef = useRef<Who | null>(null);      // who signed in (Employee ID or badge) for this sign-in, memory only
   const [setupDone, setSetupDone] = useState(false);
   // One idempotency key per kind of action, reused only to retry that same action after a network error.
   const keys = useRef(new Map<string, string>());
@@ -39,7 +39,7 @@ export function AssetFlow({ token, assetName, facilityName, timezone }: {
 
   const reset = useCallback(() => {
     session.current += 1;
-    pinRef.current = ""; refRef.current = ""; keys.current.clear();
+    pinRef.current = ""; whoRef.current = null; keys.current.clear();
     setStep("pin"); setSetupDone(false); setLookup(null); setResult(null); setError(null); setNote(""); setToRef(""); setBusy(false);
   }, []);
   const secondsLeft = useIdleReset(60_000, reset, step !== "pin", 10_000);
@@ -47,14 +47,14 @@ export function AssetFlow({ token, assetName, facilityName, timezone }: {
   // Keyboard and screen-reader focus follows the step, and does not stay on a button that has disappeared.
   useEffect(() => { if (step !== "pin") heading.current?.focus(); }, [step]);
 
-  async function submitSignIn(employeeRef: string, pin: string) {
+  async function submitSignIn(who: Who, pin: string) {
     const s = session.current;
     setBusy(true); setError(null);
     try {
-      const r = await assetAction({ token, employeeRef, pin, action: "lookup" });
+      const r = await assetAction({ token, ...who, pin, action: "lookup" });
       if (s !== session.current) return;
       if (!r.ok) { setError(r.message ?? "That didn't work."); return; }
-      pinRef.current = pin; refRef.current = employeeRef; setLookup(r); setStep("choose");
+      pinRef.current = pin; whoRef.current = who; setLookup(r); setStep("choose");
     } catch {
       if (s === session.current) setError("No connection. Check your signal and try again.");
     } finally { if (s === session.current) setBusy(false); }
@@ -81,10 +81,10 @@ export function AssetFlow({ token, assetName, facilityName, timezone }: {
     const key = keys.current.get(action) ?? crypto.randomUUID();
     keys.current.set(action, key);
     try {
-      const r = await assetAction({ token, employeeRef: refRef.current, pin: pinRef.current, action, idempotencyKey: key, note: note || undefined, toRef: colleague });
+      const r = await assetAction({ token, ...whoRef.current, pin: pinRef.current, action, idempotencyKey: key, note: note || undefined, toRef: colleague });
       if (s !== session.current) return;
       keys.current.delete(action);
-      if (r.ok) { setResult(r); setStep("done"); pinRef.current = ""; refRef.current = ""; }
+      if (r.ok) { setResult(r); setStep("done"); pinRef.current = ""; whoRef.current = null; }
       else if (r.code === "rate_limited" || r.code === "invalid_pin" || r.code === "label_invalid") { reset(); setError(r.message ?? "That didn't work."); }
       else { setError(r.message ?? "That didn't work."); setStep(action === "offer_transfer" ? "handover" : "choose"); }
     } catch {
@@ -106,7 +106,7 @@ export function AssetFlow({ token, assetName, facilityName, timezone }: {
         </p>
       )}
 
-      {step === "pin" && <SignInEntry onSubmit={submitSignIn} onSetup={() => { setError(null); setStep("setup"); }} disabled={busy} error={error} />}
+      {step === "pin" && <SignInEntry badgeEnabled={badgeSignin} onSubmit={submitSignIn} onSetup={() => { setError(null); setStep("setup"); }} disabled={busy} error={error} />}
 
       {step === "setup" && <SetupPin disabled={busy} error={error} done={setupDone} onBack={() => { setSetupDone(false); setError(null); setStep("pin"); }} onSubmit={submitSetup} />}
 

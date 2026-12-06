@@ -3,7 +3,7 @@ import { Flash } from "@/components/Flash";
 import { SubmitButton } from "@/components/SubmitButton";
 import { Alert, Card, PageHeader } from "@/components/ui";
 import { getManagerContext } from "@/lib/auth";
-import { saveAlertSettingsAction, saveAutoMissingAction, saveNotificationPrefsAction, saveRulesAction } from "../actions";
+import { saveAlertSettingsAction, saveAutoMissingAction, saveNotificationPrefsAction, saveRulesAction, setBadgeSigninAction } from "../actions";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Settings" };
@@ -80,6 +80,18 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
             <p className="mt-1 text-sm text-slate-600">Off by default. The item&apos;s holding is closed, the history keeps who last had it, and staff can&apos;t collect it until a manager records it as found.</p>
           </fieldset>
           {canEdit && <SubmitButton pendingText="Saving…">Save</SubmitButton>}
+        </form>
+      </Card>
+
+      <Card title="Badge sign-in" className="mt-6">
+        {!can("manage_facilities") && <Alert tone="info" className="mb-3">Only an owner or administrator can change this.</Alert>}
+        <form action={setBadgeSigninAction} className="space-y-3">
+          <fieldset className="space-y-2" disabled={!can("manage_facilities")}>
+            <label className="flex items-start gap-2"><input type="checkbox" name="enabled" defaultChecked={facility.badge_signin} className="mt-1.5 h-4 w-4" />
+              <span><strong>Let staff tap a badge (NFC card or fob) to say who they are.</strong> It replaces typing the Employee ID. The 6-digit PIN is still needed every time, so a lost or copied badge on its own gets no one anything.</span></label>
+            <p className="text-sm text-slate-600">To use it: switch it on here, plug a USB card reader into each shared tablet (or use an Android phone), then give each person a badge on the Staff page. Remove a lost badge there and it stops working at once. Off by default.</p>
+          </fieldset>
+          {can("manage_facilities") && <SubmitButton pendingText="Saving…">Save badge sign-in</SubmitButton>}
         </form>
       </Card>
 

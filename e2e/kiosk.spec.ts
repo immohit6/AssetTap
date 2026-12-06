@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { expectNoA11yViolations, fixture, idBox, newAsset, newPerson, signIn } from "./support";
+import { enableBadge, expectNoA11yViolations, fixture, idBox, newAsset, newPerson, pinBox, signIn } from "./support";
 
 test.describe("shared tablet", () => {
   test.beforeEach(async ({ context, baseURL }) => {
@@ -70,5 +70,61 @@ test.describe("shared tablet", () => {
     await page.getByRole("button", { name: "Sign in now" }).click();
     await signIn(page, { ref: p.ref, pin: "573819" });
     await expect(page.getByRole("heading", { name: /Hi Kim Kiosk/ })).toBeVisible();
+  });
+});
+
+test.describe("shared tablet: tap your badge", () => {
+  const BADGE = "04A1B2C3D4E5F6";
+  test.beforeEach(async ({ context, baseURL }) => {
+    await enableBadge(fixture().staff.bob.ref, BADGE);
+    await context.addCookies([{ name: "kiosk_device", value: fixture().kioskToken, url: baseURL! }]);
+  });
+
+  test("badge then PIN signs in and collects; a USB reader types the number and presses Enter", async ({ page }) => {
+    const name = `Badge radio ${Math.random().toString(36).slice(2, 8)}`;
+    await newAsset(name);
+    await page.goto("/kiosk");
+    await expectNoA11yViolations(page, "kiosk sign-in with badge option");
+    await page.getByRole("button", { name: "Tap your badge instead" }).click();
+    const badgeBox = page.getByLabel("Tap your badge on the reader");
+    await expect(badgeBox).toBeFocused();
+    await expectNoA11yViolations(page, "kiosk badge step");
+    await badgeBox.fill("04:a1:b2:c3:d4:e5:f6");
+    await badgeBox.press("Enter");
+    await expect(page.getByText("Signing in with your")).toBeVisible();
+    await pinBox(page).fill(fixture().staff.bob.pin);
+    await page.getByRole("button", { name: "Continue" }).click();
+    await expect(page.getByRole("heading", { name: /Hi Bob Smith/ })).toBeVisible();
+    await page.getByRole("button", { name: new RegExp(name) }).click();
+    await expect(page.getByRole("heading", { name: "Collected" })).toBeVisible();
+  });
+
+  test("a good badge with a wrong PIN, and an unknown badge, get the same answer and no one is signed in", async ({ page }) => {
+    await page.goto("/kiosk");
+    await page.getByRole("button", { name: "Tap your badge instead" }).click();
+    await page.getByLabel("Tap your badge on the reader").fill(BADGE);
+    await page.getByRole("button", { name: "Next" }).click();
+    await pinBox(page).fill("000000");
+    await page.getByRole("button", { name: "Continue" }).click();
+    const wrongPin = await page.getByRole("status").filter({ hasText: /badge or PIN/ }).innerText();
+    await page.getByRole("button", { name: "Not me / change ID" }).click();
+    await page.getByRole("button", { name: "Tap your badge instead" }).click();
+    await page.getByLabel("Tap your badge on the reader").fill("DEADBEEF99");
+    await page.getByRole("button", { name: "Next" }).click();
+    await pinBox(page).fill(fixture().staff.bob.pin);
+    await page.getByRole("button", { name: "Continue" }).click();
+    const unknown = await page.getByRole("status").filter({ hasText: /badge or PIN/ }).innerText();
+    expect(unknown).toBe(wrongPin);
+    await expect(page.getByRole("heading", { name: /Hi / })).toHaveCount(0);
+  });
+
+  test("something that is not a badge number is refused on the spot", async ({ page }) => {
+    await page.goto("/kiosk");
+    await page.getByRole("button", { name: "Tap your badge instead" }).click();
+    await page.getByLabel("Tap your badge on the reader").fill("hello");
+    await page.getByRole("button", { name: "Next" }).click();
+    await expect(page.getByText("That didn't read as a badge")).toBeVisible();
+    await page.getByRole("button", { name: "Use my Employee ID instead" }).click();
+    await expect(idBox(page)).toBeVisible();
   });
 });

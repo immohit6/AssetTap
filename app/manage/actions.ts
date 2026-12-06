@@ -6,10 +6,10 @@ import { z } from "zod";
 import { friendlyDbError, getManagerContext } from "@/lib/auth";
 import { errorCodeFromDb, type ErrorCode, type OkCode } from "@/lib/flash";
 import type { FormState } from "@/lib/form-state";
-import { createStaffWithSetupCode, issueSetupCodeFor } from "@/lib/staff-service";
+import { badgeHashFor, createStaffWithSetupCode, issueSetupCodeFor } from "@/lib/staff-service";
 import { normaliseEmployeeRef } from "@/lib/pin-format";
 import { newToken, sha256Hex } from "@/lib/tokens";
-import { assetSchema, kioskSchema, staffSchema, uuidSchema } from "@/lib/validators";
+import { assetSchema, badgeSchema, kioskSchema, staffSchema, uuidSchema } from "@/lib/validators";
 import { serverEnv } from "@/lib/env";
 import { parseChecklistText } from "@/lib/maintenance";
 import { ACTIVE_FACILITY_COOKIE } from "@/lib/facility-select";
@@ -108,6 +108,39 @@ export async function unlockStaffAction(formData: FormData) {
   if (error) backError("/manage/staff", errorCodeFromDb(error.message));
   revalidatePath("/manage/staff");
   backOk("/manage/staff", "pin_unlocked");
+}
+
+/** Registers (or replaces) a person's badge. The number is hashed here with the server-only pepper; only the hash is stored. */
+export async function registerBadgeAction(formData: FormData) {
+  const id = uuidSchema.safeParse(formData.get("staffId"));
+  if (!id.success) backError("/manage/staff", "unknown_person");
+  const badge = badgeSchema.safeParse(String(formData.get("badge") ?? ""));
+  if (!badge.success) backError("/manage/staff", "badge_invalid");
+  const { supabase, facility } = await getManagerContext();
+  const { error } = await supabase.rpc("register_staff_badge", { p_staff_id: id.data!, p_badge_hash: badgeHashFor(facility.org_id, badge.data!) });
+  if (error) backError("/manage/staff", errorCodeFromDb(error.message));
+  revalidatePath("/manage/staff");
+  backOk("/manage/staff", "badge_saved");
+}
+
+export async function removeBadgeAction(formData: FormData) {
+  const id = uuidSchema.safeParse(formData.get("staffId"));
+  if (!id.success) backError("/manage/staff", "unknown_person");
+  const { supabase } = await getManagerContext();
+  const { error } = await supabase.rpc("remove_staff_badge", { p_staff_id: id.data! });
+  if (error) backError("/manage/staff", errorCodeFromDb(error.message));
+  revalidatePath("/manage/staff");
+  backOk("/manage/staff", "badge_removed");
+}
+
+/** The owner's (or an administrator's) switch for tap-your-badge sign-in at this facility. */
+export async function setBadgeSigninAction(formData: FormData) {
+  const on = formData.get("enabled") === "on";
+  const { supabase, facility } = await getManagerContext();
+  const { error } = await supabase.rpc("set_badge_signin", { p_facility_id: facility.id, p_enabled: on });
+  if (error) backError("/manage/settings", errorCodeFromDb(error.message));
+  revalidatePath("/manage", "layout");
+  backOk("/manage/settings", on ? "badge_signin_on" : "badge_signin_off");
 }
 
 export async function setStaffActiveAction(formData: FormData) {

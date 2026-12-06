@@ -18,6 +18,7 @@ A free, supervised trial in one facility. We watch how it goes, fix problems qui
 - Scan the label with any phone camera (or tap the item on the ward tablet).
 - First time only: enter Employee ID and the setup code a manager gave you, then choose your own 6-digit PIN. Pick something others cannot guess; do not share it.
 - Next times: Employee ID and PIN, then **Collect**. At the end of the shift, scan again and **Return**.
+- If your manager has switched on **badge sign-in** (Settings): tap your staff badge on the tablet's card reader instead of typing your Employee ID, then enter your PIN as usual. The PIN is always needed. Lost your badge? Tell a manager: they switch it off on the Staff page.
 - If something is broken: **Report fault**. It cannot be handed out until a manager clears it.
 - To pass an item to a colleague: **Hand over**, enter their Employee ID. It stays with you until they accept.
 

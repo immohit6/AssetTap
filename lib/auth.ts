@@ -16,6 +16,7 @@ export interface Facility {
   alerts_enabled: boolean;
   escalate_after_minutes: number;
   auto_missing_days: number | null;
+  badge_signin: boolean;
 }
 
 /**
@@ -38,7 +39,7 @@ const loadManagerContext = cache(async () => {
   // Every facility this person can see (row level security decides), oldest first; the cookie only picks among them.
   const { data: visible } = await supabase
     .from("facilities")
-    .select("id, org_id, name, timezone, overdue_hours, due_rule, grace_minutes, alerts_enabled, escalate_after_minutes, auto_missing_days")
+    .select("id, org_id, name, timezone, overdue_hours, due_rule, grace_minutes, alerts_enabled, escalate_after_minutes, auto_missing_days, badge_signin")
     .is("archived_at", null)
     .order("created_at")
     .order("id")

@@ -81,3 +81,27 @@ describe("PIN quality rules", () => {
     expect(pinProblem("12345a")).toMatch(/6 digits/);
   });
 });
+
+describe("badge numbers", () => {
+  it("accept hex or digits in any case, ignoring spaces, colons and dashes", async () => {
+    const { normaliseBadge } = await import("@/lib/pin-format");
+    expect(normaliseBadge("04:a1:b2:c3")).toBe("04A1B2C3");
+    expect(normaliseBadge(" 04-A1 B2c3 ")).toBe("04A1B2C3");
+    expect(normaliseBadge("0012345678")).toBe("0012345678");
+  });
+  it("refuse anything that cannot be a card serial number", async () => {
+    const { normaliseBadge } = await import("@/lib/pin-format");
+    for (const bad of ["", "12345", "ZZZZZZZZ", "04A1B2C3D4E5F6A7B8C9D0E1", "hello world", "04A1;B2C3", "<script>"]) expect(normaliseBadge(bad), bad).toBe("");
+  });
+  it("hash with their own domain, bound to the organisation, and never equal a PIN or setup hash", async () => {
+    const { hashBadge, hashSignIn } = await import("@/lib/pin");
+    const a = hashBadge(PEPPER, "org-1", "04A1B2C3");
+    expect(a).toMatch(/^[0-9a-f]{64}$/);
+    expect(hashBadge(PEPPER, "org-1", "04:a1:b2:c3")).toBe(a);
+    expect(hashBadge(PEPPER, "org-2", "04A1B2C3")).not.toBe(a);
+    expect(hashBadge("another-pepper-0123456789ab", "org-1", "04A1B2C3")).not.toBe(a);
+    expect(hashSignIn(PEPPER, "org-1", "04a1b2c3", "123456")).not.toBe(a);
+    expect(() => hashBadge(PEPPER, "org-1", "nope")).toThrow(/Invalid badge/);
+    expect(() => hashBadge("short", "org-1", "04A1B2C3")).toThrow(/pepper/);
+  });
+});
