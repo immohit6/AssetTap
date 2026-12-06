@@ -4,11 +4,12 @@ import Link from "next/link";
 import { SubmitButton } from "@/components/SubmitButton";
 import type { FormState } from "@/lib/form-state";
 
-export function AuthForm({ mode, action }: { mode: "login" | "signup"; action: (s: FormState, f: FormData) => Promise<FormState> }) {
+export function AuthForm({ mode, action, hidden }: { mode: "login" | "signup"; action: (s: FormState, f: FormData) => Promise<FormState>; hidden?: Record<string, string> }) {
   const [state, formAction] = useActionState(action, {} as FormState);
   const login = mode === "login";
   return (
     <form action={formAction} className="card space-y-4">
+      {hidden && Object.entries(hidden).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
       <div>
         <label htmlFor="email" className="label">Email</label>
         <input id="email" name="email" type="email" autoComplete="email" required className="field" />

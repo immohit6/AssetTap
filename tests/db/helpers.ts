@@ -84,6 +84,9 @@ async function buildOrg(db: PGlite, userId: string, tag: string, pins: string[])
       [`Org ${tag}`, `Facility ${tag}`]);
     return r.rows[0]!.r;
   });
+  // Test organisations are explicit approved pilots (unlimited), as the operator would set them; sign-up itself now gives a trial.
+  await db.query(`delete from public.facility_entitlements where org_id = $1`, [org.org_id]);
+  await db.query(`update public.org_billing set plan_key = 'pilot', status = 'active', interval = null, trial_ends_at = null, pilot_approved_at = now() where org_id = $1`, [org.org_id]);
   const assets: Org["assets"] = [];
   const staff: Org["staff"] = [];
   await withRole(db, "authenticated", userId, async (tx) => {

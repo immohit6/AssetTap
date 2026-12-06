@@ -68,6 +68,8 @@ The website must not hold prices of its own. It reads one public catalogue.
 | D-6 | The safety rule means customers who stop paying can keep collecting and returning forever. Keep that, or add a time limit (for example 90 days after expiry, then a "contact us" notice) | Keep it unlimited for now, record the commercial risk (done in section 5), revisit after launch |
 | D-7 | Can the owner (you) give complimentary or discounted plans, extra assets and temporary features from `/platform`? | Yes, each with a reason, an expiry and an audit entry |
 
+**6 Dec 2026, activation milestone:** see `docs/CUSTOMER_ACTIVATION_INTERFACE.md` for the exact interface and `docs/DECISION_LOG.md` D-045. Still open: D-5 trial-end behaviour is built as recommended (growth blocked, collect/return keep working); D-6 unchanged; D-7 built in the database, no screen yet.
+
 ## 5. Commercial risk of the safety rule (for D-6)
 
 Today an organisation whose subscription ends can still collect, return, transfer and report faults indefinitely, because we deliberately never block care-critical operations. The commercial exposure is that a customer could stop paying and keep using the core product for free. Mitigations already in place: nothing new can be added (assets, facilities, tablets), premium features stop, the manager sees a banner on every page, and history is never deleted. Options: (a) keep as is; (b) a long continuity window (for example 90 days) after which a warning shows to staff at sign-in but never blocks; (c) an emergency-access flag the owner can set per organisation. Not recommended: any hard block of collect or return.
@@ -79,7 +81,7 @@ Today an organisation whose subscription ends can still collect, return, transfe
 | 1 | Audit | **Done** (this document). No code changed. |
 | 2 | Canonical plan registry (versioned, in cents, features with release status); facility entitlements; temporary grants | **Database part written and tested locally** (migration `20261227000100`). Not applied to staging or production. Still to do for this phase: Stripe price mapping from server configuration (needs the Stripe test account), operator screens (Phase 6) |
 | 3 | Lock-safe limits (G-1), structured over-limit error, feature gate service and database checks | **Database part written and tested locally**: one lock per organisation, structured error (resource, current, limit, plan), reactivation and facility moves counted, bulk import and NFC checked in the database. Real-Postgres race test passes (20 simultaneous adds on a facility with 2 places left add exactly 2; without the lock all 10 slipped through). Still to do: app-side locked-feature screens and upgrade prompts for managers, bulk QR print gate, CSV import error display |
-| 4 | Stripe SDK (dependency review recorded in DECISION_LOG), Checkout, Portal, plan change, proration, promotion codes | Not started. Needs a Stripe **test** account |
+| 4 | Stripe Checkout, Customer Portal, status and catalogue routes (no SDK needed) | **Written and tested locally against a stand-in server.** Not yet run against Stripe: needs your Stripe test account, six test price ids and a webhook secret |
 | 5 | Renewal lifecycle, remaining webhook events, reconciliation in the daily job, billing notifications | Not started. Notifications need an e-mail provider (B-1) |
 | 6 | Operator billing screens and the customer billing dashboard | Not started |
 | 7 | Website contract (section 3) | Drafted above |

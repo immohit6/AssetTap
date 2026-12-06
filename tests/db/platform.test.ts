@@ -33,7 +33,7 @@ describe("platform operator overview", () => {
     expect(rows).toHaveLength(2);
     const a = rows.find((r) => r.org_id === f.a.orgId)!;
     const b = rows.find((r) => r.org_id === f.b.orgId)!;
-    expect(a).toMatchObject({ plan_key: "pilot", status: "none", facilities: 1, assets: 3, staff: 3, out_now: 1 });
+    expect(a).toMatchObject({ plan_key: "pilot", status: "active", facilities: 1, assets: 3, staff: 3, out_now: 1 });
     expect(b).toMatchObject({ plan_key: "starter", status: "active", out_now: 0 });
   });
   it("returns no personal data: only counts, names of organisations and plan state", async () => {

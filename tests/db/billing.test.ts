@@ -36,7 +36,7 @@ describe("plan limits stop growth, with a plain message", () => {
     expect(await setBilling(a, "tiny", "active", day(0), "evt_1")).toBe("applied");
     // org A has 3 assets and 3 staff, 1 facility; limits 4 / 4 / 2 / 1
     await addAsset(a, "Fourth item");
-    await expect(addAsset(a, "Fifth item")).rejects.toThrow(/Tiny plan allows up to 4 items/);
+    await expect(addAsset(a, "Fifth item")).rejects.toThrow(/Tiny plan allows up to 4 active items/);
     await addStaff(a, "Fourth person");
     await expect(addStaff(a, "Fifth person")).rejects.toThrow(/up to 4 staff/);
     await asOwner(a, (q) => q(`select public.create_facility($1, 'Second', 'Australia/Perth')`, [a.orgId]));
@@ -69,13 +69,15 @@ describe("staff operations are never blocked by billing", () => {
   it("but growth is refused in those states", async () => {
     await expect(addAsset(a, "Blocked")).rejects.toThrow(/suspended/);
     await setBilling(a, "tiny", "cancelled", day(3), "evt_cancel2");
+    await expect(addAsset(a, "Blocked")).rejects.toThrow(/suspended/);   // a later billing event never lifts a suspension
+    await db.query(`update public.org_billing set suspended_at = null where org_id = $1`, [a.orgId]);   // only an operator can (platform_set_suspension)
     await expect(addAsset(a, "Blocked")).rejects.toThrow(/subscription has ended/);
     await expect(addStaff(a, "Blocked")).rejects.toThrow(/Collecting and returning equipment still works/);
   });
 });
 
 describe("failed payments get a grace period", () => {
-  it("keeps growth open for 14 days, then restricts it; paying again reopens it", async () => {
+  it("keeps growth open for 7 days, then restricts it; paying again reopens it", async () => {
     await setBilling(a, "professional", "past_due", day(4), "evt_pd1");
     await db.query(`update public.org_billing set past_due_since = now() - interval '3 days' where org_id = $1`, [a.orgId]);
     await addAsset(a, "Within grace");
@@ -84,7 +86,7 @@ describe("failed payments get a grace period", () => {
     await setBilling(a, "professional", "past_due", day(5), "evt_pd2");
     const since = (await db.query<{ s: Date }>(`select past_due_since s from public.org_billing where org_id = $1`, [a.orgId])).rows[0]!.s;
     expect(since.getTime()).toBe(before.getTime());
-    await db.query(`update public.org_billing set past_due_since = now() - interval '15 days' where org_id = $1`, [a.orgId]);
+    await db.query(`update public.org_billing set past_due_since = now() - interval '8 days' where org_id = $1`, [a.orgId]);
     await expect(addAsset(a, "After grace")).rejects.toThrow(/last payment has not gone through/);
     await setBilling(a, "professional", "active", day(6), "evt_paid");
     await addAsset(a, "After paying");
@@ -125,7 +127,7 @@ describe("who can see and change billing", () => {
     await expect(asOwner(b, (q) => q(`select public.get_billing_summary($1)`, [a.orgId]))).rejects.toThrow(/Not authorised/);
     await expect(asOwner(a, (q) => q(`update public.org_billing set plan_key = 'pilot'`))).rejects.toThrow();
     await expect(asOwner(a, (q) => q(`select public.apply_billing_event('e', 't', $1::uuid, 'pilot', 'active', null, null, null, null, now())`, [a.orgId]))).rejects.toThrow();
-    expect(await asOwner(b, (q) => q(`select * from public.org_billing`))).toHaveLength(0);
+    expect((await asOwner(b, (q) => q(`select org_id from public.org_billing`))).every((r) => r.org_id === b.orgId)).toBe(true);
     await expect(asOwner(a, (q) => q(`select * from public.billing_events`))).rejects.toThrow(/permission denied/);
   });
   it("a manager can ask only whether growth is restricted", async () => {

@@ -1,0 +1,21 @@
+import "server-only";
+import { serverEnv } from "@/lib/env";
+import { INTERVALS, PRICE_ENV, SELF_SERVICE_PLANS, type Interval, type PlanKey } from "@/lib/billing/plans";
+
+/** enquiry: online purchase is off. test: Stripe test mode works end to end (never a real charge). live: only once the owner approves. */
+export type BillingMode = "enquiry" | "test" | "live";
+
+/** Server-resolved Stripe price for a plan and interval, or null. The browser never supplies one. */
+export function priceIdFor(plan: PlanKey, interval: Interval, env: Record<string, unknown> = serverEnv() as unknown as Record<string, unknown>): string | null {
+  const v = env[PRICE_ENV[plan][interval]];
+  return typeof v === "string" && v.length > 0 ? v : null;
+}
+
+export function billingMode(env: Record<string, unknown> = serverEnv() as unknown as Record<string, unknown>): BillingMode {
+  const key = env.STRIPE_SECRET_KEY;
+  if (typeof key !== "string" || !env.STRIPE_WEBHOOK_SECRET) return "enquiry";
+  for (const plan of SELF_SERVICE_PLANS) for (const interval of INTERVALS) if (!priceIdFor(plan, interval, env)) return "enquiry";
+  if (key.startsWith("sk_test_")) return "test";
+  if (key.startsWith("sk_live_") && env.STRIPE_ALLOW_LIVE === true) return "live";
+  return "enquiry";   // a live key without the owner's approval, or an unrecognised key, never switches purchase on
+}

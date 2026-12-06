@@ -3,6 +3,11 @@ import { notFound } from "next/navigation";
 import { Alert, Badge, Card, PageHeader } from "@/components/ui";
 import { getManagerContext } from "@/lib/auth";
 import { STATUS_WORDS, usagePercent, type BillingSummary } from "@/lib/billing/summary";
+import { ActivationCard } from "@/components/ActivationCard";
+import { errorMessage, type ApiCode } from "@/lib/billing/api";
+import { loadOwner } from "@/lib/billing/checkout";
+import { loadCatalogue } from "@/lib/billing/catalogue";
+import { billingMode } from "@/lib/billing/readiness";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Plan and billing" };
@@ -14,9 +19,16 @@ const ROWS: { key: keyof BillingSummary["usage"]; label: string }[] = [
   { key: "kiosks", label: "Tablets" },
 ];
 
-export default async function BillingPage() {
+const PROBLEMS = new Set<string>(["unauthenticated", "forbidden", "bad_origin", "bad_request", "invalid_plan", "checkout_unavailable", "already_subscribed", "no_payment_account", "provider_error", "server_error"]);
+
+export default async function BillingPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
+  const q = await searchParams;
   const { supabase, orgId, can } = await getManagerContext();
   if (!can("manage_billing")) notFound();
+  const who = await loadOwner(supabase);
+  const mode = billingMode();
+  const catalogue = mode === "enquiry" ? null : await loadCatalogue();
+  const problem = q.problem && PROBLEMS.has(q.problem) ? errorMessage(q.problem as ApiCode) : null;
   const { data } = await supabase.rpc("get_billing_summary", { p_org: orgId });
   const s = data as BillingSummary | null;
   if (!s) return <Alert tone="danger">Could not load billing details. Please try again.</Alert>;
@@ -25,6 +37,9 @@ export default async function BillingPage() {
   return (
     <>
       <PageHeader title="Plan and billing" intro="Only owners can see this page. Collecting and returning equipment is never blocked by billing." />
+      {problem && <Alert tone="warning" className="mb-4">{problem}</Alert>}
+      {q.checkout === "cancelled" && <Alert tone="info" className="mb-4">Checkout was cancelled. Nothing was charged and your plan has not changed.</Alert>}
+      {who.ok && <ActivationCard act={who.owner.status} mode={mode} catalogue={catalogue} justReturned={q.checkout === "return"} />}
       <Card title="Your plan">
         <div className="flex flex-wrap items-center gap-3">
           <p className="text-xl font-semibold">{s.plan_name}</p>
@@ -57,7 +72,7 @@ export default async function BillingPage() {
         </ul>
       </Card>
       <Card title="Changing your plan" className="mt-6">
-        <p className="text-slate-700">Online plan changes and payment are not switched on yet. To change your plan, contact AssetTap support. Moving to a smaller plan never deletes anything: you simply cannot add more until you are under the limit.</p>
+        <p className="text-slate-700">{mode === "enquiry" ? "Online plan changes are not switched on yet; contact AssetTap support." : "Change or cancel your plan from the payment details page above."} Moving to a smaller plan never deletes anything: you simply cannot add more until you are under the limit.</p>
       </Card>
     </>
   );

@@ -7,7 +7,7 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, extname } from "node:path";
 
-const SECRETS = ["SUPABASE_SERVICE_ROLE_KEY", "PIN_PEPPER"];
+const SECRETS = ["SUPABASE_SERVICE_ROLE_KEY", "PIN_PEPPER", "STRIPE_SECRET_KEY"];
 const CODE_EXT = new Set([".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs"]);
 const SKIP_DIRS = new Set(["node_modules", ".next", ".git", "coverage"]);
 

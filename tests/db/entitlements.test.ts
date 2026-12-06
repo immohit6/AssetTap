@@ -66,7 +66,7 @@ describe("each facility has its own asset limit", () => {
     await fill(f.a.facilityId, 10);
     const err = await addAsset(f.a.facilityId, "Eleventh").then(() => null, (e: { message: string; detail?: string; hint?: string }) => e);
     expect(err?.message).toMatch(/Essential plan allows up to 10 active items/);
-    expect(JSON.parse(err!.detail!)).toEqual({ code: "limit_reached", resource: "assets", current: 10, limit: 10, plan: "starter" });
+    expect(JSON.parse(err!.detail!)).toEqual({ code: "RESOURCE_LIMIT_REACHED", resource: "assets", current: 10, allowed: 10, plan: "starter", upgrade_to: ["professional", "business"] });
     expect(err?.hint).toBe("upgrade_required");
     await fill(second, 12);          // the Standard facility has its own 30
     await expect(addAsset(f.a.facilityId, "Still no")).rejects.toThrow(/up to 10/);
@@ -152,9 +152,9 @@ describe("premium features are checked in the database", () => {
     await op((q) => q(`select public.platform_add_grant($1, 'feature', 'nfc_signin', null, 'Pilot of badge sign-in', now() + interval '14 days')`, [second]));
     expect((await owner((q) => q(`select public.facility_has_feature($1, 'nfc_signin') as ok`, [second])))[0]!.ok).toBe(true);
     expect((await owner((q) => q(`select public.facility_has_feature($1, 'nfc_signin') as ok`, [f.a.facilityId])))[0]!.ok).toBe(false);
-    await db.query(`insert into public.org_billing (org_id, plan_key, status) values ($1, 'professional', 'cancelled')`, [f.a.orgId]);
+    await db.query(`update public.org_billing set plan_key = 'professional', status = 'cancelled' where org_id = $1`, [f.a.orgId]);
     expect((await owner((q) => q(`select public.facility_has_feature($1, 'nfc_signin') as ok`, [second])))[0]!.ok).toBe(false);
-    await db.query(`delete from public.org_billing where org_id = $1`, [f.a.orgId]);
+    await db.query(`update public.org_billing set plan_key = 'pilot', status = 'active' where org_id = $1`, [f.a.orgId]);
   });
   it("organisations on the pilot keep every feature", async () => {
     expect((await withRole(db, "authenticated", f.b.userId, async (tx) => (await tx.query<{ ok: boolean }>(`select public.facility_has_feature($1, 'nfc_signin') as ok`, [f.b.facilityId])).rows[0]!.ok))).toBe(true);
@@ -167,7 +167,7 @@ describe("premium features are checked in the database", () => {
 describe("the grace period is seven days", () => {
   it("restricts growth after seven days past due, not before", async () => {
     const t = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString();
-    await db.query(`insert into public.org_billing (org_id, plan_key, status, past_due_since) values ($1, 'professional', 'past_due', $2)`, [f.b.orgId, t(-6)]);
+    await db.query(`update public.org_billing set plan_key = 'professional', status = 'past_due', past_due_since = $2 where org_id = $1`, [f.b.orgId, t(-6)]);
     expect((await db.query<{ r: string | null }>(`select public._billing_block_reason($1) as r`, [f.b.orgId])).rows[0]!.r).toBeNull();
     await db.query(`update public.org_billing set past_due_since = $2 where org_id = $1`, [f.b.orgId, t(-8)]);
     expect((await db.query<{ r: string | null }>(`select public._billing_block_reason($1) as r`, [f.b.orgId])).rows[0]!.r).toMatch(/has not gone through/);
