@@ -186,3 +186,4 @@ Merging to `main` or any production deploy; production database migrations; chan
 
 - **Guest staff access** (6 Dec 2026): migration `20261229000100`, `/manage/guests`, `docs/GUEST_STAFF.md`. Done locally; staging and production pending owner approval. Next on the roadmap: AssetTap Dock allocation and phone registry (vendor-independent backend only).
 - **Equipment allocation and Dock backend** (6 Dec 2026): migration `20261230000100`, `/manage/equipment`, `/manage/readiness`, `docs/DOCK_ALLOCATION_INTERFACE.md`. Done locally; staging and production pending owner approval. Physical dock, firmware and gateway are ChatGPT's and not started.
+- **Dock role rules and hardening** (6 Dec 2026): migrations `20261231000100`-`600` (PCA-only random allocation, models, controller identity, telemetry, held reservations, stations, role import). Local only; screens for the new controls are next. See `docs/DECISION_LOG.md` D-048.

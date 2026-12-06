@@ -122,3 +122,13 @@ Assumptions needing owner confirmation: "Smart Exit" was undefined and is implem
 
 Not applied to staging or production. No hardware, firmware or gateway exists; the gateway authentication scheme is deliberately left to the hardware design.
 
+
+## D-048: Role-based phone allocation, dock safety and device identity (6 Dec 2026)
+
+Owner instruction: random phones only for authorised PCA staff; everyone else gets an assigned phone set by a Manager or Owner; plus a hardening brief covering device identity, telemetry, held reservations, return verification, QR bypass, emergency custody, stations and role import.
+
+Decisions: (1) **Reverses part of D-047**: the fallback pool for non-PCA staff is removed; if an assigned phone is unavailable they are told to contact their manager and a manager may authorise a temporary replacement. (2) `manage_allocation` is removed from `org_admin` (owner and granted facility managers only), treated as authorised by the brief for that one change. (3) Professional designation, acting responsibility (with compulsory expiry), employment category and admin permission are separate; "Team Leader" is an acting responsibility. (4) Controllers authenticate with a hashed secret and rising counter and never hold database credentials; the transport is left to the hardware design. (5) A reservation whose unlock may have run is held for verified hardware status or a manager, never auto-released. (6) Secured phones cannot be collected by manual QR; a separate audited manager emergency workflow exists. (7) Stations are a property of the kiosk; a manager temporary assignment is the approved cross-station route. (8) Role import never overwrites an existing designation.
+
+Open for the owner: phones with no allocation row remain collectable by anyone ("unmanaged"); whether to close that in facilities that use allocation is undecided. The Platform Owner's phone-configuration access is not granted.
+
+Migrations `20261231000100` to `20261231000600`: local only, not applied to staging or production.

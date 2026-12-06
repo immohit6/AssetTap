@@ -1466,6 +1466,46 @@ describe("staff roles: designation, acting responsibility and bulk role import",
   });
 });
 
+describe("equipment transfers respect allocation rules", () => {
+  let tp = "";
+  beforeAll(async () => {
+    await returnAllHeld(); await clearClaims();
+    await person("xp1", ["pca"]); await person("xp2", ["pca"]); await person("xrn", ["registered_nurse"]);
+    const pl = await pool("Transfer pool", { roles: ["pca"] });
+    await phone("xfer1"); await allocate("xfer1", "pool", { pool: pl }); tp = phones.xfer1!.qr;
+    await phone("xfer-rn"); await allocate("xfer-rn", "dedicated", { roles: ["registered_nurse"] });
+  });
+  const offer = (from: string, to: string, p: string) => act(db, { action: "offer_transfer", pin: people[from]!.pin, facilityId: dock.facilityId, qr: phones[p]!.qr, key: `xo-${from}-${to}-${Math.random()}`, toRef: people[to]!.ref });
+  const accept = (who: string, p: string) => act(db, { action: "accept_transfer", pin: people[who]!.pin, facilityId: dock.facilityId, qr: phones[p]!.qr, key: `xa-${who}-${Math.random()}` });
+
+  it("a random-pool phone can be handed to another PCA but never accepted by an RN or anyone not allowed it", async () => {
+    // collect through the pool's own PCA, then try to hand it on
+    const c = await collectQr("xp1", "xfer1");
+    expect(c.ok, JSON.stringify(c)).toBe(true);
+    const toRn = await offer("xp1", "xrn", "xfer1");
+    if (toRn.ok) {
+      expect((await accept("xrn", "xfer1")).ok).toBe(false);                      // the data layer refuses the hand-over at acceptance
+      await act(db, { action: "cancel_transfer", pin: people.xp1!.pin, facilityId: dock.facilityId, qr: phones.xfer1!.qr, key: `xc-${Math.random()}` });
+    }
+    const o = await offer("xp1", "xp2", "xfer1");
+    expect(o.ok, JSON.stringify(o)).toBe(true);
+    const a = await accept("xp2", "xfer1");
+    expect(a.ok, JSON.stringify(a)).toBe(true);
+    expect((await db.query<Row>(`select s.id from public.custody c join public.staff s on s.id = c.staff_id where c.asset_id = $1 and c.returned_at is null`, [phones.xfer1!.id])).rows[0]!.id).toBe(people.xp2!.id);
+    await returnQr("xp2", "xfer1");
+  });
+
+  it("an assigned RN phone cannot be handed to a PCA", async () => {
+    const c = await collectQr("xrn", "xfer-rn");
+    expect(c.ok, JSON.stringify(c)).toBe(true);
+    const o = await offer("xrn", "xp1", "xfer-rn");
+    const ok = o.ok ? (await accept("xp1", "xfer-rn")).ok : false;
+    expect(ok).toBe(false);
+    expect((await db.query<Row>(`select s.id from public.custody c join public.staff s on s.id = c.staff_id where c.asset_id = $1 and c.returned_at is null`, [phones["xfer-rn"]!.id])).rows[0]!.id).toBe(people.xrn!.id);
+    await returnQr("xrn", "xfer-rn");
+  });
+});
+
 describe("organisation offboarding and export include the new tables", () => {
   it("exports roles, allocations, reservations and dock events, and deletes everything cleanly", async () => {
     const exp = (await svc((q) => q(`select public.export_organisation($1) as r`, [dock.orgId])))[0]!.r as Record<string, unknown[]>;

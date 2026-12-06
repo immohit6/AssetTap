@@ -132,3 +132,117 @@ Still to do in this milestone: dock models and compatibility, per-station alloca
 ### Dock models (migration `20261231000200_dock_models.sql`)
 
 A dock has a model: `dect` (AssetTap Dock DECT), `android` (AssetTap Dock Android) or the legacy `generic`. A phone has an optional handset type (`dect` or `android`). A trigger on the compartment table refuses to place a phone in a compartment of a typed dock unless its handset type matches, so no code path can mix them. A phone cannot have its type changed while it sits in a dock of the other model. A dock holds 1 to 48 compartments (not six); the database applies this limit and the manager screen should show the same. Several docks of either model may exist in one facility. 3 new database tests. The manager screen does not yet offer the model choice or handset type (app step still to do).
+
+---
+
+# Hardening milestone (6 Dec 2026): device identity, telemetry, safe reservations, stations, roles
+
+Migrations `20261231000300` to `20261231000600`. All are **local and on the branch only**; none is applied to staging or production. Everything here is software. **Nothing in this section has been run against real dock hardware.** The physical dock, controller, firmware and the wire protocol belong to ChatGPT's hardware workstream; this document is the contract the software side already enforces.
+
+## A. Implemented software versus planned hardware
+
+| Area | Implemented in the database (tested with simulated events) | Planned / needs hardware or owner decisions |
+| --- | --- | --- |
+| Role recognition | Roles come from Employee ID + PIN or badge + PIN sign-in; managers set designation and acting roles | None |
+| Dock models | `dect` / `android` / `generic` per dock, handset type per phone, DB refuses mixing | Real model and compatibility catalogue from hardware design |
+| Controller identity | Registered, revocable identity per dock, hashed secret, rising counter, own-dock scope | Transport, key storage on the controller, gateway process |
+| Unlock commands | Short-lived, single-use, bound to controller + compartment + phone + reservation | How the command reaches the lock, local presence check |
+| Telemetry | Fresh / stale / unknown / offline / sensor fault / door-lock fault / not present, configurable window | Which sensors exist and how often they report |
+| Reservations | Held for a manager once an unlock may have run | Automatic reconciliation from richer hardware status |
+| Return | Identity + presence + door closed + relocked + fresh report | The sensors that supply those facts |
+| Manual QR bypass | Refused for secured phones | None |
+| Emergency custody | Manager workflow, audited | A mechanical override and a paper log during power or network failure (hardware and procedure) |
+| Notifications | On-screen reminders only | SMS, push, handset messaging (see section K) |
+
+## B. Role recognition and who may configure
+
+- Staff never choose their profession. After sign-in, `_staff_roles_now` supplies the roles that apply right now: the **professional designation** (`primary`) and any **acting responsibility** (`acting`, with a start and a compulsory end up to 90 days). Employment category (`permanent`, `agency`, `temporary`, `new_starter`) and admin permissions (membership roles) are separate tables and never mix with these.
+- Random phone allocation is for roles flagged `random_pool` (the default PCA role) only. Everyone else is given an assigned phone. If it is unavailable they are told to contact their manager and no other phone is allocated. A manager may authorise a temporary replacement (`dock_temp_assign`).
+- A person with no required role configured is refused (`not_configured`: "ask your manager").
+- Only **Owners** and **Facility Managers granted that facility** hold `manage_allocation`. `org_admin` no longer does (migration `20261231000100`). Shift coordinators, team leaders (an operational role) and agency staff have no configuration rights. Every configuration function calls `_dock_fac`, which calls `_require_permission`.
+- Functions: `dock_staff_designation_set` (replaces the designation in one audited step), `dock_staff_acting_set` (start and end), `dock_staff_role_assign` / `dock_staff_role_remove`, `dock_role_save` (custom roles).
+- Staff have no function to change roles: the staff door (`perform_asset_action`) has no role parameter, and the manager functions are not granted to `anon` or `service_role`. Tested.
+
+## C. Bulk import of roles
+
+Template: `/manage/staff/import/roles-template` (columns: Employee ID, Name, Professional designation, Employment category, Operational role, Acting until, Facility). `lib/staff-roles-import.ts` reads the file; the database decides.
+
+- `dock_staff_import_preview(facility, rows)` changes nothing and reports each row as `new`, `existing_no_role`, `unchanged`, `conflict_existing_role`, `duplicate_in_file`, `error` (missing data, unrecognised role, bad date) or `use_guest_registration` (agency, temporary, new starter need an access period).
+- `dock_staff_import_apply_roles(facility, rows)` only **adds** a designation where a person has none. It never overwrites an existing designation or acting role; those rows come back as `not_changed`. People who do not exist yet come back as `create_first`.
+- Role names match by key, label, label without brackets, or the bracketed abbreviation (`EN`, `RN`).
+- **Not built yet:** the import screens and server actions, a role choice on the add-staff form, and checking the Facility column against the selected facility.
+
+## D. Dock models and compatibility
+
+`docks.model` is `dect`, `android` or `generic` (legacy). `assets.handset_type` is `dect` or `android`. A before-insert/update trigger on `dock_bays` refuses a phone of the wrong type or from another facility, so the rule holds whatever calls it. `dock_create(facility, name, capacity, model)` accepts 1 to 48 compartments (not fixed at six). Several docks of either type may exist at one facility. The manager screens do not yet offer the model and type choice.
+
+## E. Device identity contract (what a controller must be and do)
+
+1. **Identity.** One live controller per dock (`dock_controllers`), created by a manager through `dock_controller_register(dock, label)`. It is bound to the dock's organisation and facility. The returned **secret is shown once**; only its SHA-256 is stored.
+2. **Authentication.** Every message carries: controller id, `sha256(secret)` (the gateway computes the hash; the controller keeps the secret), and a **counter that must be higher than the last accepted one**. A wrong secret, revoked controller, unknown id, or a repeated or lower counter is refused with the same answer (`device_not_authorised`), revealing nothing.
+3. **No database credentials.** The controller never holds a Supabase key. A gateway on the server, using the server-only service role, forwards messages to the `dock_ctl_*` functions. `service_role` can call only the functions listed in section H.
+4. **Scope.** A controller may only act for phones in compartments of its own dock (`wrong_controller` otherwise) and only on commands issued to it.
+5. **Secure channel.** The transport (for example mutual TLS or a signed envelope) is a hardware and gateway decision and is **not** chosen here. Whatever is chosen must deliver the five items above.
+6. **Revocation.** `dock_controller_revoke(controller, reason)` stops it at once and voids its unused commands. A replacement can then be registered.
+7. **Older functions.** `dock_authorise_unlock`, `dock_record_device_event`, `dock_confirm_collection` and `dock_confirm_return` still serve docks with **no** controller (simulation, software-only) and answer `controller_required` for a controlled dock.
+
+## F. Unlock commands, ordering and exactly-once custody
+
+`dock_ctl_authorise_unlock(controller, hash, counter, reservation, kiosk, ttl_seconds)`:
+- ttl 5 to 60 seconds (default 20); the command is single-use (`dock_unlock_commands`, only `used_at` may change, never deleted).
+- Re-checks, under the facility lock: the controller owns the phone's dock, the reservation is live and unexpired, the kiosk is the enrolled one for that reservation, the person is still allowed (access period, allocation, equipment permission), the phone is available, and **telemetry is fresh** (section G).
+- A photographed QR code cannot create a command: only a registered controller can, and only for a live reservation from an enrolled kiosk.
+
+Event order enforced by `dock_ctl_event(controller, hash, counter, command, type)`: `unlocked` (needs a live unused command) → `removed` → `relocked`. A duplicate `unlocked` is acknowledged without effect (`duplicate`); later events before `unlocked` give `out_of_order`; an expired command gives `command_expired`. `dock_ctl_confirm_collection` records custody **once**, only after a verified `removed` event, through the same code staff use; repeating it changes nothing.
+
+## G. Telemetry freshness and the contingency
+
+`_telemetry_status(phone)` (only for phones in a dock with a live controller): `fresh`, `stale`, `unknown`, `offline`, `sensor_fault`, `door_lock_fault`, `not_present`. The window is `facilities.telemetry_fresh_seconds` (15 to 3600, default 120), set by `dock_telemetry_settings_set`; managers read `dock_telemetry(facility)`.
+
+- A secured phone that is not `fresh` is **not** offered by automatic allocation and **cannot** be unlocked automatically. The kiosk answer is `telemetry_not_ready` with `contingency: true` ("ask your manager to give you the phone"). The reservation is kept; a `telemetry_blocked` event is logged.
+- **Software-only QR tracking needs no telemetry.** Phones that are not in a controlled dock are judged exactly as before.
+
+## H. Controller functions (service role only)
+
+| Function | Purpose | Notable codes |
+| --- | --- | --- |
+| `dock_ctl_authorise_unlock` | issue a single-use command | `device_not_authorised`, `wrong_controller`, `telemetry_not_ready`, `reservation_ended`, `bad_request` |
+| `dock_ctl_event` | report `unlocked` / `removed` / `relocked` | `wrong_controller`, `command_expired`, `out_of_order` |
+| `dock_ctl_confirm_collection` | custody after verified removal | `wrong_controller`, `removal_not_verified` |
+| `dock_ctl_report_state` | present, door, lock, online, battery, fault | `wrong_controller`, `bad_request` |
+| `dock_ctl_confirm_return` | verified return | `wrong_controller`, `return_not_verified`, `presence_not_confirmed`, `wrong_item`, `needs_reconciliation` |
+
+## I. Reservation safety and reconciliation
+
+- A reservation whose **unlock was authorised** is never released by the clock, by a staff cancel or by a manager cancel. A database trigger turns any such release into `needs_reconciliation` (the "hardware-pending" state) and logs it. It ends only when the dock reports `relocked`, or a manager resolves it with `dock_reconcile_resolve` and a written reason.
+- While a reservation needs reconciliation, the phone is not offered to anyone else and the person is told to see a manager.
+- Delayed or duplicate events are recorded without creating custody twice; custody is only ever created by the confirmation functions after verified removal.
+- Facility-level advisory locks serialise decisions; state and expiry are re-read after the lock is taken.
+
+## J. Return verification, QR bypass and emergency custody
+
+- **Return** through a dock needs: correct handset identity, presence, the correct compartment (own dock), door closed, lock confirmed, and a fresh report. Presence alone or identity alone is refused (`presence_not_confirmed`, `wrong_item`, `return_not_verified`). The person's return still works if their access has expired: the dock records it and asks a manager to complete it (`needs_reconciliation`) rather than leaving the phone out.
+- **A QR return always works** for anyone holding the phone, but the phone is not offered again until the dock reports it is ready.
+- **Manual QR collection is refused** for a secured phone (`dock_required`). Facilities without docks keep manual QR collection. Hand-overs between people are unaffected and still obey allocation rules (tested).
+- **Emergency custody**: `dock_emergency_custody(phone, staff, reason, hardware_state)` and `dock_emergency_return(phone, reason, hardware_state)`. They need `manage_allocation`, record reason, authorising user, time, the dock state (`unknown`, `dock_offline`, `power_failure`, `door_stuck`, `manager_saw_removed` / `manager_saw_returned`) and a hardware snapshot in the append-only event log, and audit it. They cannot give a phone to someone who is not allowed it. They run in the database, so they need the manager's web session; **during a total power or internet failure a paper log and a mechanical key override are required**, which are hardware and procedure items outside this software.
+
+## K. Reminders, Smart Exit and the future notification interface
+
+- Today reminders are **on-screen** at sign-in and in the leaving check. They are computed from open custody, so they stop when custody closes (a verified return or an accepted hand-over). This follows from the design and was not given a new dedicated test in this milestone. They never block clocking out or leaving.
+- **Planned (not built, no provider enabled, nothing paid):** proactive notifications by SMS, push or handset message. The interface to reserve is: `notification_outbox` rows with `kind` (`return_reminder`, `overdue`, `reservation_blocked`), the staff id (never a name or number in the log), a send-after time and a cancel-when-custody-closes rule; a provider adapter that is off by default. The existing outbox and sender interface for manager alerts is the pattern.
+
+## L. Stations (migration `20261231000500`)
+
+A kiosk can be tied to one dock by `dock_kiosk_station_set`. At that kiosk, automatic allocation (assigned and random) only offers phones in that dock's compartments, excluding faulty, missing, reserved, checked-out and incompatible phones. A person whose assigned phone is at another station is told so (`other_station`). A manager's temporary assignment is the one way to use another station's phone. Kiosks with no station allocate facility-wide as before. The station is read from the kiosk row on the server; nothing from the browser is trusted.
+
+## M. Error codes (staff and device facing)
+
+`not_configured`, `dedicated_unavailable`, `other_station`, `no_phone_available`, `needs_reconciliation`, `dock_required`, `controller_required`, `device_not_authorised`, `wrong_controller`, `telemetry_not_ready`, `command_expired`, `out_of_order`, `removal_not_verified`, `return_not_verified`, `presence_not_confirmed`, `wrong_item`, `reservation_ended`, `hardware_not_ready`, `access_ended`, `not_allocated`, `bad_request`. Messages are plain English and never expose database errors.
+
+## N. Test evidence (simulated hardware, local)
+
+`tests/db/dock.test.ts` (98 tests) covers: role rules and permissions, org admin and shift coordinator refused, random PCA pool never giving RN/TL phones, non-PCA never random, EN acting as TL and expiry, agency PCA/RN, concurrent PCAs, DECT versus Android compatibility, controller registration and revocation, wrong secret, replayed counter, wrong controller and compartment, expired and replayed commands, out-of-order events, stale/offline/fault telemetry, expired reservation after unlock authorisation, late removal, return with door open, without relock and with the wrong handset, QR bypass, emergency custody, stations and temporary assignment, role import preview and apply, staff trying to change their own role, cross-facility and cross-organisation refusals, and transfers respecting allocation. Existing QR, NFC, kiosk, guest and subscription suites are unchanged and pass. Real-Postgres concurrency suite passes. See `docs/PROGRESS.md` for the exact counts.
+
+## O. Remaining dependencies (not software)
+
+Dock hardware and controller selection; transport and gateway authentication; sensor set and reporting rate (sets sensible freshness windows); mechanical override and the power-failure procedure; the handset compatibility catalogue; notification provider choice; manager screens for models, controllers, stations, telemetry, emergency custody and role import (software, next).
