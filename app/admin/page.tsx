@@ -130,11 +130,11 @@ export default async function Page({ searchParams }: {
             <input className="field" type="email" name="contactEmail" defaultValue={settings.contactEmail} maxLength={254} required />
           </label>
           <div className="grid gap-3 md:grid-cols-2">
-            <label className="label">Monthly price per facility (AUD)
-              <input className="field" type="number" min={1} max={1000000} name="monthlyPrice" defaultValue={settings.monthlyPrice} required />
+            <label className="label">Legacy monthly price (not used for subscription pricing)
+              <input className="field" type="number" min={1} max={1000000} name="monthlyPrice" defaultValue={settings.monthlyPrice} readOnly required />
             </label>
-            <label className="label">Annual price per facility (AUD)
-              <input className="field" type="number" min={1} max={1000000} name="annualPrice" defaultValue={settings.annualPrice} required />
+            <label className="label">Legacy annual price (not used for subscription pricing)
+              <input className="field" type="number" min={1} max={1000000} name="annualPrice" defaultValue={settings.annualPrice} readOnly required />
             </label>
           </div>
         </ActionForm> : <p role="alert">Website settings are unavailable. Check that the platform admin migration is applied.</p>}
