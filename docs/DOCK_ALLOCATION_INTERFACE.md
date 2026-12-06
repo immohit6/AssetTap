@@ -128,3 +128,7 @@ Implemented in the database (and therefore for QR collection, kiosk reservation,
 Tests: 6 new database tests in `tests/db/dock.test.ts` (permissions, PCA random pool, non-PCA refusal, acting Team Leader and expiry, agency staff, concurrent PCA requests). Existing fallback-pool test rewritten to the new rule. Not yet applied to staging or production.
 
 Still to do in this milestone: dock models and compatibility, per-station allocation, device identity and single-use unlock commands, telemetry freshness, hardware-pending states, return verification, QR bypass block with manager recovery, role selection at registration, bulk-import template, and the remaining tests and documentation sections.
+
+### Dock models (migration `20261231000200_dock_models.sql`)
+
+A dock has a model: `dect` (AssetTap Dock DECT), `android` (AssetTap Dock Android) or the legacy `generic`. A phone has an optional handset type (`dect` or `android`). A trigger on the compartment table refuses to place a phone in a compartment of a typed dock unless its handset type matches, so no code path can mix them. A phone cannot have its type changed while it sits in a dock of the other model. A dock holds 1 to 48 compartments (not six); the database applies this limit and the manager screen should show the same. Several docks of either model may exist in one facility. 3 new database tests. The manager screen does not yet offer the model choice or handset type (app step still to do).

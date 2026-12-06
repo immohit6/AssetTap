@@ -843,6 +843,39 @@ describe("revised role rules: random phones for PCAs only, assigned phones for e
   });
 });
 
+describe("dock models: DECT and Android are never mixed", () => {
+  it("registers docks of either model, with capacity above six and the same limits everywhere", async () => {
+    const d = await call(OWNER(), `public.dock_create($1, 'DECT dock', 12, 'dect')`, [dock.facilityId]);
+    const a = await call(OWNER(), `public.dock_create($1, 'Android dock', 8, 'android')`, [dock.facilityId]);
+    expect(d.ok && a.ok).toBe(true);
+    expect((await db.query<{ n: number }>(`select count(*)::int as n from public.dock_bays where dock_id = $1`, [d.id])).rows[0]!.n).toBe(12);
+    await expect(call(OWNER(), `public.dock_create($1, 'Bad', 49, 'dect')`, [dock.facilityId])).rejects.toThrow(/1 and 48/);
+    await expect(call(OWNER(), `public.dock_create($1, 'Bad2', 4, 'zigbee')`, [dock.facilityId])).rejects.toThrow(/Choose AssetTap Dock/);
+    await expect(call(COORD, `public.dock_create($1, 'Nope', 4, 'dect')`, [dock.facilityId])).rejects.toThrow(/not authorised/i);
+    (globalThis as Record<string, unknown>).__docks = { dect: d.id, android: a.id };
+  });
+  it("refuses an incompatible or untyped phone, and accepts a matching one", async () => {
+    const ids = (globalThis as Record<string, unknown>).__docks as { dect: string; android: string };
+    const p = await phone("dm1");
+    await expect(call(OWNER(), `public.dock_assign_bay($1, 1, $2)`, [ids.dect, p.id])).rejects.toThrow(/not compatible/);
+    await call(OWNER(), `public.dock_phone_set_type($1, 'android')`, [p.id]);
+    await expect(call(OWNER(), `public.dock_assign_bay($1, 1, $2)`, [ids.dect, p.id])).rejects.toThrow(/not compatible with this DECT dock/);
+    expect((await call(OWNER(), `public.dock_assign_bay($1, 1, $2)`, [ids.android, p.id])).ok).toBe(true);
+    // the data layer refuses it too, whatever calls it
+    await expect(db.exec(`update public.dock_bays set asset_id = '${p.id}' where dock_id = '${ids.dect}' and bay_no = 2`)).rejects.toThrow(/not compatible/);
+    // changing the type of a phone that sits in a typed dock is refused
+    await expect(call(OWNER(), `public.dock_phone_set_type($1, 'dect')`, [p.id])).rejects.toThrow(/Take it out/);
+    await call(OWNER(), `public.dock_clear_bay($1, 1)`, [ids.android]);
+    await call(OWNER(), `public.dock_phone_set_type($1, 'dect')`, [p.id]);
+    expect((await call(OWNER(), `public.dock_assign_bay($1, 1, $2)`, [ids.dect, p.id])).ok).toBe(true);
+    await call(OWNER(), `public.dock_clear_bay($1, 1)`, [ids.dect]);
+  });
+  it("only managers with the right can set handset types", async () => {
+    await expect(call(VIEWER, `public.dock_phone_set_type($1, 'dect')`, [phones.dm1!.id])).rejects.toThrow(/not authorised/i);
+    await expect(call(f.b.userId, `public.dock_phone_set_type($1, 'dect')`, [phones.dm1!.id])).rejects.toThrow(/not authorised/i);
+  });
+});
+
 describe("organisation offboarding and export include the new tables", () => {
   it("exports roles, allocations, reservations and dock events, and deletes everything cleanly", async () => {
     const exp = (await svc((q) => q(`select public.export_organisation($1) as r`, [dock.orgId])))[0]!.r as Record<string, unknown[]>;
