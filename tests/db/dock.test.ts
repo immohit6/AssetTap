@@ -640,10 +640,12 @@ describe("dock device events and confirmation (simulated; hardware-neutral)", ()
     await device(`public.dock_record_device_event($1, 'unlocked', 'dock-1')`, [id]);
     await age(id);
     await reserve("r3");                                    // expiry happens lazily
+    // the unlock had been authorised, so the clock never released it: the late removal is recorded against a claim held for a manager
+    expect((await reservationRow(id)).status).toBe("needs_reconciliation");
     const late = await device(`public.dock_record_device_event($1, 'removed', 'dock-1')`, [id]);
-    expect(late.ok).toBe(false);
+    expect(late.ok).toBe(true);
     const row = await reservationRow(id);
-    expect(["needs_reconciliation", "expired"]).toContain(row.status);
+    expect(row.status).toBe("needs_reconciliation");
     const rec = (await db.query<Row>(`select 1 from public.dock_events where reservation_id = $1 and type = 'needs_reconciliation'`, [id])).rows;
     expect(rec.length).toBeGreaterThan(0);
     await clearClaims();
@@ -900,7 +902,14 @@ describe("controller identity: authenticated, bound to one dock, single-use unlo
     const c = ctl(k);
     return dev(`public.dock_ctl_confirm_return($1, $2, $3, $4, $5, $6)`, [c.id, c.hash, c.n, asset, identity, presence]);
   };
+  const ctlOf: Record<string, string> = { cp1: "d1", cp2: "d2" };
+  const GOOD = { present: true, door_closed: true, lock_ok: true, dock_online: true, battery_pct: 90, hardware_fault: false, compartment_available: true };
+  const report = (p: string, state: Record<string, unknown> = GOOD, k = ctlOf[p]!) => {
+    const c = ctl(k);
+    return dev(`public.dock_ctl_report_state($1, $2, $3, $4, $5::jsonb)`, [c.id, c.hash, c.n, phones[p]!.id, JSON.stringify(state)]);
+  };
   const reserveFor = async (who: string, p: string) => {
+    expect((await report(p)).ok).toBe(true);
     await clearClaims();
     const r = await reserve(who);
     expect(r.ok, JSON.stringify(r)).toBe(true);
@@ -1019,6 +1028,7 @@ describe("controller identity: authenticated, bound to one dock, single-use unlo
     const a = await authorise("d1", rid);
     await event("d1", a.command_id as string, "unlocked"); await event("d1", a.command_id as string, "removed"); await confirmCollect("d1", a.command_id as string);
     expect((await confirmReturn("d2", phones.cp1!.id, phones.cp1!.qr, true)).code).toBe("wrong_controller");
+    expect((await report("cp1")).ok).toBe(true);
     expect((await confirmReturn("d1", phones.cp1!.id, phones.cp1!.qr, false)).ok).toBe(false);
     expect((await confirmReturn("d1", phones.cp1!.id, phones.cp2!.qr, true)).ok).toBe(false);
     expect((await confirmReturn("d1", phones.cp1!.id, null, true)).ok).toBe(false);
@@ -1047,6 +1057,193 @@ describe("controller identity: authenticated, bound to one dock, single-use unlo
     // the old secret does not work on the new controller
     const oldOnNew = await dev(`public.dock_ctl_authorise_unlock($1, $2, 9, $3, $4, 20)`, [fresh.id, sha(ctls.d2!.secret), rid, kiosk]);
     expect(oldOnNew.code).toBe("device_not_authorised");
+  });
+});
+
+describe("telemetry freshness, uncertain reservations, return verification and the QR bypass (simulated hardware)", () => {
+  const dev = (sql: string, p: unknown[]) => svc((q) => q(`select ${sql} as r`, p)).then((r) => r[0]!.r as Row);
+  const sha = (s: string) => createHash("sha256").update(s).digest("hex");
+  type C = { id: string; secret: string; n: number };
+  let c: C;
+  let dockId = "";
+  const GOOD = { present: true, door_closed: true, lock_ok: true, dock_online: true, battery_pct: 90, hardware_fault: false, compartment_available: true };
+  const rq = (fn: string, extra: string, p: unknown[]) => dev(`public.${fn}($1, $2, $3${extra})`, [c.id, sha(c.secret), ++c.n, ...p]);
+  const report = (p: string, st: Record<string, unknown> = GOOD) => rq("dock_ctl_report_state", ", $4, $5::jsonb", [phones[p]!.id, JSON.stringify(st)]);
+  const unlock = (rid: string, ttl = 20) => rq("dock_ctl_authorise_unlock", ", $4, $5, $6", [rid, kiosk, ttl]);
+  const ev = (cmd: string, type: string) => rq("dock_ctl_event", ", $4, $5", [cmd, type]);
+  const collect = (cmd: string) => rq("dock_ctl_confirm_collection", ", $4", [cmd]);
+  const ret = (p: string, ident: string | null, presence = true) => rq("dock_ctl_confirm_return", ", $4, $5, $6", [phones[p]!.id, ident, presence]);
+  const reserveTo = async (who: string, p: string) => {
+    await clearClaims();
+    const r = await reserve(who);
+    expect(r.ok, JSON.stringify(r)).toBe(true);
+    expect(nameOf(phoneOf(r)), `${who} ${p}`).toBe(p);
+    return ((r.reservation as Row | undefined)?.id ?? r.reservation_id) as string;
+  };
+  const ageTelemetry = (p: string) => db.exec(`update public.asset_hardware_state set reported_at = now() - interval '1 hour' where asset_id = '${phones[p]!.id}'`);
+
+  beforeAll(async () => {
+    await returnAllHeld();
+    dockId = (await call(OWNER(), `public.dock_create($1, 'Telemetry dock', 4)`, [dock.facilityId])).id as string;
+    for (const k of ["t1", "t2"]) await phone(k);
+    await person("ta", ["pca"]); await person("tb", ["pca"]);
+    await allocate("t1", "dedicated", { staff: ["ta"] });
+    await allocate("t2", "dedicated", { staff: ["tb"] });
+    await call(OWNER(), `public.dock_assign_bay($1, 1, $2)`, [dockId, phones.t1!.id]);
+    await call(OWNER(), `public.dock_assign_bay($1, 2, $2)`, [dockId, phones.t2!.id]);
+    const r = await call(OWNER(), `public.dock_controller_register($1, 'Telemetry controller')`, [dockId]);
+    c = { id: r.id as string, secret: r.secret as string, n: 0 };
+  });
+
+  it("telemetry is classified as unknown, stale, offline, sensor fault, door/lock fault or fresh; only fresh allows automatic release", async () => {
+    const status = async (p: string) => ((await call(OWNER(), `public.dock_telemetry($1)`, [dock.facilityId])).bays as Row[]).find((b) => b.asset_id === phones[p]!.id)!.status;
+    expect(await status("t1")).toBe("unknown");
+    await report("t1", { ...GOOD, dock_online: false }); expect(await status("t1")).toBe("offline");
+    await report("t1", { ...GOOD, hardware_fault: true }); expect(await status("t1")).toBe("sensor_fault");
+    await report("t1", { ...GOOD, door_closed: false }); expect(await status("t1")).toBe("door_lock_fault");
+    await report("t1", { ...GOOD, lock_ok: false }); expect(await status("t1")).toBe("door_lock_fault");
+    await report("t1", { ...GOOD, present: false }); expect(await status("t1")).toBe("not_present");
+    await report("t1", { present: true }); expect(await status("t1")).toBe("unknown");
+    await report("t1"); expect(await status("t1")).toBe("fresh");
+    await ageTelemetry("t1"); expect(await status("t1")).toBe("stale");
+  });
+
+  it("the freshness window is a manager setting with limits and an audit entry", async () => {
+    await expect(call(COORD, `public.dock_telemetry_settings_set($1, 60)`, [dock.facilityId])).rejects.toThrow(/not authorised/i);
+    await expect(call(OWNER(), `public.dock_telemetry_settings_set($1, 5)`, [dock.facilityId])).rejects.toThrow(/between 15 and 3600/);
+    expect((await call(FM, `public.dock_telemetry_settings_set($1, 300)`, [dock.facilityId])).ok).toBe(true);
+    await call(OWNER(), `public.dock_telemetry_settings_set($1, 120)`, [dock.facilityId]);
+    expect((await db.query<Row>(`select 1 from public.audit_log where action = 'telemetry_settings_changed'`)).rows.length).toBeGreaterThan(0);
+  });
+
+  it("stale or offline telemetry blocks automatic unlock and says to use the contingency; it never cancels the claim", async () => {
+    await report("t1");
+    const rid = await reserveTo("ta", "t1");
+    await ageTelemetry("t1");
+    const blocked = await unlock(rid);
+    expect(blocked.code).toBe("telemetry_not_ready");
+    expect(blocked.contingency).toBe(true);
+    expect((await reservationRow(rid)).status).toBe("reserved");
+    await report("t1", { ...GOOD, dock_online: false });
+    expect((await unlock(rid)).telemetry).toBe("offline");
+    expect(await events(rid)).toContain("telemetry_blocked");
+    await report("t1");
+    expect((await unlock(rid)).ok).toBe(true);
+  });
+
+  it("a phone with stale telemetry is not offered by automatic allocation", async () => {
+    await clearClaims();
+    await report("t2");
+    await ageTelemetry("t2");
+    const r = await reserve("tb");
+    expect(r.ok).toBe(false);
+    await report("t2");
+    expect((await reserve("tb")).ok).toBe(true);
+    await clearClaims();
+  });
+
+  it("an expired reservation is not released after an unlock was authorised: it is held for a manager", async () => {
+    await returnAllHeld();
+    await report("t1");
+    const rid = await reserveTo("ta", "t1");
+    const a = await unlock(rid);
+    expect(a.ok).toBe(true);
+    await age(rid);
+    await dev(`public.dock_sweep()`, []);
+    expect((await reservationRow(rid)).status).toBe("needs_reconciliation");
+    // nobody else can be given that phone, and a manager cancel does not release it either
+    expect((await reserve("tb")).ok).toBe(true);
+    await expect(call(OWNER(), `public.dock_reservation_cancel($1, 'x')`, [rid])).rejects.toThrow();
+    // the delayed removal is still recorded and custody follows once, after a verified removal
+    expect((await ev(a.command_id as string, "unlocked")).ok).toBe(true);           // late news is recorded, never acted on by the clock
+    expect((await reservationRow(rid)).status).toBe("needs_reconciliation");
+    expect((await call(OWNER(), `public.dock_reconcile_resolve($1, 'Checked the dock: phone still inside, door locked')`, [rid])).ok).toBe(true);
+    expect((await reservationRow(rid)).status).toBe("reconciled");
+  });
+
+  it("a cancel after an authorised unlock leaves the claim for a manager; before the unlock it still cancels", async () => {
+    await returnAllHeld();
+    await report("t1");
+    const rid = await reserveTo("ta", "t1");
+    expect((await call(OWNER(), `public.dock_reservation_cancel($1, 'changed my mind')`, [rid])).ok).toBe(true);
+    expect((await reservationRow(rid)).status).toBe("cancelled");
+    await report("t1");
+    const rid2 = await reserveTo("ta", "t1");
+    expect((await unlock(rid2)).ok).toBe(true);
+    await call(OWNER(), `public.dock_reservation_cancel($1, 'late cancel')`, [rid2]);
+    expect((await reservationRow(rid2)).status).toBe("needs_reconciliation");
+    await call(OWNER(), `public.dock_reconcile_resolve($1, 'Phone still in dock')`, [rid2]);
+  });
+
+  it("a manual QR collect of a secured phone is refused; a phone outside any controlled dock still collects by QR", async () => {
+    await returnAllHeld(); await clearClaims();
+    const r = await collectQr("ta", "t1");
+    expect(r).toMatchObject({ ok: false, code: "dock_required" });
+    expect((await db.query<Row>(`select count(*)::int n from public.custody where asset_id = $1 and returned_at is null`, [phones.t1!.id])).rows[0]!.n).toBe(0);
+    await person("tc", ["pca"]); await phone("loose"); await allocate("loose", "dedicated", { staff: ["tc"] });
+    expect((await collectQr("tc", "loose")).ok).toBe(true);
+    await returnQr("tc", "loose");
+  });
+
+  it("return needs identity, presence, door closed and relocked on fresh telemetry; QR return still works for anyone", async () => {
+    await returnAllHeld();
+    await report("t1");
+    const rid = await reserveTo("ta", "t1");
+    const a = await unlock(rid);
+    for (const t of ["unlocked", "removed"]) expect((await ev(a.command_id as string, t)).ok).toBe(true);
+    expect((await collect(a.command_id as string)).ok).toBe(true);
+    // door open, lock unconfirmed, stale and wrong handset are each refused
+    await report("t1", { ...GOOD, door_closed: false });
+    expect((await ret("t1", phones.t1!.qr)).code).toBe("return_not_verified");
+    await report("t1", { ...GOOD, lock_ok: null });
+    expect((await ret("t1", phones.t1!.qr)).code).toBe("return_not_verified");
+    await report("t1"); await ageTelemetry("t1");
+    expect((await ret("t1", phones.t1!.qr)).code).toBe("return_not_verified");
+    await report("t1");
+    expect((await ret("t1", phones.t2!.qr)).ok).toBe(false);          // wrong handset
+    expect((await ret("t1", phones.t1!.qr, false)).ok).toBe(false);   // identity alone is not enough
+    expect((await db.query<Row>(`select 1 from public.custody where asset_id = $1 and returned_at is null`, [phones.t1!.id])).rows.length).toBe(1);
+    expect(await dev(`public.dock_ctl_report_state($1, $2, $3, $4, '{}'::jsonb)`, [c.id, sha(c.secret), ++c.n, phones.t1!.id])).toMatchObject({ ok: true });
+    await report("t1");
+    expect((await ret("t1", phones.t1!.qr)).ok).toBe(true);
+    // a QR return also works, but the phone is not offered again until the dock says it is ready
+    await returnAllHeld(); await clearClaims();
+    await report("t2");
+    const rid2 = await reserveTo("tb", "t2");
+    const b = await unlock(rid2);
+    for (const t of ["unlocked", "removed"]) await ev(b.command_id as string, t);
+    await collect(b.command_id as string);
+    expect((await returnQr("tb", "t2")).ok).toBe(true);
+    await report("t2", { ...GOOD, door_closed: false });
+    expect((await reserve("tb")).ok).toBe(false);
+    await report("t2");
+    expect((await reserve("tb")).ok).toBe(true);
+    await clearClaims();
+  });
+
+  it("manager emergency custody records who, why, when and what the hardware said, and needs the right permission", async () => {
+    await returnAllHeld(); await clearClaims();
+    await expect(call(COORD, `public.dock_emergency_custody($1, $2, 'power cut', 'power_failure')`, [phones.t1!.id, people.ta!.id])).rejects.toThrow(/not authorised/i);
+    await expect(call(OWNER(), `public.dock_emergency_custody($1, $2, '', 'power_failure')`, [phones.t1!.id, people.ta!.id])).rejects.toThrow();
+    await expect(call(OWNER(), `public.dock_emergency_custody($1, $2, 'power cut', 'because')`, [phones.t1!.id, people.ta!.id])).rejects.toThrow(/Choose what/);
+    const em = await call(OWNER(), `public.dock_emergency_custody($1, $2, 'power cut', 'power_failure')`, [phones.t1!.id, people.ta!.id]);
+    expect(em.ok, JSON.stringify(em)).toBe(true);
+    await expect(call(f.b.userId, `public.dock_emergency_return($1, 'x', 'unknown')`, [phones.t1!.id])).rejects.toThrow(/not authorised/i);
+    const held = (await db.query<Row>(`select 1 from public.custody where asset_id = $1 and returned_at is null`, [phones.t1!.id])).rows;
+    expect(held.length).toBe(1);
+    const e = (await db.query<Row>(`select detail, source from public.dock_events where type = 'emergency_custody' and asset_id = $1`, [phones.t1!.id])).rows[0]!;
+    expect(e.source).toBe("manager");
+    expect(e.detail).toMatchObject({ reason: "power cut", hardware_state: "power_failure", authorised_by: OWNER() });
+    expect((e.detail as Row).snapshot).toBeTruthy();
+    expect((await call(OWNER(), `public.dock_emergency_return($1, 'power back', 'manager_saw_returned')`, [phones.t1!.id])).ok).toBe(true);
+    expect((await db.query<Row>(`select 1 from public.custody where asset_id = $1 and returned_at is null`, [phones.t1!.id])).rows.length).toBe(0);
+    // the emergency path cannot hand a phone to someone who is not allowed it
+    await expect(call(OWNER(), `public.dock_emergency_custody($1, $2, 'trying', 'unknown')`, [phones.t1!.id, people.tb!.id])).rejects.toThrow(/set aside for someone else/);
+  });
+
+  it("another facility's manager cannot see or change this dock's telemetry or emergency workflow", async () => {
+    await expect(call(f.b.userId, `public.dock_telemetry($1)`, [dock.facilityId])).rejects.toThrow(/not authorised/i);
+    await expect(call(FM_NONE, `public.dock_telemetry_settings_set($1, 60)`, [dock.facilityId])).rejects.toThrow(/not authorised/i);
   });
 });
 

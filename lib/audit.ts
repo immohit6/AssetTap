@@ -21,6 +21,7 @@ export const AUDIT_LABEL: Record<string, string> = {
   reservation_cancelled: "Cancelled a phone reservation", dock_settings_changed: "Changed equipment allocation settings",
   reconciliation_resolved: "Resolved an uncertain dock event",
   dock_controller_registered: "Registered a dock controller", dock_controller_revoked: "Revoked a dock controller",
+  telemetry_settings_changed: "Changed hardware report freshness", emergency_custody: "Recorded emergency custody",
 };
 
 const filterSchema = z.object({
