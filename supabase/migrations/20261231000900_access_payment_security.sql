@@ -58,6 +58,10 @@ alter table public.org_billing
   add column activated_at timestamptz,        -- first time the provider confirmed a paid subscription (decides the one-time setup fee)
   add column setup_fee_paid_at timestamptz;
 update public.org_billing set activated_at = coalesce(activated_at, updated_at) where status in ('active', 'past_due', 'cancelled') and plan_key <> 'pilot';
+-- Safety net (same rule as 20261228): any organisation that exists now with no billing row is an existing customer from before
+-- billing, so it becomes an explicit approved pilot rather than being locked out by the payment rule below.
+insert into public.org_billing (org_id, plan_key, status, pilot_approved_at)
+  select o.id, 'pilot', 'active', now() from public.organizations o where not exists (select 1 from public.org_billing b where b.org_id = o.id);
 
 alter table public.billing_events drop constraint billing_events_outcome_check;
 alter table public.billing_events add constraint billing_events_outcome_check
