@@ -52,14 +52,17 @@ export async function startCheckout(o: Owner, plan: unknown, interval: unknown):
   const base = serverEnv().APP_URL;
   try {
     // Resuming: earlier, unfinished checkout links are expired first, so a customer cannot end up with two subscriptions.
-    const { data: open } = await adminClient().rpc("open_checkout_sessions", { p_org: o.orgId });
-    for (const id of Array.isArray(open) ? (open as string[]) : []) await expireCheckoutSession(id);
+    const { data: openData } = await adminClient().rpc("open_checkout_sessions", { p_org: o.orgId });
+    const open = Array.isArray(openData) ? (openData as string[]) : [];
+    for (const id of open) await expireCheckoutSession(id);
     const { data: customer } = await adminClient().rpc("billing_customer_id", { p_org: o.orgId });
     const session = await createCheckoutSession({
       orgId: o.orgId, planKey: plan, interval, priceId, quantity: Math.max(1, s.facilities.length), customerId: typeof customer === "string" ? customer : null,
       setupPriceId,
       successUrl: `${base}/manage/billing?checkout=return`, cancelUrl: `${base}/manage/billing?checkout=cancelled`,
-      idempotencyKey: key("checkout", o.orgId, plan, interval, setupPriceId ?? "", String(Date.now())),
+      // Two clicks at the same moment share one session; a later retry (after the old link was expired above) gets a fresh one,
+      // because the expired sessions are part of the key. Reusing a key after expiring its session would hand back the dead link.
+      idempotencyKey: key("checkout", o.orgId, plan, interval, setupPriceId ?? "", ...open),
     });
     const { error } = await adminClient().rpc("record_billing_checkout", { p_org: o.orgId, p_session: session.id, p_plan: plan, p_interval: interval, p_user: o.userId, p_setup_fee: setupPriceId !== null });
     if (error) logServerError("record_billing_checkout_failed", error);   // the dashboard just won't say "processing"; activation is unaffected

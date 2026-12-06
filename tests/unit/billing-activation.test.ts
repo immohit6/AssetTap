@@ -83,8 +83,9 @@ interface Seen { path: string; auth: string | undefined; idem: string | undefine
 let stripe: http.Server; let seen: Seen[] = []; let reply: { status: number; body: unknown } = { status: 200, body: {} };
 const ORG = "11111111-2222-4333-8444-555555555555";
 const activation = (over: Record<string, unknown> = {}) => ({
-  state: "trial", plan_key: "starter", plan_name: "Essential", interval: "monthly", status: "trialing", trial_ends_at: "2027-01-01T00:00:00Z", current_period_end: null,
+  state: "payment_required", plan_key: "starter", plan_name: "Essential", interval: "monthly", status: "incomplete", trial_ends_at: null, current_period_end: null,
   past_due_since: null, grace_ends_at: null, restricted_reason: null, has_payment_account: false, pending_checkout: null,
+  operational: false, activated_at: null, setup_fee_due: false,
   facilities: [{ id: "f1", name: "One", plan_key: "starter", plan_name: "Essential", asset_limit: 10, active_assets: 2 }, { id: "f2", name: "Two", plan_key: "starter", plan_name: "Essential", asset_limit: 10, active_assets: 0 }], ...over,
 });
 const post = (handler: (r: never) => Promise<Response>, body: unknown, headers: Record<string, string> = { origin: "https://app.example.test" }) =>
@@ -134,7 +135,34 @@ describe("POST /api/billing/checkout", () => {
     expect(s.form.get("subscription_data[metadata][plan_key]")).toBe("professional");
     expect(s.form.get("success_url")).toBe("https://app.example.test/manage/billing?checkout=return");
     expect([...s.form.keys()].some((k) => /card|payment_method_data|cvc/i.test(k))).toBe(false);   // no card data, ever
-    expect(adminRpc).toHaveBeenCalledWith("record_billing_checkout", { p_org: ORG, p_session: "cs_test_123", p_plan: "professional", p_interval: "annual", p_user: "u-1" });
+    expect(adminRpc).toHaveBeenCalledWith("record_billing_checkout", { p_org: ORG, p_session: "cs_test_123", p_plan: "professional", p_interval: "annual", p_user: "u-1", p_setup_fee: false });
+    expect(s.form.get("line_items[1][price]")).toBeNull();   // no setup fee price configured
+  });
+  it("adds the one-off setup fee only before first activation, and only when a setup-fee price is configured", async () => {
+    env.STRIPE_PRICE_SETUP_FEE = "price_setup_once";
+    userRpc.mockResolvedValue({ data: activation({ setup_fee_due: true }), error: null });
+    await post(checkoutPOST as never, { plan: "starter", interval: "monthly" });
+    expect(seen[0]!.form.get("line_items[1][price]")).toBe("price_setup_once");
+    expect(seen[0]!.form.get("line_items[1][quantity]")).toBe("1");
+    expect(adminRpc).toHaveBeenCalledWith("record_billing_checkout", expect.objectContaining({ p_setup_fee: true }));
+    seen = [];
+    userRpc.mockResolvedValue({ data: activation({ state: "cancelled", setup_fee_due: false }), error: null });
+    await post(checkoutPOST as never, { plan: "starter", interval: "monthly" });
+    expect(seen[0]!.form.get("line_items[1][price]")).toBeNull();   // re-subscribing after an ended subscription: no second setup fee
+  });
+  it("expires earlier unfinished checkout links before creating a new one, so a customer can't pay twice", async () => {
+    adminRpc.mockImplementation(async (fn: string) => (fn === "open_checkout_sessions" ? { data: ["cs_old_1"], error: null } : { data: null, error: null }));
+    const res = await post(checkoutPOST as never, { plan: "starter", interval: "monthly" });
+    expect(res.status).toBe(200);
+    expect(seen.map((x) => x.path)).toEqual(["/v1/checkout/sessions/cs_old_1/expire", "/v1/checkout/sessions"]);
+  });
+  it("refuses a new checkout for an organisation that is already paying, approved or suspended", async () => {
+    for (const state of ["active", "pilot", "past_due_grace", "past_due_restricted", "suspended"]) {
+      userRpc.mockResolvedValue({ data: activation({ state, operational: true }), error: null });
+      const res = await post(checkoutPOST as never, { plan: "starter", interval: "monthly" });
+      expect(res.status, state).toBe(409);
+    }
+    expect(seen).toHaveLength(0);
   });
   it("repeating the same request reuses the same idempotency key", async () => {
     await post(checkoutPOST as never, { plan: "starter", interval: "monthly" });
@@ -212,7 +240,7 @@ describe("POST /api/billing/portal and GET /api/billing/status", () => {
   });
   it("reports the verified state with the mode, and needs a billing owner", async () => {
     const ok = await statusGET();
-    expect(await ok.json()).toMatchObject({ ok: true, mode: "test", status: { state: "trial", plan_key: "starter" } });
+    expect(await ok.json()).toMatchObject({ ok: true, mode: "test", status: { state: "payment_required", plan_key: "starter" } });
     userState.user = null;
     expect((await statusGET()).status).toBe(401);
   });
