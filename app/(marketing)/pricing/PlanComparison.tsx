@@ -36,7 +36,7 @@ export default function PlanComparison({ contactEmail }: { contactEmail: string 
     <>
       <p role="status" style={{ marginTop: 24 }}>
         {test ? "Test environment — no real charges. " : catalogue.mode === "enquiry" ? "Online payment is not enabled. " : ""}
-        {catalogue.trial_days}-day card-free trial. Create and verify a manager account, then set up your facility to begin.
+        Create and verify a manager account, set up your facility, then complete payment to open your account.
       </p>
       <div role="group" aria-label="Billing interval" className="route-actions">
         <button type="button" className={annual ? "button button-outline" : "button"} aria-pressed={!annual} onClick={() => setAnnual(false)}>Monthly</button>
@@ -57,7 +57,7 @@ export default function PlanComparison({ contactEmail }: { contactEmail: string 
                 <li>Unlimited staff</li>
                 {plan.features.map(feature => <li key={feature.key}>{feature.name}{feature.release_status === "enabled" ? "" : " — not yet available"}</li>)}
               </ul>
-              <Link style={{ marginTop: "auto" }} className={plan.key === "professional" ? "button" : "button button-outline"} href={signupHref(plan.key, interval)}>{test ? "Start test trial" : "Start free trial"} — {plan.name}</Link>
+              <Link style={{ marginTop: "auto" }} className={plan.key === "professional" ? "button" : "button button-outline"} href={signupHref(plan.key, interval)}>{test ? "Choose (test)" : "Choose"} {plan.name}</Link>
               <a className="text-link" href={`mailto:${contactEmail}?subject=${subject}`}>Enquire about {plan.name}</a>
             </article>
           );

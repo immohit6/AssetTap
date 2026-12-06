@@ -220,11 +220,11 @@ describe("POST /api/billing/portal and GET /api/billing/status", () => {
 
 describe("GET /api/plans (public catalogue)", () => {
   const catalogue = { trial_days: 30, grace_days: 7, plans: [{ key: "starter", name: "Essential", version: 1, monthly_cents: 990, annual_cents: 9900, tax_treatment: "exclusive", active_assets_per_facility: 10, staff: "unlimited", features: [] }] };
-  it("returns the catalogue with currency, tax treatment, trial terms and the readiness mode, and is cacheable", async () => {
+  it("returns the catalogue with currency, tax treatment, no trial (0 days) and the readiness mode, and is cacheable", async () => {
     adminRpc.mockResolvedValue({ data: catalogue, error: null });
     const res = await plansGET();
     const body = await res.json();
-    expect(body).toMatchObject({ ok: true, currency: "AUD", tax: "exclusive", mode: "test", trial_days: 30, grace_days: 7, trial_requires_card: false, catalogue_version: 1 });
+    expect(body).toMatchObject({ ok: true, currency: "AUD", tax: "exclusive", mode: "test", trial_days: 0, grace_days: 7, trial_requires_card: false, catalogue_version: 1 });
     expect(body.plans[0]).toMatchObject({ key: "starter", monthly_cents: 990, annual_cents: 9900, active_assets_per_facility: 10 });
     expect(res.headers.get("cache-control")).toContain("s-maxage");
     expect(JSON.stringify(body)).not.toMatch(/price_|sk_test|whsec|cus_/);   // no provider ids or secrets

@@ -14,8 +14,8 @@ export interface MfaState {
 
 const WRONG = "That code didn't work. Check the code in your app and that your phone's clock is correct, then try again.";
 /** Where a finished second step may send someone. Anything else goes to the manager area (no open redirect). */
-const NEXT = new Set(["/manage", "/platform", "/manage/account/security"]);
-const nextOf = (formData: FormData) => { const n = String(formData.get("next") ?? ""); return NEXT.has(n) ? n : "/manage"; };
+const NEXT = /^\/(manage|platform)(\/[a-z0-9-]+){0,3}$/;
+const nextOf = (formData: FormData) => { const n = String(formData.get("next") ?? ""); return NEXT.test(n) ? n : "/manage"; };
 
 /** Starts (or restarts) setting up an authenticator app. Any earlier unconfirmed attempt is discarded. */
 export async function startEnrolAction(): Promise<MfaState> {

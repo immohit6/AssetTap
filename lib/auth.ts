@@ -36,7 +36,7 @@ const loadManagerContext = cache(async () => {
   // An authenticator that AssetTap reset must be set up again before anything else.
   if (state?.reenrol_required && !state.has_factor) redirect("/mfa");
   // Platform staff never use the customer area; customers without an organisation finish sign-up; unpaid organisations pay first.
-  if (!state?.has_org) redirect(state?.platform_staff_listed ? "/platform" : "/onboarding");
+  if (!state?.has_org) redirect(state?.platform_staff_listed ? "/platform/login" : "/onboarding");
   if (!state.operational) redirect("/account/payment");
   // Optional authenticator: offered once (Set up now / Set up later), then only gentle reminders.
   if (!state.has_factor && !state.mfa_choice_made) redirect("/mfa?intro=1");

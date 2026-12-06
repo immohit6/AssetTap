@@ -288,7 +288,7 @@ as $$
     'staff', public.is_platform_staff(),
     'role', (select p.role from public.platform_admins p where p.user_id = (select auth.uid())),
     'has_factor', exists (select 1 from auth.mfa_factors f where f.user_id = (select auth.uid()) and f.status = 'verified'),
-    'recent_code', public._recent_mfa(15));
+    'recent_code', public._recent_mfa(10));
 $$;
 
 -- Logged when someone who is not platform staff tries the operator sign-in (no detail beyond the account id).

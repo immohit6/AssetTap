@@ -21,10 +21,13 @@ export async function proxy(request: NextRequest) {
   const { data } = await supabase.auth.getUser();
 
   const path = request.nextUrl.pathname;
-  const needsLogin = path.startsWith("/manage") || path.startsWith("/onboarding") || path.startsWith("/platform");
+  const isPlatform = path.startsWith("/platform");
+  const platformPublic = path === "/platform/login";
+  const needsLogin = path.startsWith("/manage") || path.startsWith("/onboarding") || path.startsWith("/account") || (isPlatform && !platformPublic);
   if (needsLogin && !data.user) {
     const login = request.nextUrl.clone();
-    login.pathname = "/login";
+    // The operator portal has its own sign-in; customers are never sent there.
+    login.pathname = isPlatform ? "/platform/login" : "/login";
     login.search = "";
     return NextResponse.redirect(login);
   }
@@ -32,5 +35,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/manage/:path*", "/platform/:path*", "/onboarding", "/login", "/signup"],
+  matcher: ["/manage/:path*", "/platform/:path*", "/platform", "/account/:path*", "/onboarding", "/login", "/signup"],
 };

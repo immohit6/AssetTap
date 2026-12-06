@@ -25,6 +25,12 @@ export async function loginAction(_prev: FormState, formData: FormData): Promise
     if (/not confirmed/i.test(error.message)) return { error: "Please confirm your email address first. Use the link we sent you, or sign up again with the same email to get a new link." };
     return { error: "Email or password is incorrect." };
   }
+  // Platform staff use the separate operator portal; their accounts can't sign in to the customer area.
+  const { data: state } = await supabase.rpc("my_account_state");
+  if ((state as { platform_staff_listed?: boolean } | null)?.platform_staff_listed) {
+    await supabase.auth.signOut();
+    return { error: "This account can't sign in here." };
+  }
   redirect("/manage"); // the manager pages route each person on: second step, payment, welcome or dashboard
 }
 

@@ -10,8 +10,9 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Team" };
 
 const ROLE_LABEL: Record<string, string> = {
-  owner: "Owner",
+  owner: "Organisation owner",
   org_admin: "Administrator",
+  regional_manager: "Regional manager",
   facility_manager: "Manager",
   viewer: "Viewer (read-only)",
   maintenance_technician: "Maintenance technician",
@@ -20,8 +21,9 @@ const ROLE_LABEL: Record<string, string> = {
   shift_coordinator: "Shift coordinator",
 };
 const ROLE_HELP: Record<string, string> = {
-  owner: "Everything, including billing.",
+  owner: "Everything in this organisation, including billing and the team.",
   org_admin: "Everything except billing; every facility.",
+  regional_manager: "Oversees only the facilities they are given: can view them and add or remove that facility's managers and viewers. Cannot see other facilities or billing.",
   facility_manager: "Runs the facilities they are given.",
   viewer: "Can look, cannot change.",
   maintenance_technician: "Jobs only: take and complete repair and inspection jobs.",
@@ -35,7 +37,10 @@ type Member = { user_id: string; email: string; role: string; facility_ids: stri
 export default async function TeamPage({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string }> }) {
   const sp = await searchParams;
   const { supabase, orgId, facilities, can } = await getManagerContext();
-  if (!can("manage_members")) redirect("/manage");
+  if (!can("manage_members")) {
+    if (can("manage_facility_team")) return <RegionalTeam sp={sp} />;
+    redirect("/manage");
+  }
   const { data } = await supabase.rpc("list_team", { p_org: orgId });
   const team = (data ?? []) as Member[];
   const isOwner = can("manage_billing"); // only owners hold billing rights; only owners may hand out or take away owner/administrator
@@ -59,7 +64,7 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
                 <Badge tone="info">{ROLE_LABEL[m.role] ?? m.role}</Badge>
               </div>
               {locked ? (
-                <p className="mt-3 text-sm text-slate-600">{m.is_you ? "You can't change your own role." : "Only an owner can change an owner or administrator."}</p>
+                <p className="mt-3 text-sm text-slate-600">{m.is_you ? "You can't change your own role." : "Only the organisation owner can change an owner or administrator."}</p>
               ) : (
                 <form action={setMemberRoleAction} className="mt-3 grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end">
                   <input type="hidden" name="userId" value={m.user_id} />
@@ -92,6 +97,47 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
             </Card>
           );
         })}
+      </div>
+    </>
+  );
+}
+
+type FacilityMember = { user_id: string; email: string; role: string };
+
+/** A regional manager's view: only the facilities they are given, and only those facilities' managers and viewers. The database enforces both. */
+async function RegionalTeam({ sp }: { sp: { ok?: string; error?: string } }) {
+  const { supabase, orgId, facilities } = await getManagerContext();
+  const lists = await Promise.all(facilities.map(async (f) => {
+    const { data } = await supabase.rpc("list_facility_team", { p_org: orgId, p_facility: f.id });
+    return { facility: f, members: (data ?? []) as FacilityMember[] };
+  }));
+  const people = new Map<string, FacilityMember>();
+  lists.forEach((l) => l.members.forEach((m) => people.set(m.user_id, m)));
+  return (
+    <>
+      <PageHeader title="Facility teams" intro="Managers and viewers at the facilities you oversee. You can give or remove their access to your facilities. Adding a brand-new person, or changing roles, is done by your organisation owner." />
+      <Flash ok={sp.ok} error={sp.error} />
+      <div className="space-y-4">
+        {lists.map(({ facility, members }) => (
+          <Card key={facility.id} title={facility.name}>
+            {people.size === 0 ? <p className="text-slate-600">No managers or viewers yet.</p> : (
+              <ul className="divide-y divide-slate-200">
+                {[...people.values()].map((p) => {
+                  const has = members.some((m) => m.user_id === p.user_id);
+                  return (
+                    <li key={p.user_id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                      <span className="break-all">{p.email} <Badge tone="info">{ROLE_LABEL[p.role] ?? p.role}</Badge> {has ? <Badge tone="success">Has access</Badge> : <span className="text-sm text-slate-600">No access</span>}</span>
+                      <form action={setMemberFacilityAction}>
+                        <input type="hidden" name="userId" value={p.user_id} /><input type="hidden" name="facilityId" value={facility.id} /><input type="hidden" name="granted" value={has ? "no" : "yes"} />
+                        <SubmitButton className="btn btn-secondary min-h-10" pendingText="Saving…">{has ? "Remove access" : "Give access"}</SubmitButton>
+                      </form>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </Card>
+        ))}
       </div>
     </>
   );
