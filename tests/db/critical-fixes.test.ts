@@ -323,4 +323,14 @@ describe("Issue 8: welcome page and getting-started checklist", () => {
     const other = await paidOrg("ob2");
     await expect(as(other.owner, (q) => q(`select public.get_onboarding($1, $2)`, [o.org, o.facA]))).rejects.toThrow(/Not authorised/);
   });
+  it("deleting an organisation (controlled offboarding) still works with checklist progress saved", async () => {
+    const owner = await newUser("deleteme");
+    const r = (await one(owner, `select public.create_organization_with_facility('Delete Me Care', 'Site') as r`)) as { org_id: string; facility_id: string };
+    await activate(r.org_id);
+    await as(owner, (q) => q(`select public.mark_onboarding($1, $2, 'welcome')`, [r.org_id, r.facility_id]));
+    await db.query(`update public.org_billing set status = 'cancelled' where org_id = $1`, [r.org_id]);
+    await service((q) => q(`select public.delete_organisation($1, 'Delete Me Care')`, [r.org_id]));
+    expect((await db.query(`select 1 from public.onboarding_progress where org_id = $1`, [r.org_id])).rows).toHaveLength(0);
+    expect((await db.query(`select 1 from public.organizations where id = $1`, [r.org_id])).rows).toHaveLength(0);
+  });
 });

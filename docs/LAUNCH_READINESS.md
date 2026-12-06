@@ -53,11 +53,12 @@ Columns: **Owner** is who acts (C = Claude, O = owner, G = ChatGPT website works
 
 | ID | Pri | Item | Status | Owner | Evidence | Risks | Approval |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| C-01 | P0 | Signup to active trial (atomic, idempotent, no trial restart) | Locally tested (DB) | C | `tests/db/activation.test.ts`, `customer-journey.test.ts` | Browser run of the full journey on staging not done; email verification depends on Supabase Auth email (F-01) | No |
+| C-01 | P0 | Signup to paid activation (no free trial since D-051; nothing works until the first payment) | Locally tested (DB), migration on staging | C | `tests/db/activation.test.ts`, `customer-journey.test.ts` | Browser run of the full journey on staging not done; email verification depends on Supabase Auth email (F-01) | No |
 | C-02 | P1 | Desktop / tablet / mobile checks of onboarding | Not started | C | | | No |
 | D-01 | P0 | Single canonical plan catalogue | Staging verified (DB, public function) | C | `plans` table; catalogue API; website branch tests it | Prices still **proposed**, not approved | Yes (prices, GST) |
 | D-02 | P0 | Stripe test-mode Checkout, Portal, webhooks | Locally tested (signature, replay, out-of-order) / **not run against real Stripe test mode** | C | `tests/db/billing.test.ts`, webhook unit tests | Needs owner's Stripe test account | Yes (account) |
 | D-03 | P0 | Returns/recovery survive lapsed subscription | Locally tested | C | billing/entitlement tests ("returns always work") | | No |
+| D-10 | P0 | Critical fixes D-051 (roles, private operator portal, payment before access, optional MFA with recovery, welcome checklist) | Staging applied, DB-verified; browser MFA flows on staging not run | C | `tests/db/critical-fixes.test.ts`, `docs/DEPLOYMENT.md` | Email provider not connected (F-01); setup-fee amount not approved | Yes (production apply) |
 | D-04 | P1 | GST treatment and consent | Not started | O | | Owner/accountant decision | Yes |
 
 Known unfinished billing items (from `PROGRESS.md`, not built): D-05 reconciliation job; D-06 facility-quantity update when a facility is added after purchase; D-07 terms/GST consent screen at checkout; D-08 operator screens for the new pilot/override controls; D-09 billing emails. All **Not started**, P1, owner approval needed only for D-07 wording. Whether these fit inside the feature freeze is your call: the brief lists them as "complete or verify", so they are treated as in scope.

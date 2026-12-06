@@ -149,3 +149,22 @@ Checked afterwards (structure only): all 13 new tables have RLS on; 37 dock/gues
 
 **Dock manager screens browser-checked on staging (6 Dec 2026).** A throwaway facility-manager account (not an owner, so no authenticator needed) was created in the fictional organisation, the built app was run locally against staging (public key only) and `e2e/staging-dock-screens.mjs` drove a real browser through the new pages (11 steps, all passing, WCAG 2.2 AA scan clean on each page and at 390px width, no page errors). It also found two defects, both fixed in the app before this note. A direct call confirmed the collect gate refuses an unset-up phone while the switch is on. Cleaned up afterwards: the test account, its membership and grant were deleted, all test controllers revoked, the switch turned off again. Left behind on staging: five test docks named "Check dock ..." in Sunny Gardens (no phones in them) and their audit entries (the audit log cannot be edited).
 
+
+
+## Staging apply: critical fixes (6 Dec 2026)
+- Applied `20261231000900_access_payment_security` and `20261231001000_onboarding_welcome` to staging (`nzpdleornpwpovtthebb`) through the Supabase tool. Both succeeded.
+- Checked afterwards:
+  - 0 security-definer functions without a pinned search path;
+  - 0 tables without row security;
+  - the throttle and email-lookup functions are not callable by browser roles;
+  - pilot organisations still work, including a pilot manager without an authenticator;
+  - the advisor shows only the three known notes.
+- Effects seen:
+  - the two staging organisations on old `starter` trials now need payment (intended, D-051);
+  - one operator account still has an `owner` membership (listed by `platform_operator_memberships()`, not removed).
+- **Production order (needs owner approval):**
+  1. Deploy the app from the merged branch.
+  2. Apply 900, then 1000.
+  3. Check that the one production organisation shows as an approved pilot.
+
+  Applying 900 before the app deploy would send unpaid users to a payment page the old app doesn't have.

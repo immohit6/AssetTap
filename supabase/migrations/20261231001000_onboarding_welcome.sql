@@ -5,7 +5,7 @@
 -- it points to keeps its own permission checks.
 
 create table public.onboarding_progress (
-  org_id uuid primary key references public.organizations (id),
+  org_id uuid primary key references public.organizations (id) on delete cascade,
   welcome_seen_at timestamptz,
   facility_confirmed_at timestamptz,
   labels_done_at timestamptz,
