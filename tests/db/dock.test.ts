@@ -1247,6 +1247,101 @@ describe("telemetry freshness, uncertain reservations, return verification and t
   });
 });
 
+describe("stations: automatic allocation only offers phones from the kiosk's own dock", () => {
+  let dA = "", dB = "", kA = "", kB = "", kFree = "";
+  let stPool = "";
+  const inA: string[] = [], inB: string[] = [];
+  beforeAll(async () => {
+    await returnAllHeld(); await clearClaims();
+    dA = (await call(OWNER(), `public.dock_create($1, 'Station A', 6)`, [dock.facilityId])).id as string;
+    dB = (await call(OWNER(), `public.dock_create($1, 'Station B', 6)`, [dock.facilityId])).id as string;
+    stPool = await pool("Station pool", { roles: ["pca"] });
+    for (let i = 0; i < 3; i++) {
+      const a = `sa${i}`, b = `sb${i}`;
+      await phone(a); await allocate(a, "pool", { pool: stPool }); await call(OWNER(), `public.dock_assign_bay($1, $2, $3)`, [dA, i + 1, phones[a]!.id]); inA.push(phones[a]!.id);
+      await phone(b); await allocate(b, "pool", { pool: stPool }); await call(OWNER(), `public.dock_assign_bay($1, $2, $3)`, [dB, i + 1, phones[b]!.id]); inB.push(phones[b]!.id);
+    }
+    kA = await makeKiosk(db, dock, "3"); kB = await makeKiosk(db, dock, "4"); kFree = await makeKiosk(db, dock, "5");
+    expect((await call(OWNER(), `public.dock_kiosk_station_set($1, $2)`, [kA, dA])).ok).toBe(true);
+    expect((await call(FM, `public.dock_kiosk_station_set($1, $2)`, [kB, dB])).ok).toBe(true);
+  });
+
+  it("only owners and granted facility managers set a station, and only for a dock at the same facility", async () => {
+    await expect(call(COORD, `public.dock_kiosk_station_set($1, $2)`, [kA, dA])).rejects.toThrow(/not authorised/i);
+    await expect(call(f.b.userId, `public.dock_kiosk_station_set($1, null)`, [kA])).rejects.toThrow(/not authorised/i);
+    const otherDock = (await call(OWNER(), `public.dock_create($1, 'Elsewhere', 2)`, [other])).id as string;
+    await expect(call(OWNER(), `public.dock_kiosk_station_set($1, $2)`, [kA, otherDock])).rejects.toThrow(/not available at this facility/);
+  });
+
+  it("a PCA at station A only ever gets a station A phone, and at station B only a station B phone", async () => {
+    await person("sx", ["pca"]);
+    for (let i = 0; i < 10; i++) {
+      await clearClaims();
+      const ra = await reserve("sx", { kioskId: kA, key: `stA-${i}-${Date.now()}` });
+      expect(ra.ok, JSON.stringify(ra)).toBe(true);
+      expect(inA).toContain(phoneOf(ra));
+      await clearClaims();
+      const rb = await reserve("sx", { kioskId: kB, key: `stB-${i}-${Date.now()}` });
+      expect(rb.ok, JSON.stringify(rb)).toBe(true);
+      expect(inB).toContain(phoneOf(rb));
+    }
+    await clearClaims();
+  });
+
+  it("an exhausted station does not borrow from another station", async () => {
+    await clearClaims();
+    await person("sy1", ["pca"]); await person("sy2", ["pca"]); await person("sy3", ["pca"]); await person("sy4", ["pca"]);
+    for (const w of ["sy1", "sy2", "sy3"]) expect((await reserve(w, { kioskId: kA, key: `exhaust-${w}` })).ok).toBe(true);
+    const r = await reserve("sy4", { kioskId: kA, key: "exhaust-sy4a" });
+    expect(r.ok).toBe(false);
+    expect(r.code).toBe("no_phone_available");
+    expect((await reserve("sy4", { kioskId: kB, key: "exhaust-sy4b" })).ok).toBe(true);
+    await clearClaims();
+  });
+
+  it("a dedicated phone at another station is not handed out here; the person is told where to go", async () => {
+    await person("sz", ["registered_nurse"]);
+    await phone("rn-b"); await allocate("rn-b", "dedicated", { staff: ["sz"] });
+    await call(OWNER(), `public.dock_assign_bay($1, 4, $2)`, [dB, phones["rn-b"]!.id]);
+    await clearClaims();
+    const wrong = await reserve("sz", { kioskId: kA, key: "rn-wrong" });
+    expect(wrong).toMatchObject({ ok: false, code: "other_station" });
+    expect(String(wrong.message)).toMatch(/different station/);
+    const right = await reserve("sz", { kioskId: kB, key: "rn-right" });
+    expect(right.ok, JSON.stringify(right)).toBe(true);
+    expect(phoneOf(right)).toBe(phones["rn-b"]!.id);
+    await clearClaims();
+  });
+
+  it("a manager's temporary assignment is the explicit way to use another station's phone", async () => {
+    await person("sw", ["registered_nurse"]);
+    await phone("rn-a"); await allocate("rn-a", "dedicated", { staff: ["sw"] });
+    await call(OWNER(), `public.dock_assign_bay($1, 4, $2)`, [dA, phones["rn-a"]!.id]);
+    await clearClaims();
+    expect((await reserve("sw", { kioskId: kB, key: "tmp-before" })).code).toBe("other_station");   // rn-a sits at station A
+    await call(OWNER(), `public.dock_temp_assign($1, $2, now() + interval '2 hours', 'Own phone being repaired')`, [phones["sb2"]!.id, people.sw!.id]);
+    await clearClaims();
+    const ok = await reserve("sw", { kioskId: kA, key: "tmp-after" });
+    expect(ok.ok, JSON.stringify(ok)).toBe(true);
+    expect(phoneOf(ok)).toBe(phones["sb2"]!.id);
+    await clearClaims();
+  });
+
+  it("a kiosk with no station still allocates facility-wide, as before", async () => {
+    await clearClaims();
+    const r = await reserve("sx", { kioskId: kFree, key: "free-kiosk-1" });
+    expect(r.ok, JSON.stringify(r)).toBe(true);
+    await clearClaims();
+  });
+
+  it("clearing a station restores facility-wide allocation, and the setting is audited", async () => {
+    expect((await call(OWNER(), `public.dock_kiosk_station_set($1, null)`, [kB])).ok).toBe(true);
+    expect((await db.query<Row>(`select dock_id from public.kiosks where id = $1`, [kB])).rows[0]!.dock_id).toBeNull();
+    await call(OWNER(), `public.dock_kiosk_station_set($1, $2)`, [kB, dB]);
+    expect((await db.query<Row>(`select 1 from public.audit_log where action = 'dock_settings_changed' and detail like 'Kiosk %station%'`)).rows.length).toBeGreaterThan(0);
+  });
+});
+
 describe("organisation offboarding and export include the new tables", () => {
   it("exports roles, allocations, reservations and dock events, and deletes everything cleanly", async () => {
     const exp = (await svc((q) => q(`select public.export_organisation($1) as r`, [dock.orgId])))[0]!.r as Record<string, unknown[]>;
