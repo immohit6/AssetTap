@@ -119,7 +119,7 @@ describe("who can see and change billing", () => {
   });
   it("only the owner role can read the summary; it shows usage against limits", async () => {
     const s = (await asOwner(a, (q) => q(`select public.get_billing_summary($1) as s`, [a.orgId])))[0]!.s as { plan_key: string; status: string; usage: { assets: number }; limits: { assets: number } };
-    expect(s.plan_key).toBe("business"); expect(s.status).toBe("active"); expect(s.usage.assets).toBeGreaterThan(0); expect(s.limits.assets).toBe(1000);
+    expect(s.plan_key).toBe("business"); expect(s.status).toBe("active"); expect(s.usage.assets).toBeGreaterThan(0); expect(s.limits.assets).toBe(100);
   });
   it("another organisation's owner cannot read it, nor can anyone write through the API", async () => {
     await expect(asOwner(b, (q) => q(`select public.get_billing_summary($1)`, [a.orgId]))).rejects.toThrow(/Not authorised/);

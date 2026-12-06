@@ -293,4 +293,15 @@ suite("real Postgres: concurrent staff actions", () => {
     }
     expect((await one(`select count(*)::int n from public.custody where returned_at < checked_out_at`)).n).toBe(0);
   });
+  it("plan limits hold under concurrent asset creation: 20 at once on an Essential facility with 8 of 10 used add exactly 2", async () => {
+    const org = (await one(`insert into public.organizations (name) values ('Limit Org') returning id`)).id;
+    const fac = (await one(`insert into public.facilities (org_id, name) values ($1, 'Limit Facility') returning id`, [org])).id;
+    await pool.query(`insert into public.facility_entitlements (facility_id, org_id, plan_key) values ($1, $2, 'starter')`, [fac, org]);
+    const add = (n: number) => pool.query(
+      `insert into public.assets (org_id, facility_id, name, short_code, qr_token) values ($1, $2, $3, public._new_short_code($2), public._new_qr_token())`, [org, fac, `Item ${n}`]);
+    for (let i = 0; i < 8; i++) await add(i);
+    const results = await Promise.allSettled(Array.from({ length: 20 }, (_, i) => add(100 + i)));
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(2);
+    expect((await one(`select count(*)::int n from public.assets where facility_id = $1 and status <> 'retired'`, [fac])).n).toBe(10);
+  });
 });

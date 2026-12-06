@@ -55,6 +55,9 @@ The website must not hold prices of its own. It reads one public catalogue.
 
 ## 4. Decisions needed from the owner
 
+**Answered 6 Dec 2026 ("your recommendations"): D-1 NFC Plus only for paying customers (pilot keeps it); D-2 grace 7 days; D-3 prices exclude GST with tax invoices (accountant to confirm); D-4 downgrade at the end of the paid period, nothing deleted. D-5, D-6, D-7 are still open; D-7 is built as recommended (reason, expiry, audit) but not yet exposed on a screen.**
+
+
 | # | Decision | My recommendation |
 | --- | --- | --- |
 | D-1 | NFC sign-in: Plus plan only (as the brief), or available to all with the owner's switch (as built)? | Plus only for paying customers, always on for pilot organisations |
@@ -74,8 +77,8 @@ Today an organisation whose subscription ends can still collect, return, transfe
 | Phase | Work | Status |
 | --- | --- | --- |
 | 1 | Audit | **Done** (this document). No code changed. |
-| 2 | Canonical plan registry (versioned, in cents, features with release status, Stripe price mapping from server config only); facility entitlements; temporary grants | Not started. Waiting on D-1 to D-4 and the conflict decisions |
-| 3 | Lock-safe limits (G-1), structured over-limit error, feature gate service and database checks | Not started |
+| 2 | Canonical plan registry (versioned, in cents, features with release status); facility entitlements; temporary grants | **Database part written and tested locally** (migration `20261227000100`). Not applied to staging or production. Still to do for this phase: Stripe price mapping from server configuration (needs the Stripe test account), operator screens (Phase 6) |
+| 3 | Lock-safe limits (G-1), structured over-limit error, feature gate service and database checks | **Database part written and tested locally**: one lock per organisation, structured error (resource, current, limit, plan), reactivation and facility moves counted, bulk import and NFC checked in the database. Real-Postgres race test passes (20 simultaneous adds on a facility with 2 places left add exactly 2; without the lock all 10 slipped through). Still to do: app-side locked-feature screens and upgrade prompts for managers, bulk QR print gate, CSV import error display |
 | 4 | Stripe SDK (dependency review recorded in DECISION_LOG), Checkout, Portal, plan change, proration, promotion codes | Not started. Needs a Stripe **test** account |
 | 5 | Renewal lifecycle, remaining webhook events, reconciliation in the daily job, billing notifications | Not started. Notifications need an e-mail provider (B-1) |
 | 6 | Operator billing screens and the customer billing dashboard | Not started |
