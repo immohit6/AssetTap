@@ -18,7 +18,7 @@ export default async function Home() {
           <p className="lead">{settings.heroCopy}</p>
           <div className="hero-links">
             <Link className="button" href="/contact">Contact us <span className="arrow" aria-hidden="true">→</span></Link>
-            <Link className="text-link" href="/how-it-works">See how it works</Link>
+            <Link className="text-link" href="/pricing">Compare proposed plans</Link>
           </div>
         </div>
         <figure className="photo">
@@ -44,14 +44,14 @@ export default async function Home() {
           <div className="steps">
             <Link className="step route-card" href="/how-it-works"><h3>How it works <span aria-hidden="true">→</span></h3><p>See how staff scan, collect and return equipment.</p></Link>
             <Link className="step route-card" href="/for-managers"><h3>For managers <span aria-hidden="true">→</span></h3><p>See who has each item and what needs attention.</p></Link>
-            <Link className="step route-card" href="/pricing"><h3>Pricing <span aria-hidden="true">→</span></h3><p>Compare monthly and annual pricing per facility.</p></Link>
+            <Link className="step route-card" href="/pricing"><h3>Pricing <span aria-hidden="true">→</span></h3><p>Compare monthly and annual plans by active asset allowance.</p></Link>
           </div>
         </div>
       </section>
       <section className="wrap site-contact" aria-labelledby="home-contact-title">
         <div>
           <h2 id="home-contact-title">Try AssetTap at your care home.</h2>
-          <p>Tell us what your team needs to track and ask us how to get started.</p>
+          <p>Tell us what your team needs to track, compare the proposed plans and ask us about pilot access.</p>
         </div>
         <Link className="button button-peach" href="/contact">Contact us <span className="arrow" aria-hidden="true">→</span></Link>
       </section>
