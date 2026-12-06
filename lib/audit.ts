@@ -14,6 +14,12 @@ export const AUDIT_LABEL: Record<string, string> = {
   guest_registered: "Added a guest staff member", guest_extended: "Extended a guest's access", guest_revoked: "Revoked a guest's access",
   guest_reauthorised: "Authorised a returning guest for a new period", guest_converted: "Made a guest permanent staff",
   guest_equipment_changed: "Changed the equipment a guest may use",
+  dock_phone_added: "Registered a phone", dock_phone_changed: "Edited a phone's details", dock_phone_state_changed: "Changed a phone's service state",
+  dock_phone_replaced: "Replaced a handset", dock_bay_changed: "Changed a dock bay", dock_created: "Added a dock",
+  allocation_changed: "Changed who a phone is for", pool_changed: "Changed a shared phone pool", job_role_changed: "Changed a job role",
+  staff_role_changed: "Changed a staff member's job roles", temp_assignment_changed: "Changed a temporary phone assignment",
+  reservation_cancelled: "Cancelled a phone reservation", dock_settings_changed: "Changed equipment allocation settings",
+  reconciliation_resolved: "Resolved an uncertain dock event",
 };
 
 const filterSchema = z.object({

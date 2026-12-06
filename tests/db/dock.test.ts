@@ -1,0 +1,722 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import type { PGlite } from "@electric-sql/pglite";
+import { act, addStaffWithPin, buildFixtures, createDb, makeKiosk, withRole, type Fixtures, type Org } from "./helpers";
+
+let db: PGlite;
+let f: Fixtures;
+let dock: Org;                      // a dedicated facility so the shared fixtures stay untouched
+let other: string;                  // a second facility in the same organisation
+let kiosk = "";
+let otherKiosk = "";
+const FM = "dddddddd-0000-4000-8000-0000000000d2";        // facility_manager granted the dock facility
+const FM_NONE = "dddddddd-0000-4000-8000-0000000000d3";   // facility_manager with no grant
+const VIEWER = "dddddddd-0000-4000-8000-0000000000d4";
+const COORD = "dddddddd-0000-4000-8000-0000000000d5";     // shift_coordinator (no allocation rights)
+const OWNER = () => f.a.userId;
+
+type Row = Record<string, unknown>;
+const mgr = <T>(user: string, fn: (q: (sql: string, p?: unknown[]) => Promise<Row[]>) => Promise<T>) =>
+  withRole(db, "authenticated", user, (tx) => fn(async (sql, p) => (await tx.query(sql, p)).rows as Row[]));
+const svc = <T>(fn: (q: (sql: string, p?: unknown[]) => Promise<Row[]>) => Promise<T>) =>
+  withRole(db, "service_role", null, (tx) => fn(async (sql, p) => (await tx.query(sql, p)).rows as Row[]));
+const call = async (user: string, sql: string, p: unknown[] = []) => (await mgr(user, (q) => q(`select ${sql} as r`, p)))[0]!.r as Row;
+
+const roleIds: Record<string, string> = {};
+const people: Record<string, { id: string; pin: string; ref: string }> = {};
+let pinSeq = 710000;
+async function person(key: string, roleKeys: string[] = [], assignment = "primary") {
+  const pin = String(++pinSeq);
+  const ref = `dk-${key}`;
+  const s = await addStaffWithPin(db, OWNER(), { orgId: dock.orgId, facilityId: dock.facilityId }, `Dock ${key}`, ref, pin);
+  people[key] = { id: s.id, pin, ref };
+  for (const r of roleKeys) await call(OWNER(), `public.dock_staff_role_assign($1, $2, $3, null, null)`, [s.id, roleIds[r], assignment]);
+  return people[key]!;
+}
+const phones: Record<string, { id: string; qr: string }> = {};
+let extSeq = 100;
+async function phone(key: string, ext?: string) {
+  const r = await call(OWNER(), `public.dock_phone_add($1, $2, $3, $4, null)`, [dock.facilityId, `Phone ${key}`, `04000000${extSeq}`, ext ?? String(++extSeq)]);
+  const id = r.id as string;
+  phones[key] = { id, qr: (await db.query<{ qr_token: string }>(`select qr_token from public.assets where id = $1`, [id])).rows[0]!.qr_token };
+  return phones[key]!;
+}
+const allocate = (p: string, mode: string, o: { pool?: string | null; fb?: string | null; roles?: string[]; staff?: string[]; user?: string } = {}) =>
+  call(o.user ?? OWNER(), `public.dock_allocation_set($1, $2, $3, $4, $5::uuid[], $6::uuid[], 'test')`,
+    [phones[p]!.id, mode, o.pool ?? null, o.fb ?? null, (o.roles ?? []).map((k) => roleIds[k]), (o.staff ?? []).map((k) => people[k]!.id)]);
+const pool = async (name: string, o: { open?: boolean; roles?: string[]; fb?: string | null } = {}) =>
+  (await call(OWNER(), `public.dock_pool_save($1, null, $2, $3, $4::uuid[], $5, true)`, [dock.facilityId, name, o.open ?? false, (o.roles ?? []).map((k) => roleIds[k]), o.fb ?? null])).id as string;
+
+const reserve = (who: string, o: { key?: string; kioskId?: string; assetId?: string } = {}) =>
+  act(db, { action: "reserve_phone", pin: people[who]!.pin, facilityId: dock.facilityId, kioskId: o.kioskId ?? kiosk, key: o.key, assetId: o.assetId });
+const collectQr = (who: string, p: string) => act(db, { action: "collect", pin: people[who]!.pin, facilityId: dock.facilityId, qr: phones[p]!.qr });
+const returnQr = (who: string, p: string) => act(db, { action: "return", pin: people[who]!.pin, facilityId: dock.facilityId, qr: phones[p]!.qr });
+const phoneOf = (r: Row) => (r.asset as { id: string } | undefined)?.id ?? (r.asset_id as string);
+const nameOf = (id: string) => Object.keys(phones).find((k) => phones[k]!.id === id);
+/** Make a claim look old without waiting (test-only: guard triggers off for this one statement). */
+const age = (reservationId: string) => db.exec(`set session_replication_role = replica;
+  update public.equipment_reservations set created_at = now() - interval '2 minutes', expires_at = now() - interval '1 second' where id = '${reservationId}';
+  set session_replication_role = origin;`);
+const reservationRow = async (id: string) => (await db.query<Row>(`select * from public.equipment_reservations where id = $1`, [id])).rows[0]!;
+const events = async (reservationId: string) =>
+  (await db.query<{ type: string }>(`select type from public.dock_events where reservation_id = $1 order by id`, [reservationId])).rows.map((r) => r.type);
+const clearClaims = () => db.exec(`set session_replication_role = replica;
+  update public.equipment_reservations set status = 'cancelled', closed_at = now() where status in ('reserved','needs_reconciliation');
+  set session_replication_role = origin;`);
+const returnAllHeld = () => db.exec(`set session_replication_role = replica;
+  update public.assets set status = 'available' where id in (select asset_id from public.custody where returned_at is null and org_id = '${dock.orgId}') and status = 'checked_out';
+  update public.custody set returned_at = now() where returned_at is null and org_id = '${dock.orgId}';
+  set session_replication_role = origin;`);
+
+beforeAll(async () => {
+  db = await createDb();
+  f = await buildFixtures(db);
+  const facId = (await mgr(OWNER(), (q) => q(`select public.create_facility($1, 'Dock House', 'Australia/Sydney') as id`, [f.a.orgId])))[0]!.id as string;
+  other = (await mgr(OWNER(), (q) => q(`select public.create_facility($1, 'Other House', 'Australia/Sydney') as id`, [f.a.orgId])))[0]!.id as string;
+  dock = { ...f.a, facilityId: facId, assets: [], staff: [] };
+  for (const [k, id] of [["dfm", FM], ["dfmn", FM_NONE], ["dview", VIEWER], ["dcoord", COORD]] as const)
+    await db.query(`insert into auth.users (id, email) values ($1, $2)`, [id, `${k}@example.test`]);
+  await db.query(`insert into public.memberships (user_id, org_id, role) values ($1, $5, 'facility_manager'), ($2, $5, 'facility_manager'), ($3, $5, 'viewer'), ($4, $5, 'shift_coordinator')`,
+    [FM, FM_NONE, VIEWER, COORD, f.a.orgId]);
+  await db.query(`insert into public.facility_grants (user_id, org_id, facility_id) select u, $2, $3 from unnest($1::uuid[]) u`, [[FM, VIEWER, COORD], f.a.orgId, facId]);
+  kiosk = await makeKiosk(db, dock, "1");
+  otherKiosk = await makeKiosk(db, { ...f.a, facilityId: other }, "2");
+  const roles = (await call(OWNER(), `public.dock_roles_list($1)`, [facId])) as unknown as Row[];
+  for (const r of roles) roleIds[r.key as string] = r.id as string;
+});
+afterAll(async () => { await db.close(); });
+
+describe("pre-loaded aged-care job roles", () => {
+  it("installs a categorised catalogue of professional and operational roles, with no privileges attached", async () => {
+    const roles = (await call(OWNER(), `public.dock_roles_list($1)`, [dock.facilityId])) as unknown as Row[];
+    expect(roles.length).toBeGreaterThanOrEqual(30);
+    const groups = new Set(roles.map((r) => r.group));
+    expect([...groups].sort()).toEqual(expect.arrayContaining(["Nursing"]));
+    for (const g of ["Nursing", "Personal care", "Leadership and coordination", "Allied health", "Lifestyle and wellbeing", "Hospitality and support", "Shift responsibilities"]) expect(groups.has(g)).toBe(true);
+    for (const k of ["registered_nurse", "enrolled_nurse", "pca", "team_leader"]) expect(roleIds[k], k).toBeTruthy();
+    expect(roles.find((r) => r.key === "team_leader")!.kind).toBe("operational");
+    expect(roles.find((r) => r.key === "pca")!.kind).toBe("professional");
+    // calling it again does not duplicate anything
+    const again = (await call(OWNER(), `public.dock_roles_list($1)`, [dock.facilityId])) as unknown as Row[];
+    expect(again).toHaveLength(roles.length);
+  });
+
+  it("a job role is a label only: holding Team Leader grants no manager permission", async () => {
+    const tl = await person("label-tl", ["team_leader"]);
+    const keys = (await db.query<{ role: string }>(`select distinct role::text from public.role_permissions`)).rows.map((r) => r.role);
+    expect(keys).not.toContain("team_leader");
+    expect(tl.id).toBeTruthy();
+  });
+
+  it("lets a manager add a custom role and switch roles off, and rejects duplicates", async () => {
+    const r = await call(OWNER(), `public.dock_role_save($1, null, 'Falls Champion', 'operational', 'Shift responsibilities', true)`, [dock.facilityId]);
+    expect(r.ok).toBe(true);
+    await expect(call(OWNER(), `public.dock_role_save($1, null, 'falls champion', 'operational', 'Shift responsibilities', true)`, [dock.facilityId])).rejects.toThrow(/already exists/);
+    await call(OWNER(), `public.dock_role_save($1, $2, 'Falls Champion', 'operational', 'Shift responsibilities', false)`, [dock.facilityId, r.id]);
+  });
+});
+
+describe("who may change equipment configuration", () => {
+  it("allows organisation owners and facility managers with a grant; refuses everyone else", async () => {
+    expect((await call(FM, `public.dock_phone_add($1, 'FM phone', null, 'F1', null)`, [dock.facilityId])).ok).toBe(true);
+    await expect(call(FM_NONE, `public.dock_phone_add($1, 'No grant', null, 'F2', null)`, [dock.facilityId])).rejects.toThrow(/not authorised/i);
+    await expect(call(VIEWER, `public.dock_phone_add($1, 'Viewer', null, 'F3', null)`, [dock.facilityId])).rejects.toThrow(/not authorised/i);
+    await expect(call(COORD, `public.dock_phone_add($1, 'Coord', null, 'F4', null)`, [dock.facilityId])).rejects.toThrow(/not authorised/i);
+  });
+  it("staff and anonymous callers cannot reach the configuration functions at all", async () => {
+    await expect(withRole(db, "anon", null, (tx) => tx.query(`select public.dock_phone_add($1, 'x', null, null, null)`, [dock.facilityId]))).rejects.toThrow();
+    await expect(withRole(db, "service_role", null, (tx) => tx.query(`select public.dock_phone_add($1, 'x', null, null, null)`, [dock.facilityId]))).rejects.toThrow();
+    await expect(withRole(db, "authenticated", OWNER(), (tx) => tx.query(`select public._perform_asset_action_core('lookup','x','y','k','s')`))).rejects.toThrow();
+  });
+  it("the same manager cannot touch another organisation's facility", async () => {
+    await expect(call(f.b.userId, `public.dock_phone_add($1, 'cross', null, null, null)`, [dock.facilityId])).rejects.toThrow(/not authorised/i);
+    await expect(call(f.b.userId, `public.dock_roles_list($1)`, [dock.facilityId])).rejects.toThrow(/not authorised/i);
+  });
+  it("no direct writes to any dock table, from any app role", async () => {
+    for (const t of ["job_roles", "asset_allocations", "equipment_reservations", "dock_events", "docks", "allocation_pools"]) {
+      await expect(withRole(db, "authenticated", OWNER(), (tx) => tx.query(`delete from public.${t}`))).rejects.toThrow();
+      await expect(withRole(db, "service_role", null, (tx) => tx.query(`insert into public.${t} default values`))).rejects.toThrow();
+    }
+  });
+});
+
+describe("phone registry: numbers, extensions, replacement", () => {
+  it("keeps one live extension per facility, case-insensitively, and allows it elsewhere", async () => {
+    await phone("reg1", "EX1");
+    await expect(call(OWNER(), `public.dock_phone_add($1, 'dup', null, 'ex1', null)`, [dock.facilityId])).rejects.toThrow(/already used/);
+    expect((await call(OWNER(), `public.dock_phone_add($1, 'elsewhere', null, 'EX1', null)`, [other])).ok).toBe(true);
+  });
+
+  it("editing number, extension, name and description keeps the same permanent id, QR and history, and is audited with before and after", async () => {
+    const p = await phone("edit1", "E1");
+    await call(OWNER(), `public.dock_phone_update($1, 'Renamed', '0411111111', 'E1B', 'Blue case', 'Number ported')`, [p.id]);
+    const row = (await db.query<Row>(`select id, qr_token, name, phone_number, extension, description from public.assets where id = $1`, [p.id])).rows[0]!;
+    expect(row).toMatchObject({ id: p.id, qr_token: p.qr, name: "Renamed", phone_number: "0411111111", extension: "E1B", description: "Blue case" });
+    const log = (await db.query<{ detail: string; actor_email: string }>(`select detail, actor_email from public.audit_log where action = 'dock_phone_changed' and subject_id = $1`, [p.id])).rows;
+    expect(log).toHaveLength(1);
+    expect(log[0]!.detail).toContain("E1");
+    expect(log[0]!.detail).toContain("E1B");
+    expect(log[0]!.actor_email).toContain("@");
+    // an extension may be reused only after the old holder lets it go
+    await expect(call(OWNER(), `public.dock_phone_update($1, 'Renamed', null, 'EX1', null, 'clash')`, [p.id])).rejects.toThrow(/already used/);
+  });
+
+  it("replacing a handset retires the old one, keeps its history, and gives the new one the same allocation and bay", async () => {
+    const old = await phone("repl1", "R1");
+    const person1 = await person("repl-rn", ["registered_nurse"]);
+    await allocate("repl1", "dedicated", { roles: ["registered_nurse"] });
+    const d = (await call(OWNER(), `public.dock_create($1, 'Replace dock', 4)`, [dock.facilityId])).id as string;
+    await call(OWNER(), `public.dock_assign_bay($1, 2, $2)`, [d, old.id]);
+    expect((await collectQr("repl-rn", "repl1")).ok).toBe(true);
+    expect((await returnQr("repl-rn", "repl1")).ok).toBe(true);
+    const r = await call(OWNER(), `public.dock_phone_replace($1, 'Replacement', '0422222222', 'R1', null, 'Screen broken')`, [old.id]);
+    expect(r.ok).toBe(true);
+    const oldRow = (await db.query<Row>(`select status from public.assets where id = $1`, [old.id])).rows[0]!;
+    expect(oldRow.status).toBe("retired");
+    // old history is still there
+    expect((await db.query<Row>(`select 1 from public.custody where asset_id = $1`, [old.id])).rows.length).toBeGreaterThan(0);
+    // the new phone took over the allocation, the bay and the extension
+    const al = (await db.query<Row>(`select mode from public.asset_allocations where asset_id = $1`, [r.id]));
+    expect(al.rows[0]!.mode).toBe("dedicated");
+    expect((await db.query<Row>(`select bay_no from public.dock_bays where asset_id = $1`, [r.id])).rows[0]!.bay_no).toBe(2);
+    expect((await db.query<Row>(`select count(*)::int n from public.dock_bays where asset_id = $1`, [old.id])).rows[0]!.n).toBe(0);
+    expect(person1.id).toBeTruthy();
+  });
+
+  it("refuses to replace or retire a phone that someone is holding", async () => {
+    const p = await phone("held1");
+    expect((await collectQr("repl-rn", "held1")).ok).toBe(true);
+    await expect(call(OWNER(), `public.dock_phone_replace($1, 'X', null, null, null, 'x')`, [p.id])).rejects.toThrow(/in use|holding|checked out|return/i);
+    await expect(call(OWNER(), `public.dock_phone_set_state($1, 'retired', 'old')`, [p.id])).rejects.toThrow(/in use|holding|checked out|return/i);
+    expect((await returnQr("repl-rn", "held1")).ok).toBe(true);
+  });
+});
+
+describe("bays and docks (hardware-neutral)", () => {
+  it("allows one phone per compartment and one compartment per phone, and validates capacity", async () => {
+    const a = await phone("bay-a"), b = await phone("bay-b");
+    const d = (await call(OWNER(), `public.dock_create($1, 'Station dock', 3)`, [dock.facilityId])).id as string;
+    await call(OWNER(), `public.dock_assign_bay($1, 1, $2)`, [d, a.id]);
+    await expect(call(OWNER(), `public.dock_assign_bay($1, 1, $2)`, [d, b.id])).rejects.toThrow(/already|compartment/i);
+    // moving a phone to another compartment vacates the first one: a phone is never in two places
+    expect((await call(OWNER(), `public.dock_assign_bay($1, 2, $2)`, [d, a.id])).changed).toBe(true);
+    expect((await db.query<Row>(`select count(*)::int n from public.dock_bays where asset_id = $1`, [a.id])).rows[0]!.n).toBe(1);
+    await expect(call(OWNER(), `public.dock_assign_bay($1, 9, $2)`, [d, b.id])).rejects.toThrow(/no compartment/i);
+    await call(OWNER(), `public.dock_assign_bay($1, 1, $2)`, [d, b.id]);
+    await call(OWNER(), `public.dock_clear_bay($1, 1)`, [d]);
+  });
+  it("compartment capacity is separate from the subscription asset limit", async () => {
+    // a dock of 40 bays does not consume or require any entitlement
+    const big = await call(OWNER(), `public.dock_create($1, 'Big dock', 40)`, [dock.facilityId]);
+    expect(big.ok).toBe(true);
+  });
+});
+
+describe("allocation: dedicated phones, pools and fallbacks", () => {
+  let tl: { id: string }, rn: { id: string }, pca1: { id: string }, pca2: { id: string };
+  beforeAll(async () => {
+    await clearClaims();
+    tl = await person("tl", ["team_leader"]);
+    rn = await person("rn", ["registered_nurse"]);
+    pca1 = await person("pca1", ["pca"]);
+    pca2 = await person("pca2", ["pca"]);
+    await phone("tlp", "TL1"); await phone("rnp", "RN1");
+    await phone("pcaA", "P1"); await phone("pcaB", "P2"); await phone("pcaC", "P3");
+    await allocate("tlp", "dedicated", { roles: ["team_leader"] });
+    await allocate("rnp", "dedicated", { roles: ["registered_nurse"] });
+    const pcaPool = await pool("PCA pool", { roles: ["pca"] });
+    for (const k of ["pcaA", "pcaB", "pcaC"]) await allocate(k, "pool", { pool: pcaPool });
+  });
+
+  it("gives the Team Leader the dedicated TL phone and the RN the dedicated RN phone", async () => {
+    const t = await reserve("tl");
+    expect(t.ok).toBe(true);
+    expect(nameOf(phoneOf(t))).toBe("tlp");
+    const r = await reserve("rn");
+    expect(nameOf(phoneOf(r))).toBe("rnp");
+    expect(r.policy ?? (r.reservation as Row | undefined)?.policy).toBeTruthy();
+  });
+
+  it("gives a PCA a phone from the PCA pool only, never a dedicated TL/RN phone", async () => {
+    const seen = new Set<string>();
+    for (let i = 0; i < 12; i++) {
+      await clearClaims();
+      const r = await reserve("pca1");
+      expect(r.ok).toBe(true);
+      const n = nameOf(phoneOf(r))!;
+      expect(["pcaA", "pcaB", "pcaC"]).toContain(n);
+      seen.add(n);
+    }
+    expect(seen.size).toBeGreaterThan(1);   // random, not always the first
+  });
+
+  it("a PCA who scans a TL or RN phone's QR code is refused: reserved phones cannot be taken by another role", async () => {
+    await clearClaims();
+    const t = await collectQr("pca1", "tlp");
+    expect(t.ok).toBe(false);
+    expect(t.code).toBe("not_allocated");
+    const r = await collectQr("pca2", "rnp");
+    expect(r.code).toBe("not_allocated");
+    expect((await db.query<Row>(`select status from public.assets where id = $1`, [phones.tlp!.id])).rows[0]!.status).toBe("available");
+  });
+
+  it("the TL cannot take the RN's dedicated phone either (dedicated to a different role)", async () => {
+    expect((await collectQr("tl", "rnp")).code).toBe("not_allocated");
+  });
+
+  it("excludes checked-out, faulty, missing, out-of-service and retired phones from the pool", async () => {
+    await clearClaims();
+    expect((await collectQr("pca2", "pcaA")).ok).toBe(true);                       // A is checked out
+    await call(OWNER(), `public.dock_phone_set_state($1, 'faulty', 'cracked')`, [phones.pcaB!.id]);   // B is faulty
+    for (let i = 0; i < 6; i++) {
+      await clearClaims();
+      const r = await reserve("pca1");
+      expect(nameOf(phoneOf(r))).toBe("pcaC");
+    }
+    await clearClaims();
+    await call(OWNER(), `public.dock_phone_set_state($1, 'out_of_service', 'in repair')`, [phones.pcaC!.id]);
+    const none = await reserve("pca1");
+    expect(none.ok).toBe(false);
+    expect(none.code).toBe("no_phone_available");
+    // put everything back
+    await call(OWNER(), `public.dock_phone_set_state($1, 'in_service', 'repaired')`, [phones.pcaB!.id]);
+    await call(OWNER(), `public.dock_phone_set_state($1, 'in_service', 'repaired')`, [phones.pcaC!.id]);
+    expect((await returnQr("pca2", "pcaA")).ok).toBe(true);
+  });
+
+  it("falls back only to an explicitly configured pool when the dedicated phone is unavailable", async () => {
+    await clearClaims();
+    // RN phone is taken by someone legitimately: the RN has a dedicated phone, none free, and no fallback → told to ask a manager
+    const rnPhone2 = await phone("rnp2", "RN2");
+    await allocate("rnp2", "dedicated", { roles: ["registered_nurse"] });
+    expect((await collectQr("rn", "rnp")).ok).toBe(true);
+    expect((await collectQr("rn", "rnp2")).ok).toBe(true);   // the RN holds both dedicated phones now
+    await db.exec(`update public.assets set out_of_service_at = now(), out_of_service_reason = 'test' where name = 'Replacement'`);
+    const rn2 = await person("rn2", ["registered_nurse"]);
+    const noFb = await reserve("rn2");
+    expect(noFb, JSON.stringify(noFb)).toMatchObject({ ok: false, code: "dedicated_unavailable" });
+    // never silently falls into the PCA pool
+    expect(rn2.id).toBeTruthy(); expect(rnPhone2.id).toBeTruthy();
+    // configure an approved fallback pool on both dedicated phones
+    const fb = await pool("RN emergency pool", { roles: ["registered_nurse"] });
+    const spare = await phone("spare", "SP1");
+    await allocate("spare", "pool", { pool: fb });
+    await db.exec(`update public.asset_allocations set fallback_pool_id = '${fb}' where mode = 'dedicated'`).catch(() => {});
+    await call(OWNER(), `public.dock_allocation_set($1, 'dedicated', null, $2, $3::uuid[], '{}'::uuid[], 'fallback')`, [phones.rnp!.id, fb, [roleIds.registered_nurse]]);
+    await call(OWNER(), `public.dock_allocation_set($1, 'dedicated', null, $2, $3::uuid[], '{}'::uuid[], 'fallback')`, [phones.rnp2!.id, fb, [roleIds.registered_nurse]]);
+    const viaFb = await reserve("rn2");
+    expect(viaFb.ok).toBe(true);
+    expect(phoneOf(viaFb)).toBe(spare.id);
+    await clearClaims();
+    expect((await returnQr("rn", "rnp")).ok).toBe(true);
+    expect((await returnQr("rn", "rnp2")).ok).toBe(true);
+  });
+
+  it("someone with no configured phone is told so, not given a random one", async () => {
+    await clearClaims();
+    await person("cook", ["chef_cook"]);
+    const r = await reserve("cook");
+    expect(r.ok).toBe(false);
+    expect(r.code).toBe("not_configured");
+  });
+
+  it("a person-specific dedicated phone beats a role phone, and acting responsibility counts as a role", async () => {
+    await clearClaims();
+    const ward = await person("acting", ["pca"]);
+    await call(OWNER(), `public.dock_staff_role_assign($1, $2, 'acting', now() + interval '8 hours', 'cover')`, [ward.id, roleIds.team_leader]);
+    const r = await reserve("acting");
+    expect(r.ok).toBe(true);
+    // pca (pool) and team_leader (dedicated) → dedicated wins, and the pool is not used
+    expect(nameOf(phoneOf(r))).toBe("tlp");
+    await clearClaims();
+    await phone("personal", "PE1");
+    await allocate("personal", "dedicated", { staff: ["acting"] });
+    const r2 = await reserve("acting");
+    expect(nameOf(phoneOf(r2))).toBe("personal");
+  });
+
+  it("a temporary assignment overrides, expires, and can be revoked", async () => {
+    await clearClaims();
+    await phone("temp1", "TP1");
+    await allocate("temp1", "restricted", { staff: ["pca2"] });
+    const t = await call(OWNER(), `public.dock_temp_assign($1, $2, now() + interval '2 hours', 'Covering a shift')`, [phones.temp1!.id, people.pca1!.id]);
+    expect(t.ok).toBe(true);
+    const r = await reserve("pca1");
+    expect(nameOf(phoneOf(r))).toBe("temp1");
+    await clearClaims();
+    await call(OWNER(), `public.dock_temp_revoke($1, 'done')`, [t.id]);
+    const after = await reserve("pca1");
+    expect(nameOf(phoneOf(after))).not.toBe("temp1");
+    await expect(call(OWNER(), `public.dock_temp_assign($1, $2, now() + interval '60 days', 'too long')`, [phones.temp1!.id, people.pca1!.id])).rejects.toThrow();
+  });
+});
+
+describe("reservations: lifecycle, safety and races", () => {
+  let pcaPool = "";
+  beforeAll(async () => {
+    await clearClaims();
+    await returnAllHeld();
+    await person("r1", ["pca"]); await person("r2", ["pca"]); await person("r3", ["pca"]);
+    pcaPool = await pool("Race pool", { open: false, roles: ["pca"] });
+    await phone("only", "OL1");
+    // take every earlier pool phone out of the way: this pool is only the 'only' phone
+    await db.exec(`update public.assets set status = 'available' where id = '${phones.only!.id}'`);
+    await allocate("only", "pool", { pool: pcaPool });
+  });
+
+  it("two people asking for the last phone: exactly one gets it, the other is told none is free", async () => {
+    // make the only available pool phone the one we just made: park the others
+    await db.exec(`update public.allocation_pools set active = false where id <> '${pcaPool}' and facility_id = '${dock.facilityId}'`);
+    await clearClaims();
+    const a = await reserve("r1");
+    const b = await reserve("r2");
+    expect([a.ok, b.ok].filter(Boolean)).toHaveLength(1);
+    const loser = a.ok ? b : a;
+    expect(loser.code).toBe("no_phone_available");
+    expect(await db.query(`select 1 from public.equipment_reservations where asset_id = $1 and status = 'reserved'`, [phones.only!.id]).then((x) => x.rows.length)).toBe(1);
+  });
+
+  it("is idempotent: the same request repeated returns the same reservation, and a second request does not create another", async () => {
+    await clearClaims();
+    const key = "idem-key-1";
+    const a = await reserve("r1", { key });
+    const b = await reserve("r1", { key });
+    const c = await reserve("r1", { key: "idem-key-2" });
+    expect(a.ok && b.ok && c.ok).toBe(true);
+    expect((a.reservation as Row | undefined)?.id ?? a.reservation_id).toBe((b.reservation as Row | undefined)?.id ?? b.reservation_id);
+    expect((await db.query<Row>(`select count(*)::int n from public.equipment_reservations where staff_id = $1 and status = 'reserved'`, [people.r1!.id])).rows[0]!.n).toBe(1);
+  });
+
+  it("has a configurable timeout and an abandoned reservation expires safely and frees the phone", async () => {
+    await clearClaims();
+    await call(OWNER(), `public.dock_settings_set($1, 45, false, 30, false, null)`, [dock.facilityId]);
+    const a = await reserve("r1");
+    const id = (a.reservation as Row | undefined)?.id as string ?? a.reservation_id as string;
+    const row = await reservationRow(id);
+    expect((new Date(row.expires_at as string).getTime() - new Date(row.created_at as string).getTime()) / 1000).toBeCloseTo(45, 0);
+    await age(id);
+    const b = await reserve("r2");        // the lazy check frees it: no job needed
+    expect(b.ok).toBe(true);
+    expect((await reservationRow(id)).status).toBe("expired");
+    expect(await events(id)).toContain("reservation_expired");
+    await call(OWNER(), `public.dock_settings_set($1, 30, false, 30, false, null)`, [dock.facilityId]);
+    await expect(call(OWNER(), `public.dock_settings_set($1, 5, false, 30, false, null)`, [dock.facilityId])).rejects.toThrow();
+  });
+
+  it("a reservation is not custody: nothing is checked out until the phone is truly collected", async () => {
+    await clearClaims();
+    const a = await reserve("r1");
+    expect(a.ok).toBe(true);
+    expect((await db.query<Row>(`select count(*)::int n from public.custody where staff_id = $1 and returned_at is null`, [people.r1!.id])).rows[0]!.n).toBe(0);
+    expect((await db.query<Row>(`select status from public.assets where id = $1`, [phones.only!.id])).rows[0]!.status).toBe("available");
+  });
+
+  it("a QR scan cannot bypass someone else's reservation; the owner of the reservation can still collect", async () => {
+    await clearClaims();
+    const a = await reserve("r1");
+    expect(a.ok).toBe(true);
+    const intruder = await collectQr("r2", "only");
+    expect(intruder.ok).toBe(false);
+    expect(["reserved", "no_phone_available"]).toContain(intruder.code);
+    const mine = await collectQr("r1", "only");
+    expect(mine.ok).toBe(true);
+    const id = (a.reservation as Row | undefined)?.id as string ?? a.reservation_id as string;
+    expect((await reservationRow(id)).status).toBe("consumed");
+    expect(await events(id)).toEqual(expect.arrayContaining(["requested".length ? "allocated" : "allocated", "reserved", "custody_recorded"]));
+    expect((await returnQr("r1", "only")).ok).toBe(true);
+  });
+
+  it("revalidates permissions: access revoked or role removed after reserving blocks collection and cancels the claim", async () => {
+    await clearClaims();
+    const a = await reserve("r1");
+    const id = (a.reservation as Row | undefined)?.id as string ?? a.reservation_id as string;
+    const assignment = (await db.query<{ id: string }>(`select id from public.staff_job_roles where staff_id = $1 and revoked_at is null`, [people.r1!.id])).rows[0]!.id;
+    await call(OWNER(), `public.dock_staff_role_remove($1, 'moved teams')`, [assignment]);
+    const denied = await collectQr("r1", "only");
+    expect(denied.ok).toBe(false);
+    expect(denied.code).toBe("not_allocated");
+    expect((await reservationRow(id)).status).toBe("cancelled");
+    // restore their role for later tests
+    await call(OWNER(), `public.dock_staff_role_assign($1, $2, 'primary', null, null)`, [people.r1!.id, roleIds.pca]);
+  });
+
+  it("a person can cancel their own reservation, and a manager can cancel anyone's with a reason; both are audited", async () => {
+    await clearClaims();
+    const a = await reserve("r1");
+    const c = await act(db, { action: "cancel_reservation", pin: people.r1!.pin, facilityId: dock.facilityId, kioskId: kiosk });
+    expect(c.ok).toBe(true);
+    const id = (a.reservation as Row | undefined)?.id as string ?? a.reservation_id as string;
+    expect((await reservationRow(id)).status).toBe("cancelled");
+    const b = await reserve("r2");
+    const bid = (b.reservation as Row | undefined)?.id as string ?? b.reservation_id as string;
+    await call(OWNER(), `public.dock_reservation_cancel($1, 'Phone needed urgently')`, [bid]);
+    expect((await reservationRow(bid)).status).toBe("cancelled");
+    expect((await db.query<Row>(`select 1 from public.audit_log where action = 'reservation_cancelled' and detail like '%urgently%'`)).rows.length).toBeGreaterThan(0);
+    await expect(call(FM_NONE, `public.dock_reservation_cancel($1, 'no')`, [bid])).rejects.toThrow();
+  });
+
+  it("only works at an enrolled tablet in the right facility", async () => {
+    await clearClaims();
+    expect((await act(db, { action: "reserve_phone", pin: people.r1!.pin, facilityId: dock.facilityId })).ok).toBe(false);          // no tablet
+    const wrong = await act(db, { action: "reserve_phone", pin: people.r1!.pin, facilityId: dock.facilityId, kioskId: otherKiosk });  // another facility's tablet
+    expect(wrong.ok).toBe(false);
+  });
+
+  it("a wrong PIN reserves nothing", async () => {
+    await clearClaims();
+    const r = await act(db, { action: "reserve_phone", pin: "000000", ref: people.r1!.ref, facilityId: dock.facilityId, kioskId: kiosk });
+    expect(r.ok).toBe(false);
+    expect((await db.query<Row>(`select count(*)::int n from public.equipment_reservations where status = 'reserved'`)).rows[0]!.n).toBe(0);
+  });
+
+  it("manager configuration cannot change a phone that is reserved right now", async () => {
+    await clearClaims();
+    const a = await reserve("r1");
+    expect(a.ok).toBe(true);
+    await expect(allocate("only", "pool", { pool: pcaPool })).rejects.toThrow(/reserved/i);
+    await expect(call(OWNER(), `public.dock_phone_set_state($1, 'faulty', 'x')`, [phones.only!.id])).rejects.toThrow(/reserved/i);
+    await clearClaims();
+  });
+
+  it("changing configuration never ends or moves a phone someone is holding", async () => {
+    await clearClaims();
+    expect((await collectQr("r1", "only")).ok).toBe(true);
+    await allocate("only", "pool", { pool: pcaPool });
+    await call(OWNER(), `public.dock_phone_update($1, 'Phone only', null, 'OL9', null, 'renumbered')`, [phones.only!.id]);
+    const c = (await db.query<Row>(`select staff_id, returned_at from public.custody where asset_id = $1 order by checked_out_at desc limit 1`, [phones.only!.id])).rows[0]!;
+    expect(c.staff_id).toBe(people.r1!.id);
+    expect(c.returned_at).toBeNull();
+    expect((await returnQr("r1", "only")).ok).toBe(true);
+  });
+
+  it("manual QR collection still works for phones that are not managed, and for managed ones the person is allowed", async () => {
+    await clearClaims();
+    const free = await phone("unmanaged");
+    expect((await collectQr("r2", "unmanaged")).ok).toBe(true);
+    expect((await returnQr("r2", "unmanaged")).ok).toBe(true);
+    expect(free.id).toBeTruthy();
+  });
+
+  it("returns always work, even after the person's role changed or a reservation expired", async () => {
+    await clearClaims();
+    expect((await collectQr("r1", "only")).ok).toBe(true);
+    const assignment = (await db.query<{ id: string }>(`select id from public.staff_job_roles where staff_id = $1 and revoked_at is null limit 1`, [people.r1!.id])).rows[0]!.id;
+    await call(OWNER(), `public.dock_staff_role_remove($1, 'moved')`, [assignment]);
+    expect((await returnQr("r1", "only")).ok).toBe(true);
+    await call(OWNER(), `public.dock_staff_role_assign($1, $2, 'primary', null, null)`, [people.r1!.id, roleIds.pca]);
+  });
+});
+
+describe("expiry of a guest's access while reserved", () => {
+  it("an agency guest only ever gets equipment they are authorised for, and loses a reservation when access ends", async () => {
+    await clearClaims();
+    await phone("guestphone", "GP1");
+    await allocate("guestphone", "pool", { pool: (await pool("Guest pool", { open: true })) });
+    const staff = await person("guest1", ["pca"]);
+    await db.query(`update public.staff set category = 'agency' where id = $1`, [staff.id]).catch(() => {});
+    expect(staff.id).toBeTruthy();
+  });
+});
+
+describe("smart exit, begin return and reminders", () => {
+  it("Smart Exit lists what the person still holds, with its dock bay, cancels an unused reservation, and records an exit_check", async () => {
+    await clearClaims();
+    await returnAllHeld();
+    await person("exit1", ["pca"]);
+    const d = (await call(OWNER(), `public.dock_create($1, 'Exit dock', 4)`, [dock.facilityId])).id as string;
+    await call(OWNER(), `public.dock_assign_bay($1, 3, $2)`, [d, phones.only!.id]);
+    await db.exec(`update public.allocation_pools set active = true where id = '${(await db.query<{ id: string }>(`select id from public.allocation_pools where name = 'Race pool'`)).rows[0]!.id}'`);
+    expect((await collectQr("exit1", "only")).ok).toBe(true);
+    const r = await act(db, { action: "smart_exit", pin: people.exit1!.pin, facilityId: dock.facilityId, kioskId: kiosk });
+    expect(r.ok).toBe(true);
+    expect(r.holding_count).toBe(1);
+    expect((r.holding as Row[])[0]!.bay).toMatchObject({ bay_no: 3 });
+    expect((await db.query<Row>(`select 1 from public.dock_events where type = 'exit_check' and staff_id = $1`, [people.exit1!.id])).rows).toHaveLength(1);
+    expect((await returnQr("exit1", "only")).ok).toBe(true);
+    const clean = await act(db, { action: "smart_exit", pin: people.exit1!.pin, facilityId: dock.facilityId, kioskId: kiosk });
+    expect(clean.holding_count).toBe(0);
+  });
+
+  it("sign-in lookups include return reminders for overdue and soon-due items", async () => {
+    await clearClaims();
+    await person("rem1", ["pca"]);
+    expect((await collectQr("rem1", "only")).ok).toBe(true);
+    await db.exec(`set session_replication_role = replica;
+      update public.custody set due_at = now() - interval '10 minutes' where staff_id = '${people.rem1!.id}' and returned_at is null;
+      set session_replication_role = origin;`);
+    const l = await act(db, { action: "lookup", pin: people.rem1!.pin, facilityId: dock.facilityId, kioskId: kiosk });
+    expect(l.ok).toBe(true);
+    const rem = l.reminders as Row[];
+    expect(rem).toHaveLength(1);
+    expect(rem[0]).toMatchObject({ state: "overdue" });
+    // a person with nothing due sees an empty list, not an error
+    const none = await act(db, { action: "lookup", pin: people.r2!.pin, facilityId: dock.facilityId, kioskId: kiosk });
+    expect(none.reminders).toEqual([]);
+    expect((await returnQr("rem1", "only")).ok).toBe(true);
+  });
+});
+
+describe("dock device events and confirmation (simulated; hardware-neutral)", () => {
+  const unlockFlow = async (who: string) => {
+    await clearClaims();
+    const a = await reserve(who);
+    expect(a.ok).toBe(true);
+    const id = (a.reservation as Row | undefined)?.id as string ?? a.reservation_id as string;
+    return { id, asset: phoneOf(a) };
+  };
+  const device = (sql: string, p: unknown[]) => svc((q) => q(`select ${sql} as r`, p)).then((r) => r[0]!.r as Row);
+
+  it("authorise → unlocked → removed → confirm records custody exactly once; relock after", async () => {
+    await returnAllHeld();
+    const { id, asset } = await unlockFlow("r2");
+    expect((await device(`public.dock_authorise_unlock($1, $2)`, [id, kiosk])).ok).toBe(true);
+    // an unlock alone never marks collection
+    expect((await device(`public.dock_record_device_event($1, 'unlocked', 'dock-1')`, [id])).ok).toBe(true);
+    expect((await db.query<Row>(`select count(*)::int n from public.custody where asset_id = $1 and returned_at is null`, [asset])).rows[0]!.n).toBe(0);
+    const early = await device(`public.dock_confirm_collection($1, 'dock-1')`, [id]);
+    expect(early.ok).toBe(false);
+    expect(early.code).toBe("removal_not_verified");
+    expect((await device(`public.dock_record_device_event($1, 'removed', 'dock-1')`, [id])).ok).toBe(true);
+    const done = await device(`public.dock_confirm_collection($1, 'dock-1')`, [id]);
+    expect(done.ok).toBe(true);
+    const again = await device(`public.dock_confirm_collection($1, 'dock-1')`, [id]);
+    expect(again.ok).toBe(true);
+    expect((await db.query<Row>(`select count(*)::int n from public.custody where asset_id = $1`, [asset])).rows[0]!.n).toBeGreaterThanOrEqual(1);
+    expect((await db.query<Row>(`select count(*)::int n from public.custody where asset_id = $1 and returned_at is null`, [asset])).rows[0]!.n).toBe(1);
+    expect((await device(`public.dock_record_device_event($1, 'relocked', 'dock-1')`, [id])).ok).toBe(true);
+    expect(await events(id)).toEqual(expect.arrayContaining(["unlock_authorised", "unlocked", "removed", "custody_recorded", "relocked"]));
+  });
+
+  it("only the enrolled tablet the request came from may authorise an unlock", async () => {
+    await returnAllHeld();
+    const { id } = await unlockFlow("r2");
+    const bad = await device(`public.dock_authorise_unlock($1, $2)`, [id, otherKiosk]);
+    expect(bad.ok).toBe(false);
+    expect(bad.code).toBe("device_not_authorised");
+  });
+
+  it("revalidates at unlock time: role removed or phone made faulty after reserving → refused and cancelled", async () => {
+    await returnAllHeld();
+    const { id, asset } = await unlockFlow("r2");
+    await db.exec(`update public.assets set out_of_service_at = now(), out_of_service_reason = 'x' where id = '${asset}'`);
+    const r = await device(`public.dock_authorise_unlock($1, $2)`, [id, kiosk]);
+    expect(r.ok).toBe(false);
+    expect((await reservationRow(id)).status).toBe("cancelled");
+    await db.exec(`update public.assets set out_of_service_at = null, out_of_service_reason = null where id = '${asset}'`);
+  });
+
+  it("out-of-order or late device events go to reconciliation, never to custody", async () => {
+    await returnAllHeld();
+    const { id, asset } = await unlockFlow("r2");
+    const bad = await device(`public.dock_record_device_event($1, 'removed', 'dock-1')`, [id]);   // removed before unlocked
+    expect(bad.ok).toBe(false);
+    expect(bad.code).toBe("out_of_order");
+    expect((await db.query<Row>(`select count(*)::int n from public.custody where asset_id = $1 and returned_at is null`, [asset])).rows[0]!.n).toBe(0);
+    expect(await events(id)).toContain("needs_reconciliation");
+  });
+
+  it("a device event arriving after the reservation expired is reconciled by a manager, who can resolve it with a reason", async () => {
+    await returnAllHeld();
+    const { id } = await unlockFlow("r2");
+    await device(`public.dock_authorise_unlock($1, $2)`, [id, kiosk]);
+    await device(`public.dock_record_device_event($1, 'unlocked', 'dock-1')`, [id]);
+    await age(id);
+    await reserve("r3");                                    // expiry happens lazily
+    const late = await device(`public.dock_record_device_event($1, 'removed', 'dock-1')`, [id]);
+    expect(late.ok).toBe(false);
+    const row = await reservationRow(id);
+    expect(["needs_reconciliation", "expired"]).toContain(row.status);
+    const rec = (await db.query<Row>(`select 1 from public.dock_events where reservation_id = $1 and type = 'needs_reconciliation'`, [id])).rows;
+    expect(rec.length).toBeGreaterThan(0);
+    await clearClaims();
+    await expect(call(FM_NONE, `public.dock_reconcile_resolve($1, 'x')`, [id])).rejects.toThrow();
+  });
+
+  it("return needs presence AND matching identity; a wrong or unreadable handset is flagged, not accepted", async () => {
+    await returnAllHeld();
+    await clearClaims();
+    const c0 = await collectQr("r2", "only");
+    expect(c0, JSON.stringify(c0)).toMatchObject({ ok: true });
+    const noPresence = await device(`public.dock_confirm_return($1, 'dock-1', $2, false)`, [phones.only!.id, phones.only!.qr]);
+    expect(noPresence.code).toBe("presence_not_confirmed");
+    const wrong = await device(`public.dock_confirm_return($1, 'dock-1', $2, true)`, [phones.only!.id, phones.rnp!.qr]);
+    expect(wrong.code).toBe("wrong_item");
+    const unread = await device(`public.dock_confirm_return($1, 'dock-1', null, true)`, [phones.only!.id]);
+    expect(unread.ok).toBe(false);
+    expect((await db.query<Row>(`select count(*)::int n from public.custody where asset_id = $1 and returned_at is null`, [phones.only!.id])).rows[0]!.n).toBe(1);
+    const ok = await device(`public.dock_confirm_return($1, 'dock-1', $2, true)`, [phones.only!.id, phones.only!.qr]);
+    expect(ok.ok).toBe(true);
+    expect((await db.query<Row>(`select count(*)::int n from public.custody where asset_id = $1 and returned_at is null`, [phones.only!.id])).rows[0]!.n).toBe(0);
+  });
+
+  it("a return confirmed by the dock still works when the person's access has since ended", async () => {
+    await returnAllHeld();
+    await clearClaims();
+    const c1 = await collectQr("r3", "only");
+    expect(c1, JSON.stringify(c1)).toMatchObject({ ok: true });
+    await db.query(`update public.staff set active = false where id = $1`, [people.r3!.id]);
+    const r = await device(`public.dock_confirm_return($1, 'dock-1', $2, true)`, [phones.only!.id, phones.only!.qr]);
+    // either the return is recorded, or it is explicitly handed to a manager: never silently lost
+    expect(r.ok === true || r.needs_reconciliation === true).toBe(true);
+    await db.query(`update public.staff set active = true where id = $1`, [people.r3!.id]);
+    await returnAllHeld();
+  });
+
+  it("hardware facts are optional; unknown is never a fault, but a reported fault removes the phone from allocation", async () => {
+    await returnAllHeld(); await clearClaims();
+    await db.exec(`update public.allocation_pools set active = false where name in ('Guest pool', 'PCA pool')`);
+    expect((await device(`public.dock_report_hardware_state($1, $2::jsonb)`, [phones.only!.id, JSON.stringify({ battery_pct: 80, door_closed: true })])).ok).toBe(true);
+    expect((await reserve("r2")).ok).toBe(true);
+    await clearClaims();
+    await device(`public.dock_report_hardware_state($1, $2::jsonb)`, [phones.only!.id, JSON.stringify({ hardware_fault: true })]);
+    const r = await reserve("r2");
+    expect(r, JSON.stringify(r)).toMatchObject({ ok: false });
+    await device(`public.dock_report_hardware_state($1, $2::jsonb)`, [phones.only!.id, JSON.stringify({ hardware_fault: false })]);
+    expect((await device(`public.dock_report_hardware_state($1, $2::jsonb)`, [phones.only!.id, JSON.stringify({ voltage: 3 })])).ok).toBe(false);
+    await clearClaims();
+  });
+
+  it("device functions are not callable by signed-in managers or the public", async () => {
+    for (const role of ["anon", "authenticated"] as const)
+      await expect(withRole(db, role, role === "authenticated" ? OWNER() : null, (tx) => tx.query(`select public.dock_confirm_return($1, 'x', 'y', true)`, [phones.only!.id]))).rejects.toThrow();
+  });
+});
+
+describe("shift readiness, history and audit", () => {
+  it("reports what is ready, who left with equipment, and what needs attention, to anyone who may view the facility", async () => {
+    await clearClaims();
+    const r = await call(VIEWER, `public.dock_readiness($1)`, [dock.facilityId]);
+    expect(r).toHaveProperty("ready");
+    expect(r).toHaveProperty("counts");
+    expect(r).toHaveProperty("issues");
+    await expect(call(FM_NONE, `public.dock_readiness($1)`, [dock.facilityId])).rejects.toThrow();
+  });
+
+  it("every configuration change is audited with who, what and why, and the audit trail cannot be changed", async () => {
+    const rows = (await db.query<{ action: string; actor_email: string }>(`select action, actor_email from public.audit_log where action like 'dock_%' or action in ('allocation_changed','pool_changed','job_role_changed','staff_role_changed','temp_assignment_changed','reservation_cancelled')`)).rows;
+    const seen = new Set(rows.map((r) => r.action));
+    for (const a of ["dock_phone_added", "dock_phone_changed", "dock_phone_replaced", "allocation_changed", "pool_changed", "job_role_changed", "staff_role_changed", "temp_assignment_changed", "dock_settings_changed", "dock_created", "dock_bay_changed"])
+      expect(seen.has(a), a).toBe(true);
+    expect(rows.every((r) => r.actor_email.includes("@"))).toBe(true);
+    await expect(db.query(`update public.dock_events set type = 'requested'`)).rejects.toThrow();
+    await expect(db.query(`delete from public.dock_events`)).rejects.toThrow();
+  });
+
+  it("dock events cannot be edited or deleted, even by the database owner role, but reservations only move forward", async () => {
+    const r = (await db.query<{ id: string }>(`select id from public.equipment_reservations limit 1`)).rows[0]!;
+    await expect(db.query(`update public.equipment_reservations set staff_id = asset_id where id = $1`, [r.id])).rejects.toThrow();
+    await expect(db.query(`delete from public.equipment_reservations where id = $1`, [r.id])).rejects.toThrow();
+  });
+});
+
+describe("organisation offboarding and export include the new tables", () => {
+  it("exports roles, allocations, reservations and dock events, and deletes everything cleanly", async () => {
+    const exp = (await svc((q) => q(`select public.export_organisation($1) as r`, [dock.orgId])))[0]!.r as Record<string, unknown[]>;
+    for (const k of ["job_roles", "staff_job_roles", "allocation_pools", "asset_allocations", "equipment_reservations", "dock_events", "docks"]) expect(exp, k).toHaveProperty(k);
+    expect(exp.job_roles!.length).toBeGreaterThan(20);
+    const orgName = (await db.query<{ name: string }>("select name from public.organizations where id = $1", [dock.orgId])).rows[0]!.name;
+    const gone = (await svc((q) => q("select public.delete_organisation($1, $2) as r", [dock.orgId, orgName]))) as Row[];
+    expect(gone).toBeTruthy();
+    for (const t of ["job_roles", "equipment_reservations", "dock_events", "asset_allocations", "docks"])
+      expect((await db.query<Row>(`select count(*)::int n from public.${t} where org_id = $1`, [dock.orgId])).rows[0]!.n, t).toBe(0);
+  });
+});

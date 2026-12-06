@@ -428,4 +428,105 @@ suite("real Postgres: concurrent staff actions", () => {
         .rejects.toThrow(/does not allow them to hold/);
     });
   });
+
+  describe("dock allocation", () => {
+    const owner = "eeeeeeee-0000-4000-8000-0000000000b1";
+    let dOrg = "", dFac = "", dKiosk = "", poolId = "";
+    const dPhones: { id: string; qr: string }[] = [];
+    const dStaff: { id: string; ref: string; pin: string }[] = [];
+    const asOwner = async <T,>(fn: (c: pg.PoolClient) => Promise<T>) => {
+      const c = await pool.connect();
+      try {
+        await c.query("begin");
+        await c.query("select set_config('request.jwt.claim.sub', $1, true)", [owner]);
+        await c.query("set local role authenticated");
+        const r = await fn(c);
+        await c.query("commit");
+        return r;
+      } catch (e) { await c.query("rollback").catch(() => {}); throw e; } finally { c.release(); }
+    };
+    const dact = async (s: { ref: string; pin: string }, action: string, o: { qr?: string; key?: string } = {}) => {
+      const c = await pool.connect();
+      try {
+        await c.query("begin"); await c.query("set local role service_role");
+        const r = await c.query(`select public.perform_asset_action($1, $2, $3, $4, $5, $6, $7::uuid) as r`,
+          [action, s.ref, hashSignIn(PEPPER, dOrg, s.ref, s.pin), o.key ?? randomBytes(8).toString("hex"), `src:${s.ref}`, o.qr ?? null, o.qr ? null : dKiosk]);
+        await c.query("commit");
+        return r.rows[0].r as ActionResult & { reservation_id?: string; asset?: { id: string } };
+      } catch (e) { await c.query("rollback").catch(() => {}); throw e; } finally { c.release(); }
+    };
+
+    beforeAll(async () => {
+      await pool.query(`insert into auth.users (id, email) values ($1, 'downer@example.test')`, [owner]);
+      dOrg = (await one(`insert into public.organizations (name) values ('Dock Race Org') returning id`)).id;
+      await pool.query(`insert into public.memberships (user_id, org_id, role) values ($1, $2, 'owner')`, [owner, dOrg]);
+      dFac = (await one(`insert into public.facilities (org_id, name) values ($1, 'Dock Race Facility') returning id`, [dOrg])).id;
+      dKiosk = (await one(`insert into public.kiosks (org_id, facility_id, name, token_hash, enrolled_at) values ($1, $2, 'Race tablet', $3, now()) returning id`, [dOrg, dFac, randomBytes(32).toString("hex")])).id;
+      const roles = (await asOwner((c) => c.query(`select public.dock_roles_list($1) as r`, [dFac]))).rows[0].r as { id: string; key: string }[];
+      const pca = roles.find((r) => r.key === "pca")!.id;
+      poolId = (await asOwner((c) => c.query(`select public.dock_pool_save($1, null, 'Race pool', false, $2::uuid[], null, true) as r`, [dFac, [pca]]))).rows[0].r.id;
+      for (let i = 0; i < 3; i++) {
+        const id = (await asOwner((c) => c.query(`select public.dock_phone_add($1, $2, null, $3, null) as r`, [dFac, `Race phone ${i}`, `RP${i}`]))).rows[0].r.id as string;
+        await asOwner((c) => c.query(`select public.dock_allocation_set($1, 'pool', $2, null, '{}', '{}', 'race') as r`, [id, poolId]));
+        dPhones.push({ id, qr: (await one(`select qr_token from public.assets where id = $1`, [id])).qr_token });
+      }
+      for (let i = 0; i < 10; i++) {
+        const pin = String(500000 + i), ref = `dr-${i}`;
+        const person = await one(`insert into public.people (org_id, employee_ref, credential_state, pin_hash, pin_set_at) values ($1, $2, 'active', $3, now()) returning id`, [dOrg, ref, hashSignIn(PEPPER, dOrg, ref, pin)]);
+        const s = await one(`insert into public.staff (org_id, facility_id, display_name, person_id) values ($1, $2, $3, $4) returning id`, [dOrg, dFac, `Race staff ${i}`, person.id]);
+        await asOwner((c) => c.query(`select public.dock_staff_role_assign($1, $2, 'primary', null, null)`, [s.id, pca]));
+        dStaff.push({ id: s.id, ref, pin });
+      }
+    }, 60_000);
+
+    it("ten people ask for a phone at once with three in the pool: exactly three succeed, each with a different phone", async () => {
+      const res = await Promise.all(dStaff.map((s) => dact(s, "reserve_phone")));
+      const won = res.filter((r) => r.ok);
+      expect(won).toHaveLength(3);
+      expect(new Set(won.map((r) => r.asset!.id)).size).toBe(3);
+      expect(res.filter((r) => !r.ok).every((r) => r.code === "no_phone_available" || r.code === "busy")).toBe(true);
+      expect((await one(`select count(*)::int n from public.equipment_reservations where status = 'reserved' and facility_id = $1`, [dFac])).n).toBe(3);
+    }, 30_000);
+
+    it("a reserved phone cannot be collected by a QR scan from anyone else, even under a burst", async () => {
+      const held = (await pool.query(`select r.asset_id, r.staff_id from public.equipment_reservations r where r.status = 'reserved' and r.facility_id = $1`, [dFac])).rows;
+      const target = held[0]!;
+      const phoneQr = dPhones.find((p) => p.id === target.asset_id)!.qr;
+      const others = dStaff.filter((s) => s.id !== target.staff_id);
+      const res = await Promise.all(others.map((s) => dact(s, "collect", { qr: phoneQr })));
+      expect(res.filter((r) => r.ok)).toHaveLength(0);
+      expect((await one(`select count(*)::int n from public.custody where asset_id = $1 and returned_at is null`, [target.asset_id])).n).toBe(0);
+      const owner1 = dStaff.find((s) => s.id === target.staff_id)!;
+      const mine = await dact(owner1, "collect", { qr: phoneQr });
+      expect(mine, JSON.stringify(mine)).toMatchObject({ ok: true });
+      expect((await one(`select status from public.equipment_reservations where staff_id = $1 and asset_id = $2 order by created_at desc limit 1`, [target.staff_id, target.asset_id])).status).toBe("consumed");
+    }, 30_000);
+
+    it("the same request repeated twenty times at once creates one reservation", async () => {
+      await pool.query(`update public.equipment_reservations set status = 'cancelled', closed_at = now() where status = 'reserved' and facility_id = $1`, [dFac]);
+      const s = dStaff[9]!;
+      const key = "dock-idem-" + randomBytes(6).toString("hex");
+      const out = await Promise.all(Array.from({ length: 20 }, () => dact(s, "reserve_phone", { key })));
+      expect(out.every((r) => r.ok)).toBe(true);
+      expect(new Set(out.map((r) => r.reservation_id)).size).toBe(1);
+      expect((await one(`select count(*)::int n from public.equipment_reservations where staff_id = $1 and status = 'reserved'`, [s.id])).n).toBe(1);
+    }, 30_000);
+
+    it("expiry racing a collect: the phone ends up with exactly one outcome, never both a live claim and custody for different people", async () => {
+      await pool.query(`update public.equipment_reservations set status = 'cancelled', closed_at = now() where status = 'reserved' and facility_id = $1`, [dFac]);
+      await pool.query(`update public.assets set status = 'available' where facility_id = $1 and id in (select asset_id from public.custody where returned_at is null)`, [dFac]);
+      await pool.query(`update public.custody set returned_at = now() where returned_at is null and org_id = $1`, [dOrg]);
+      const a = dStaff[0]!, b = dStaff[1]!;
+      const first = await dact(a, "reserve_phone");
+      expect(first.ok).toBe(true);
+      const asset = dPhones.find((p) => p.id === first.asset!.id)!;
+      const res = await Promise.all([dact(b, "collect", { qr: asset.qr }), dact(a, "collect", { qr: asset.qr }), dact(b, "reserve_phone"), dact(a, "collect", { qr: asset.qr })]);
+      expect(res.filter((r) => r.ok && r.action === "collect").length).toBeLessThanOrEqual(1);
+      const open = (await pool.query(`select staff_id from public.custody where asset_id = $1 and returned_at is null`, [asset.id])).rows;
+      expect(open.length).toBeLessThanOrEqual(1);
+      const live = (await pool.query(`select staff_id from public.equipment_reservations where asset_id = $1 and status = 'reserved'`, [asset.id])).rows;
+      expect(live.length).toBeLessThanOrEqual(1);
+      expect(open.length + live.filter((l) => !open.some((o) => o.staff_id === l.staff_id)).length).toBeLessThanOrEqual(1);
+    }, 30_000);
+  });
 });
