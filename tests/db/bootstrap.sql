@@ -18,7 +18,14 @@ create table auth.identities (
   identity_data jsonb, last_sign_in_at timestamptz, created_at timestamptz, updated_at timestamptz);
 create function auth.uid() returns uuid language sql stable
   as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
+create table auth.mfa_factors (
+  id uuid primary key default gen_random_uuid(), user_id uuid not null references auth.users (id) on delete cascade,
+  friendly_name text, factor_type text not null default 'totp', status text not null default 'unverified');
+-- Real Supabase exposes the caller's token claims (including "aal") through auth.jwt().
+create function auth.jwt() returns jsonb language sql stable
+  as $$ select coalesce(nullif(current_setting('request.jwt.claims', true), ''), '{}')::jsonb $$;
 grant usage on schema auth to anon, authenticated, service_role;
+grant execute on function auth.jwt() to anon, authenticated, service_role;
 grant execute on function auth.uid() to anon, authenticated, service_role;
 
 -- Supabase hands out broad default privileges; keep that so tests catch any missing REVOKE.

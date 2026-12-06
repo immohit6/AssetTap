@@ -22,7 +22,7 @@ export default async function AssetPage({ params }: { params: Promise<{ token: s
   // Only the asset name and facility are shown before a PIN. Never status or holder.
   return (
     <main id="main">
-      <AssetFlow token={token} assetName={info.asset_name} facilityName={info.facility_name} timezone={info.timezone ?? "Australia/Melbourne"} />
+      <AssetFlow token={token} assetName={info.asset_name} facilityName={info.facility_name} timezone={info.timezone ?? "Australia/Melbourne"} badgeSignin={info.badge_signin === true} />
     </main>
   );
 }

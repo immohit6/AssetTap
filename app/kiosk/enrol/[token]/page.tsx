@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Alert } from "@/components/ui";
 import { SubmitButton } from "@/components/SubmitButton";
 import { enrolKiosk } from "../../actions";
 
@@ -17,9 +18,7 @@ export default async function EnrolPage({ params, searchParams }: {
         Only do this on the shared tablet that will stay at the ward. The link works once; after this the tablet remembers itself until a manager switches it off.
       </p>
       {error && (
-        <p role="alert" className="mt-4 rounded-lg bg-red-50 p-3 font-medium text-red-800">
-          This link has already been used or has expired. Ask a manager for a new one.
-        </p>
+        <Alert tone="danger" className="mt-4 text-left">This link has already been used or has expired. Ask a manager for a new one.</Alert>
       )}
       <form action={enrolKiosk} className="mt-6">
         <input type="hidden" name="token" value={token} />

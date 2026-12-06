@@ -6,6 +6,23 @@ const schema = z.object({
   NEXT_PUBLIC_SUPABASE_ANON_KEY: z.string().min(1),
   SUPABASE_SERVICE_ROLE_KEY: z.string().min(1),
   PIN_PEPPER: z.string().min(16, "PIN_PEPPER must be at least 16 characters"),
+  /** Shared secret for scheduled jobs (at least 32 random characters). Without it the job routes refuse everyone. */
+  CRON_SECRET: z.string().min(32).optional(),
+  /** Stripe webhook signing secret (test mode while billing is being built). Without it the webhook route does not exist. */
+  STRIPE_WEBHOOK_SECRET: z.string().min(16).optional(),
+  /** Stripe secret key. TEST keys only (sk_test_...): a live key is refused until the owner approves live payments. */
+  STRIPE_SECRET_KEY: z.string().min(16).optional(),
+  /** Stripe price ids, one per plan and interval (test mode). Never taken from the browser. */
+  STRIPE_PRICE_STARTER_MONTHLY: z.string().min(3).optional(),
+  STRIPE_PRICE_STARTER_ANNUAL: z.string().min(3).optional(),
+  STRIPE_PRICE_PROFESSIONAL_MONTHLY: z.string().min(3).optional(),
+  STRIPE_PRICE_PROFESSIONAL_ANNUAL: z.string().min(3).optional(),
+  STRIPE_PRICE_BUSINESS_MONTHLY: z.string().min(3).optional(),
+  STRIPE_PRICE_BUSINESS_ANNUAL: z.string().min(3).optional(),
+  /** Test only: points the Stripe client at a local stand-in server. Ignored unless the key is a test key. */
+  STRIPE_API_BASE: z.string().url().optional(),
+  /** Set to "1" only when live Stripe has been approved by the owner. Until then live events are refused. */
+  STRIPE_ALLOW_LIVE: z.string().optional().transform((v) => v === "1"),
   APP_URL: z.string().url().transform((u) => u.replace(/\/+$/, "")),
 });
 

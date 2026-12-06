@@ -1,5 +1,6 @@
 import readXlsx from "read-excel-file/node";
 import { parseDelimited, type Cell } from "@/lib/staff-import";
+import { assertZipIsReasonable, ZipTooLargeError } from "@/lib/zip-guard";
 
 export const MAX_IMPORT_FILE_BYTES = 1_000_000;
 
@@ -17,13 +18,15 @@ export async function readStaffFile(file: { name: string; size: number; arrayBuf
   if (isZip(buf)) {
     if (!name.endsWith(".xlsx")) throw new ImportFileError("Please upload an Excel .xlsx file or a .csv file.");
     try {
+      assertZipIsReasonable(buf);
       const sheet = (await readXlsx(buf)) as unknown;
       // read-excel-file returns either the rows or [{ sheet, data }] depending on version/options
       const rows = Array.isArray(sheet) && sheet[0] && !Array.isArray(sheet[0]) && "data" in (sheet[0] as object)
         ? (sheet as { data: Cell[][] }[])[0]!.data
         : (sheet as Cell[][]);
       return rows;
-    } catch {
+    } catch (e) {
+      if (e instanceof ZipTooLargeError) throw new ImportFileError("That Excel file is far bigger inside than a staff list should be, so we can't read it. Save only the staff list into a new file and try again.");
       throw new ImportFileError("We couldn't read that Excel file. Try saving it again as .xlsx, or as .csv.");
     }
   }
@@ -32,3 +35,6 @@ export async function readStaffFile(file: { name: string; size: number; arrayBuf
   if (!/\.(csv|tsv|txt)$/.test(name)) throw new ImportFileError("Please upload an Excel .xlsx file or a .csv file.");
   return parseDelimited(buf.toString("utf8"));
 }
+
+/** The same safe reader (size limit, zip-bomb guard, formats) for any one-sheet import, such as equipment lists. */
+export const readSheetFile = readStaffFile;

@@ -1,22 +1,26 @@
 "use server";
 import { revalidatePath } from "next/cache";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { friendlyDbError, getManagerContext } from "@/lib/auth";
+import { errorCodeFromDb, type ErrorCode, type OkCode } from "@/lib/flash";
 import type { FormState } from "@/lib/form-state";
-import { createStaffWithPin, resetStaffPin } from "@/lib/staff-service";
+import { badgeHashFor, createStaffWithSetupCode, issueSetupCodeFor } from "@/lib/staff-service";
+import { normaliseEmployeeRef } from "@/lib/pin-format";
 import { newToken, sha256Hex } from "@/lib/tokens";
-import { assetSchema, kioskSchema, staffSchema, uuidSchema } from "@/lib/validators";
+import { assetSchema, badgeSchema, kioskSchema, staffSchema, uuidSchema } from "@/lib/validators";
 import { serverEnv } from "@/lib/env";
+import { parseChecklistText } from "@/lib/maintenance";
+import { ACTIVE_FACILITY_COOKIE } from "@/lib/facility-select";
 
 /** Only same-site /manage paths are valid return targets (no open redirects). */
 function safeReturn(value: FormDataEntryValue | null, fallback: string): string {
   const v = typeof value === "string" ? value : "";
   return /^\/manage(\/[A-Za-z0-9_\-/]*)?$/.test(v) ? v : fallback;
 }
-function backWith(path: string, key: "error" | "ok", text: string): never {
-  redirect(`${path}?${key}=${encodeURIComponent(text)}`);
-}
+function backOk(path: string, code: OkCode): never { redirect(`${path}?ok=${code}`); }
+function backError(path: string, code: ErrorCode): never { redirect(`${path}?error=${code}`); }
 
 // ------------------------------------------------------------------ assets
 
@@ -27,7 +31,7 @@ export async function createAssetAction(_prev: FormState, formData: FormData): P
   const { error } = await supabase.rpc("create_asset", { p_facility_id: facility.id, p_name: parsed.data.name, p_category: parsed.data.category });
   if (error) return { error: friendlyDbError(error.message) };
   revalidatePath("/manage", "layout");
-  return { ok: true, message: `Added "${parsed.data.name}". Print its QR label from the list below.` };
+  return { ok: true, message: `Added "${parsed.data.name}". Tick it in the list below and press "Print labels" to get its QR label.` };
 }
 
 export async function updateAssetAction(_prev: FormState, formData: FormData): Promise<FormState> {
@@ -50,47 +54,104 @@ const assetActionSchema = z.object({
 export async function manageAssetAction(formData: FormData) {
   const back = safeReturn(formData.get("returnTo"), "/manage");
   const parsed = assetActionSchema.safeParse({ assetId: formData.get("assetId"), action: formData.get("action"), note: formData.get("note") || undefined });
-  if (!parsed.success) backWith(back, "error", "Unknown item.");
+  if (!parsed.success) backError(back, "unknown_item");
   const { supabase } = await getManagerContext();
   const { error } = await supabase.rpc("manager_asset_action", { p_asset_id: parsed.data!.assetId, p_action: parsed.data!.action, p_note: parsed.data!.note ?? null });
-  if (error) backWith(back, "error", friendlyDbError(error.message));
+  if (error) backError(back, errorCodeFromDb(error.message));
   revalidatePath("/manage", "layout");
-  const done = { resolve_fault: "Fault marked as resolved.", retire: "Item retired.", rotate_qr: "New QR token created. Print a new label: the old one no longer works.", force_return: "Item marked as returned." } as const;
-  backWith(back, "ok", done[parsed.data!.action]);
+  const done = { resolve_fault: "fault_resolved", retire: "item_retired", rotate_qr: "qr_rotated", force_return: "item_returned" } as const;
+  backOk(back, done[parsed.data!.action]);
 }
 
 // ------------------------------------------------------------------- staff
 
 export async function createStaffAction(_prev: FormState, formData: FormData): Promise<FormState> {
-  const parsed = staffSchema.safeParse({ displayName: formData.get("displayName") });
-  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Enter a name." };
-  const { supabase, facility } = await getManagerContext();
-  const r = await createStaffWithPin(supabase, facility.id, parsed.data.displayName);
-  if (!r.ok) return { error: friendlyDbError(r.error) };
+  const parsed = staffSchema.safeParse({ displayName: formData.get("displayName"), employeeRef: formData.get("employeeRef") });
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Enter a name and an Employee ID." };
+  const { supabase, facility, orgId } = await getManagerContext();
+  const r = await createStaffWithSetupCode(supabase, orgId, facility.id, parsed.data.displayName, parsed.data.employeeRef);
+  if (!r.ok) return { error: /duplicate key|unique/i.test(r.error) ? "That Employee ID is already used in your organisation." : friendlyDbError(r.error) };
   revalidatePath("/manage/staff");
-  return { ok: true, message: `${parsed.data.displayName} added.`, secret: { label: `PIN for ${parsed.data.displayName}`, value: r.pin } };
+  return { ok: true, message: `${parsed.data.displayName} added. Give them this code so they can choose their own PIN.`, secret: { label: `Setup code for ${parsed.data.displayName} (valid 7 days)`, value: r.code } };
 }
 
-export async function resetPinAction(_prev: FormState, formData: FormData): Promise<FormState> {
+/** Ends the person's current PIN (if any) and creates a new one-time setup code. Also how a missing Employee ID is added. */
+export async function issueSetupCodeAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const id = uuidSchema.safeParse(formData.get("staffId"));
   if (!id.success) return { error: "Unknown person." };
   const name = String(formData.get("displayName") ?? "").slice(0, 80);
-  const { supabase, facility } = await getManagerContext();
-  const r = await resetStaffPin(supabase, facility.id, id.data);
-  if (!r.ok) return { error: friendlyDbError(r.error) };
+  const rawRef = String(formData.get("employeeRef") ?? "").trim();
+  if (rawRef && !normaliseEmployeeRef(rawRef)) return { error: "Employee IDs use letters, numbers and . _ / # - (no spaces)." };
+  const { supabase, orgId } = await getManagerContext();
+  const r = await issueSetupCodeFor(supabase, orgId, id.data, rawRef || undefined);
+  if (!r.ok) return { error: /duplicate key|unique/i.test(r.error) ? "That Employee ID is already used in your organisation." : friendlyDbError(r.error) };
   revalidatePath("/manage/staff");
-  return { ok: true, secret: { label: `New PIN${name ? ` for ${name}` : ""}`, value: r.pin } };
+  return { ok: true, secret: { label: `Setup code${name ? ` for ${name}` : ""} (valid 7 days). Their old PIN no longer works`, value: r.code } };
+}
+
+/** Erasure or correction request: removes a deactivated person's name and Employee ID while keeping the equipment history intact. */
+export async function anonymiseStaffAction(formData: FormData) {
+  const id = uuidSchema.safeParse(formData.get("staffId"));
+  if (!id.success) backError("/manage/staff", "unknown_person");
+  const { supabase } = await getManagerContext();
+  const { error } = await supabase.rpc("anonymise_staff", { p_staff_id: id.data! });
+  if (error) backError("/manage/staff", /Deactivate this person/.test(error.message) ? "deactivate_first" : errorCodeFromDb(error.message));
+  revalidatePath("/manage/staff");
+  backOk("/manage/staff", "staff_anonymised");
+}
+
+export async function unlockStaffAction(formData: FormData) {
+  const id = uuidSchema.safeParse(formData.get("staffId"));
+  if (!id.success) backError("/manage/staff", "unknown_person");
+  const { supabase } = await getManagerContext();
+  const { error } = await supabase.rpc("unlock_staff", { p_staff_id: id.data! });
+  if (error) backError("/manage/staff", errorCodeFromDb(error.message));
+  revalidatePath("/manage/staff");
+  backOk("/manage/staff", "pin_unlocked");
+}
+
+/** Registers (or replaces) a person's badge. The number is hashed here with the server-only pepper; only the hash is stored. */
+export async function registerBadgeAction(formData: FormData) {
+  const id = uuidSchema.safeParse(formData.get("staffId"));
+  if (!id.success) backError("/manage/staff", "unknown_person");
+  const badge = badgeSchema.safeParse(String(formData.get("badge") ?? ""));
+  if (!badge.success) backError("/manage/staff", "badge_invalid");
+  const { supabase, facility } = await getManagerContext();
+  const { error } = await supabase.rpc("register_staff_badge", { p_staff_id: id.data!, p_badge_hash: badgeHashFor(facility.org_id, badge.data!) });
+  if (error) backError("/manage/staff", errorCodeFromDb(error.message));
+  revalidatePath("/manage/staff");
+  backOk("/manage/staff", "badge_saved");
+}
+
+export async function removeBadgeAction(formData: FormData) {
+  const id = uuidSchema.safeParse(formData.get("staffId"));
+  if (!id.success) backError("/manage/staff", "unknown_person");
+  const { supabase } = await getManagerContext();
+  const { error } = await supabase.rpc("remove_staff_badge", { p_staff_id: id.data! });
+  if (error) backError("/manage/staff", errorCodeFromDb(error.message));
+  revalidatePath("/manage/staff");
+  backOk("/manage/staff", "badge_removed");
+}
+
+/** The owner's (or an administrator's) switch for tap-your-badge sign-in at this facility. */
+export async function setBadgeSigninAction(formData: FormData) {
+  const on = formData.get("enabled") === "on";
+  const { supabase, facility } = await getManagerContext();
+  const { error } = await supabase.rpc("set_badge_signin", { p_facility_id: facility.id, p_enabled: on });
+  if (error) backError("/manage/settings", errorCodeFromDb(error.message));
+  revalidatePath("/manage", "layout");
+  backOk("/manage/settings", on ? "badge_signin_on" : "badge_signin_off");
 }
 
 export async function setStaffActiveAction(formData: FormData) {
   const id = uuidSchema.safeParse(formData.get("staffId"));
   const active = formData.get("active") === "true";
-  if (!id.success) backWith("/manage/staff", "error", "Unknown person.");
+  if (!id.success) backError("/manage/staff", "unknown_person");
   const { supabase } = await getManagerContext();
   const { error } = await supabase.rpc("set_staff_active", { p_staff_id: id.data!, p_active: active });
-  if (error) backWith("/manage/staff", "error", friendlyDbError(error.message));
+  if (error) backError("/manage/staff", errorCodeFromDb(error.message));
   revalidatePath("/manage/staff");
-  backWith("/manage/staff", "ok", active ? "Reactivated." : "Deactivated. Their PIN no longer works.");
+  backOk("/manage/staff", active ? "staff_reactivated" : "staff_deactivated");
 }
 
 // ----------------------------------------------------------------- kiosks
@@ -123,12 +184,12 @@ export async function reissueKioskAction(_prev: FormState, formData: FormData): 
 
 export async function revokeKioskAction(formData: FormData) {
   const id = uuidSchema.safeParse(formData.get("kioskId"));
-  if (!id.success) backWith("/manage/kiosks", "error", "Unknown tablet.");
+  if (!id.success) backError("/manage/kiosks", "unknown_tablet");
   const { supabase } = await getManagerContext();
   const { error } = await supabase.rpc("revoke_kiosk", { p_kiosk_id: id.data! });
-  if (error) backWith("/manage/kiosks", "error", friendlyDbError(error.message));
+  if (error) backError("/manage/kiosks", errorCodeFromDb(error.message));
   revalidatePath("/manage/kiosks");
-  backWith("/manage/kiosks", "ok", "Tablet switched off.");
+  backOk("/manage/kiosks", "kiosk_revoked");
 }
 
 // -------------------------------------------------------------- PIN lockout
@@ -136,7 +197,286 @@ export async function revokeKioskAction(formData: FormData) {
 export async function clearPinLockoutAction() {
   const { supabase, facility } = await getManagerContext();
   const { error } = await supabase.rpc("clear_pin_lockout", { p_facility_id: facility.id });
-  if (error) backWith("/manage/staff", "error", friendlyDbError(error.message));
+  if (error) backError("/manage/staff", errorCodeFromDb(error.message));
   revalidatePath("/manage", "layout");
-  backWith("/manage/staff", "ok", "PIN entry unlocked. The wrong attempts stay in the record.");
+  backOk("/manage/staff", "pin_unlocked");
+}
+
+// ------------------------------------------------------- missing equipment
+
+export async function markMissingAction(formData: FormData) {
+  const asset = uuidSchema.safeParse(formData.get("assetId"));
+  const back = safeReturn(formData.get("returnTo"), "/manage");
+  if (!asset.success) backError(back, "unknown_item");
+  const { supabase } = await getManagerContext();
+  const { error } = await supabase.rpc("mark_asset_missing", { p_asset_id: asset.data!, p_note: String(formData.get("note") ?? "").slice(0, 200) || null });
+  if (error) backError(back, errorCodeFromDb(error.message));
+  revalidatePath("/manage", "layout");
+  backOk(back, "item_missing");
+}
+
+export async function recoverAssetAction(formData: FormData) {
+  const asset = uuidSchema.safeParse(formData.get("assetId"));
+  const back = safeReturn(formData.get("returnTo"), "/manage");
+  if (!asset.success) backError(back, "unknown_item");
+  const { supabase } = await getManagerContext();
+  const { error } = await supabase.rpc("recover_asset", { p_asset_id: asset.data!, p_condition: String(formData.get("condition") ?? ""), p_note: String(formData.get("note") ?? "").slice(0, 200) || null });
+  if (error) backError(back, errorCodeFromDb(error.message));
+  revalidatePath("/manage", "layout");
+  backOk(back, "item_recovered");
+}
+
+// ----------------------------------------------------------- hand-overs
+
+/** A manager moves an item to someone directly (for example when the holder has gone home). Audited. */
+export async function managerTransferAction(formData: FormData) {
+  const asset = uuidSchema.safeParse(formData.get("assetId"));
+  const to = uuidSchema.safeParse(formData.get("staffId"));
+  const back = safeReturn(formData.get("returnTo"), "/manage");
+  if (!asset.success || !to.success) backError(back, "unknown_person");
+  const { supabase } = await getManagerContext();
+  const { error } = await supabase.rpc("manager_transfer", { p_asset_id: asset.data!, p_to_staff_id: to.data!, p_note: String(formData.get("note") ?? "").slice(0, 200) || null });
+  if (error) backError(back, errorCodeFromDb(error.message));
+  revalidatePath("/manage", "layout");
+  backOk(back, "item_moved");
+}
+
+// --------------------------------------------------- automatic missing-equipment
+
+export async function saveAutoMissingAction(formData: FormData) {
+  const raw = String(formData.get("days") ?? "").trim();
+  const days = raw === "" ? null : z.coerce.number().int().min(1).max(90).safeParse(raw);
+  if (days !== null && !days.success) backError("/manage/settings", "auto_missing_invalid");
+  const { supabase, facility } = await getManagerContext();
+  const { error } = await supabase.rpc("set_auto_missing", { p_facility_id: facility.id, p_days: days === null ? null : days.data });
+  if (error) backError("/manage/settings", errorCodeFromDb(error.message));
+  revalidatePath("/manage", "layout");
+  backOk("/manage/settings", "auto_missing_saved");
+}
+
+// --------------------------------------------------------------- alerts
+
+export async function saveAlertSettingsAction(formData: FormData) {
+  const minutes = z.coerce.number().int().min(5).max(10080).safeParse(formData.get("escalate"));
+  if (!minutes.success) backError("/manage/settings", "rules_invalid");
+  const { supabase, facility } = await getManagerContext();
+  const { error } = await supabase.rpc("set_alert_settings", { p_facility_id: facility.id, p_enabled: formData.get("enabled") === "on", p_escalate_minutes: minutes.data! });
+  if (error) backError("/manage/settings", errorCodeFromDb(error.message));
+  revalidatePath("/manage", "layout");
+  backOk("/manage/settings", "alerts_saved");
+}
+
+export async function saveNotificationPrefsAction(formData: FormData) {
+  const { supabase } = await getManagerContext();
+  for (const kind of ["overdue", "fault", "maintenance"] as const) {
+    const { error } = await supabase.rpc("set_notification_pref", { p_kind: kind, p_enabled: formData.get(kind) === "on" });
+    if (error) backError("/manage/settings", errorCodeFromDb(error.message));
+  }
+  backOk("/manage/settings", "prefs_saved");
+}
+
+// ----------------------------------------------------------- shifts and due times
+
+const rulesSchema = z.object({
+  dueRule: z.enum(["hours", "end_of_shift"]),
+  hours: z.coerce.number().int().min(1).max(720),
+  grace: z.coerce.number().int().min(0).max(1440),
+});
+
+export async function saveRulesAction(formData: FormData) {
+  const parsed = rulesSchema.safeParse({ dueRule: formData.get("dueRule"), hours: formData.get("hours"), grace: formData.get("grace") });
+  if (!parsed.success) backError("/manage/settings", "rules_invalid");
+  const shifts: { name: string; start: string; end: string }[] = [];
+  for (let i = 0; i < 4; i++) {
+    const name = String(formData.get(`name${i}`) ?? "").trim();
+    const start = String(formData.get(`start${i}`) ?? "").trim();
+    const end = String(formData.get(`end${i}`) ?? "").trim();
+    if (!name && !start && !end) continue;
+    shifts.push({ name, start, end });
+  }
+  const { supabase, facility } = await getManagerContext();
+  const { error } = await supabase.rpc("set_facility_rules", {
+    p_facility_id: facility.id, p_due_rule: parsed.data!.dueRule, p_hours: parsed.data!.hours, p_grace_minutes: parsed.data!.grace, p_shifts: shifts,
+  });
+  if (error) {
+    const friendly = ruleMessage(error.message);
+    if (friendly) redirect(`/manage/settings?error=rules_invalid&detail=${encodeURIComponent(friendly)}`);
+    backError("/manage/settings", errorCodeFromDb(error.message));
+  }
+  revalidatePath("/manage", "layout");
+  backOk("/manage/settings", "rules_saved");
+}
+
+/** Only these fixed sentences from our own database function are ever shown back; anything else becomes a generic error. */
+function ruleMessage(message: string): string | null {
+  const known = [
+    "Shifts must not overlap", "Shift times must look like 07:00", "A shift must start and end at different times", "Shift names must be different",
+    "Each shift needs a name of up to 40 characters", "Add at least one shift to use end-of-shift due times", "Hours must be between 1 and 720",
+    "Grace must be between 0 and 1440 minutes", "Use at most 6 shifts",
+  ];
+  return known.find((k) => message.includes(k)) ?? null;
+}
+
+// ------------------------------------------------- maintenance and inspections
+
+const planSchema = z.object({
+  assetId: uuidSchema,
+  title: z.string().trim().min(1).max(80),
+  days: z.coerce.number().int().min(1).max(730),
+});
+
+export async function createPlanAction(formData: FormData) {
+  const parsed = planSchema.safeParse({ assetId: formData.get("assetId"), title: formData.get("title"), days: formData.get("days") });
+  const checklist = parseChecklistText(String(formData.get("checklist") ?? ""));
+  if (!parsed.success || checklist === null) backError("/manage/maintenance", "plan_invalid");
+  const { supabase } = await getManagerContext();
+  const { error } = await supabase.rpc("create_maintenance_plan", {
+    p_asset_id: parsed.data!.assetId, p_title: parsed.data!.title, p_interval_days: parsed.data!.days,
+    p_checklist: checklist, p_block_collect: formData.get("block") === "on",
+  });
+  if (error) backError("/manage/maintenance", errorCodeFromDb(error.message));
+  revalidatePath("/manage", "layout");
+  backOk("/manage/maintenance", "plan_created");
+}
+
+export async function recordInspectionAction(formData: FormData) {
+  const plan = uuidSchema.safeParse(formData.get("planId"));
+  const result = z.enum(["pass", "fail"]).safeParse(formData.get("result"));
+  if (!plan.success || !result.success) backError("/manage/maintenance", "plan_invalid");
+  const count = z.coerce.number().int().min(0).max(20).safeParse(formData.get("count"));
+  if (!count.success) backError("/manage/maintenance", "plan_invalid");
+  const ticks = Array.from({ length: count.data! }, (_, i) => formData.get(`tick${i}`) === "on");
+  const { supabase } = await getManagerContext();
+  const { error } = await supabase.rpc("record_inspection", {
+    p_plan_id: plan.data!, p_result: result.data!, p_ticks: ticks, p_note: String(formData.get("note") ?? "").slice(0, 200) || null,
+  });
+  if (error) backError("/manage/maintenance", errorCodeFromDb(error.message));
+  revalidatePath("/manage", "layout");
+  backOk("/manage/maintenance", "inspection_recorded");
+}
+
+export async function setPlanActiveAction(formData: FormData) {
+  const plan = uuidSchema.safeParse(formData.get("planId"));
+  if (!plan.success) backError("/manage/maintenance", "plan_invalid");
+  const active = formData.get("active") === "true";
+  const { supabase } = await getManagerContext();
+  const { error } = await supabase.rpc("set_maintenance_plan_active", { p_plan_id: plan.data!, p_active: active });
+  if (error) backError("/manage/maintenance", errorCodeFromDb(error.message));
+  revalidatePath("/manage", "layout");
+  backOk("/manage/maintenance", active ? "plan_resumed" : "plan_paused");
+}
+
+// -------------------------------------------------------------- facilities
+
+/** Chooses the facility to work in. The id is checked against what row level security lets this person see before it is remembered. */
+export async function switchFacilityAction(formData: FormData) {
+  const id = uuidSchema.safeParse(formData.get("facilityId"));
+  const back = safeReturn(formData.get("returnTo"), "/manage");
+  if (!id.success) backError(back, "unknown_facility");
+  const { supabase } = await getManagerContext();
+  const { data } = await supabase.from("facilities").select("id").eq("id", id.data!).maybeSingle();
+  if (!data) backError(back, "unknown_facility");
+  (await cookies()).set(ACTIVE_FACILITY_COOKIE, id.data!, {
+    httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/manage", maxAge: 60 * 60 * 24 * 365,
+  });
+  revalidatePath("/manage", "layout");
+  redirect(back);
+}
+
+const facilitySchema = z.object({ name: z.string().trim().min(1).max(120), timezone: z.string().trim().min(1).max(64) });
+
+export async function createFacilityAction(formData: FormData) {
+  const parsed = facilitySchema.safeParse({ name: formData.get("name"), timezone: formData.get("timezone") });
+  if (!parsed.success) backError("/manage/facilities", "facility_invalid");
+  const { supabase, orgId } = await getManagerContext();
+  const { error } = await supabase.rpc("create_facility", { p_org: orgId, p_name: parsed.data!.name, p_timezone: parsed.data!.timezone });
+  if (error) backError("/manage/facilities", errorCodeFromDb(error.message));
+  revalidatePath("/manage", "layout");
+  backOk("/manage/facilities", "facility_created");
+}
+
+export async function updateFacilityAction(formData: FormData) {
+  const id = uuidSchema.safeParse(formData.get("facilityId"));
+  const parsed = facilitySchema.safeParse({ name: formData.get("name"), timezone: formData.get("timezone") });
+  if (!id.success || !parsed.success) backError("/manage/facilities", "facility_invalid");
+  const { supabase } = await getManagerContext();
+  const { error } = await supabase.rpc("update_facility", { p_facility_id: id.data!, p_name: parsed.data!.name, p_timezone: parsed.data!.timezone });
+  if (error) backError("/manage/facilities", errorCodeFromDb(error.message));
+  revalidatePath("/manage", "layout");
+  backOk("/manage/facilities", "facility_updated");
+}
+
+export async function assignStaffAction(formData: FormData) {
+  const staff = uuidSchema.safeParse(formData.get("staffId"));
+  const facility = uuidSchema.safeParse(formData.get("facilityId"));
+  if (!staff.success || !facility.success) backError("/manage/staff", "unknown_person");
+  const { supabase } = await getManagerContext();
+  const { error } = await supabase.rpc("assign_staff_to_facility", { p_staff_id: staff.data!, p_facility_id: facility.data! });
+  if (error) backError("/manage/staff", errorCodeFromDb(error.message));
+  revalidatePath("/manage", "layout");
+  backOk("/manage/staff", "staff_assigned");
+}
+
+/** Replaces the text of one history or inspection note with a fixed phrase. The record of what happened stays. */
+export async function redactNoteAction(formData: FormData) {
+  const back = safeReturn(formData.get("return"), "/manage/history");
+  const id = uuidSchema.safeParse(formData.get("id"));
+  const kind = z.enum(["event", "inspection"]).safeParse(formData.get("kind"));
+  if (!id.success || !kind.success) backError(back, "note_invalid");
+  const { supabase } = await getManagerContext();
+  const { error } = kind.data === "event"
+    ? await supabase.rpc("redact_event_note", { p_event_id: id.data! })
+    : await supabase.rpc("redact_inspection_note", { p_record_id: id.data! });
+  if (error) backError(back, "note_invalid");
+  revalidatePath("/manage", "layout");
+  backOk(back, "note_removed");
+}
+
+/** Retires the item here and creates a new one (new label) at another facility. History stays where it happened. */
+export async function moveAssetAction(formData: FormData) {
+  const asset = uuidSchema.safeParse(formData.get("assetId"));
+  const to = uuidSchema.safeParse(formData.get("toFacility"));
+  const back = asset.success ? `/manage/assets/${asset.data}` : "/manage/assets";
+  if (!asset.success || !to.success) backError("/manage/assets", "unknown_item");
+  const { supabase } = await getManagerContext();
+  const { error } = await supabase.rpc("move_asset", { p_asset_id: asset.data!, p_to_facility: to.data! });
+  if (error) backError(back, errorCodeFromDb(error.message));
+  revalidatePath("/manage", "layout");
+  backOk("/manage/assets", "asset_moved");
+}
+
+/** Owners and administrators only. Needs the facility name typed exactly. Nothing is deleted. */
+export async function archiveFacilityAction(formData: FormData) {
+  const id = uuidSchema.safeParse(formData.get("facilityId"));
+  if (!id.success) backError("/manage/facilities", "facility_invalid");
+  const { supabase } = await getManagerContext();
+  const { error } = await supabase.rpc("archive_facility", { p_facility_id: id.data!, p_confirm_name: String(formData.get("confirmName") ?? "").slice(0, 200) });
+  if (error) backError("/manage/facilities", errorCodeFromDb(error.message));
+  (await cookies()).delete(ACTIVE_FACILITY_COOKIE);
+  revalidatePath("/manage", "layout");
+  backOk("/manage", "facility_archived");
+}
+
+const ROLES = ["owner", "org_admin", "facility_manager", "viewer", "maintenance_technician", "maintenance_coordinator", "auditor", "shift_coordinator"] as const;
+
+export async function setMemberRoleAction(formData: FormData) {
+  const user = uuidSchema.safeParse(formData.get("userId"));
+  const role = z.enum(ROLES).safeParse(formData.get("role"));
+  if (!user.success || !role.success) backError("/manage/team", "team_invalid");
+  const { supabase, orgId } = await getManagerContext();
+  const { error } = await supabase.rpc("set_member_role", { p_org: orgId, p_user: user.data!, p_role: role.data! });
+  if (error) backError("/manage/team", errorCodeFromDb(error.message));
+  revalidatePath("/manage", "layout");
+  backOk("/manage/team", "member_role_saved");
+}
+
+export async function setMemberFacilityAction(formData: FormData) {
+  const user = uuidSchema.safeParse(formData.get("userId"));
+  const facility = uuidSchema.safeParse(formData.get("facilityId"));
+  if (!user.success || !facility.success) backError("/manage/team", "team_invalid");
+  const { supabase, orgId } = await getManagerContext();
+  const { error } = await supabase.rpc("set_facility_grant", { p_org: orgId, p_user: user.data!, p_facility: facility.data!, p_granted: formData.get("granted") === "yes" });
+  if (error) backError("/manage/team", errorCodeFromDb(error.message));
+  revalidatePath("/manage", "layout");
+  backOk("/manage/team", "member_access_saved");
 }

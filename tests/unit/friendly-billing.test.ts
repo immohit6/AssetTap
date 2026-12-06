@@ -1,0 +1,15 @@
+import { describe, expect, it, vi } from "vitest";
+vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
+vi.mock("next/headers", () => ({ cookies: vi.fn() }));
+vi.mock("next/navigation", () => ({ redirect: vi.fn() }));
+import { friendlyDbError } from "@/lib/auth";
+
+describe("friendlyDbError passes billing messages through (they are already plain English)", () => {
+  it.each([
+    "Your Starter plan allows up to 50 items. Upgrade the plan to add more.",
+    "The subscription has ended, so nothing new can be added. Collecting and returning equipment still works.",
+    "The last payment has not gone through, so nothing new can be added. Collecting and returning equipment still works.",
+    "This organisation is suspended. Please contact AssetTap support.",
+  ])("%s", (m) => expect(friendlyDbError(m)).toBe(m));
+  it("still hides unknown database errors", () => expect(friendlyDbError("duplicate key value violates unique constraint")).toMatch(/Something went wrong/));
+});

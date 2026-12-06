@@ -3,15 +3,15 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { adminClient } from "@/lib/supabase/admin";
-import { performAssetAction, type StaffActionResult } from "@/lib/staff-api";
+import { completePinSetup, performAssetAction, type StaffActionResult } from "@/lib/staff-api";
 import { newToken, sha256Hex } from "@/lib/tokens";
-import { credentialSchema, idempotencyKeySchema, uuidSchema } from "@/lib/validators";
+import { employeeRefSchema, exactlyOneWho, idempotencyKeySchema, pinSchema, setupCodeSchema, uuidSchema, whoFields } from "@/lib/validators";
 
 const KIOSK_COOKIE = "kiosk_device";
 
 export interface KioskDevice {
   ok: boolean; message?: string; kiosk_id?: string; kiosk_name?: string;
-  facility_id?: string; facility_name?: string; timezone?: string;
+  facility_id?: string; org_id?: string; facility_name?: string; timezone?: string; badge_signin?: boolean;
 }
 
 /** Resolves the httpOnly device cookie to an active kiosk. Checked on every call, so revocation is immediate. */
@@ -27,27 +27,67 @@ export async function currentKiosk(): Promise<KioskDevice> {
 
 const BAD: StaffActionResult = { ok: false, code: "bad_request", message: "Please try again." };
 
-export async function kioskLookup(pin: unknown): Promise<StaffActionResult> {
-  const p = credentialSchema.safeParse(pin);
+const lookupSchema = z.object({ ...whoFields, pin: pinSchema }).refine(exactlyOneWho);
+
+/** `who` is `{ employeeRef }` or, where the facility has switched badge sign-in on, `{ badge }`. The PIN is needed either way. */
+export async function kioskLookup(who: unknown, pin: unknown): Promise<StaffActionResult> {
+  const p = lookupSchema.safeParse({ ...(who as object), pin });
   if (!p.success) return BAD;
   const kiosk = await currentKiosk();
-  if (!kiosk.ok || !kiosk.kiosk_id || !kiosk.facility_id) return { ok: false, code: "kiosk_invalid", message: kiosk.message };
-  return performAssetAction({ action: "lookup", pin: p.data, kioskId: kiosk.kiosk_id, facilityIdForHash: kiosk.facility_id, idempotencyKey: "lookup-no-key" });
+  if (!kiosk.ok || !kiosk.kiosk_id || !kiosk.org_id || !kiosk.facility_id) return { ok: false, code: "kiosk_invalid", message: kiosk.message };
+  return performAssetAction({
+    action: "lookup", employeeRef: p.data.employeeRef, badge: p.data.badge, facilityId: kiosk.facility_id,
+    pin: p.data.pin, orgId: kiosk.org_id, kioskId: kiosk.kiosk_id, idempotencyKey: "lookup-no-key",
+  });
 }
 
 const actSchema = z.object({
-  pin: credentialSchema, assetId: uuidSchema, action: z.enum(["collect", "return"]), idempotencyKey: idempotencyKeySchema,
-});
+  ...whoFields, pin: pinSchema, assetId: uuidSchema, idempotencyKey: idempotencyKeySchema,
+  action: z.enum(["collect", "return", "offer_transfer", "accept_transfer", "decline_transfer", "cancel_transfer"]),
+  toRef: employeeRefSchema.optional(),
+}).refine(exactlyOneWho);
 
 export async function kioskAct(raw: unknown): Promise<StaffActionResult> {
   const p = actSchema.safeParse(raw);
   if (!p.success) return BAD;
   const kiosk = await currentKiosk();
-  if (!kiosk.ok || !kiosk.kiosk_id || !kiosk.facility_id) return { ok: false, code: "kiosk_invalid", message: kiosk.message };
+  if (!kiosk.ok || !kiosk.kiosk_id || !kiosk.org_id || !kiosk.facility_id) return { ok: false, code: "kiosk_invalid", message: kiosk.message };
   return performAssetAction({
-    action: p.data.action, pin: p.data.pin, kioskId: kiosk.kiosk_id, assetId: p.data.assetId,
-    facilityIdForHash: kiosk.facility_id, idempotencyKey: p.data.idempotencyKey,
+    action: p.data.action, employeeRef: p.data.employeeRef, badge: p.data.badge, facilityId: kiosk.facility_id,
+    pin: p.data.pin, orgId: kiosk.org_id, kioskId: kiosk.kiosk_id,
+    assetId: p.data.assetId, idempotencyKey: p.data.idempotencyKey, toRef: p.data.toRef,
   });
+}
+
+const dockSchema = z.object({
+  ...whoFields, pin: pinSchema, idempotencyKey: idempotencyKeySchema,
+  action: z.enum(["reserve_phone", "cancel_reservation", "smart_exit"]),
+}).refine(exactlyOneWho);
+
+/**
+ * Equipment-allocation actions: ask for a phone, cancel the request, or the end-of-shift check. Tablet only: the database refuses
+ * them without an enrolled tablet in the person's own facility, and a reservation is never custody.
+ */
+export async function kioskDock(raw: unknown): Promise<StaffActionResult> {
+  const p = dockSchema.safeParse(raw);
+  if (!p.success) return BAD;
+  const kiosk = await currentKiosk();
+  if (!kiosk.ok || !kiosk.kiosk_id || !kiosk.org_id || !kiosk.facility_id) return { ok: false, code: "kiosk_invalid", message: kiosk.message };
+  return performAssetAction({
+    action: p.data.action, employeeRef: p.data.employeeRef, badge: p.data.badge, facilityId: kiosk.facility_id,
+    pin: p.data.pin, orgId: kiosk.org_id, kioskId: kiosk.kiosk_id, idempotencyKey: p.data.idempotencyKey,
+  });
+}
+
+const setupSchema = z.object({ employeeRef: employeeRefSchema, setupCode: setupCodeSchema, pin: pinSchema });
+
+/** First-time PIN setup at a shared tablet. */
+export async function kioskSetup(raw: unknown): Promise<StaffActionResult> {
+  const p = setupSchema.safeParse(raw);
+  if (!p.success) return { ok: false, code: "bad_request", message: "Check your Employee ID, setup code and a 6-digit PIN." };
+  const kiosk = await currentKiosk();
+  if (!kiosk.ok || !kiosk.facility_id || !kiosk.org_id) return { ok: false, code: "kiosk_invalid", message: kiosk.message };
+  return completePinSetup({ facilityId: kiosk.facility_id, orgId: kiosk.org_id, employeeRef: p.data.employeeRef, setupCode: p.data.setupCode, pin: p.data.pin });
 }
 
 /** One-time enrolment (POST only, so link scanners/prefetchers cannot burn the token). Sets the httpOnly device cookie. */

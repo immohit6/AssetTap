@@ -1,5 +1,8 @@
 import { cache } from "react";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { ACTIVE_FACILITY_COOKIE, pickFacility } from "@/lib/facility-select";
+import { MFA_REQUIRED_PERMISSION, mfaStep } from "@/lib/mfa";
 import { createClient } from "@/lib/supabase/server";
 
 export interface Facility {
@@ -8,6 +11,12 @@ export interface Facility {
   name: string;
   timezone: string;
   overdue_hours: number;
+  due_rule: "hours" | "end_of_shift";
+  grace_minutes: number;
+  alerts_enabled: boolean;
+  escalate_after_minutes: number;
+  auto_missing_days: number | null;
+  badge_signin: boolean;
 }
 
 /**
@@ -18,29 +27,58 @@ export interface Facility {
  * call repeated the same round trips to the database. Row level security only returns facilities the user
  * belongs to, so no separate membership lookup is needed (the facility carries its org_id).
  */
-export const getManagerContext = cache(async () => {
+const loadManagerContext = cache(async () => {
   const supabase = await createClient();
   const { data: auth } = await supabase.auth.getUser();
   if (!auth.user) redirect("/login");
 
-  const { data: facility } = await supabase
+  // Two-step sign-in. Someone with an authenticator must enter a code each session (the database also refuses them without it).
+  const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+  if (mfaStep({ currentLevel: aal?.currentLevel, nextLevel: aal?.nextLevel, required: false }) === "challenge") redirect("/mfa");
+
+  // Every facility this person can see (row level security decides), oldest first; the cookie only picks among them.
+  const { data: visible } = await supabase
     .from("facilities")
-    .select("id, org_id, name, timezone, overdue_hours")
+    .select("id, org_id, name, timezone, overdue_hours, due_rule, grace_minutes, alerts_enabled, escalate_after_minutes, auto_missing_days, badge_signin")
+    .is("archived_at", null)
     .order("created_at")
-    .limit(1)
-    .maybeSingle<Facility>();
+    .order("id")
+    .limit(100)
+    .returns<Facility[]>();
+  const facilities = visible ?? [];
+  const facility = pickFacility(facilities, (await cookies()).get(ACTIVE_FACILITY_COOKIE)?.value);
   if (!facility) redirect("/onboarding");
 
-  return { supabase, user: auth.user, orgId: facility.org_id, facility };
+  // What this person may do here. The interface only hides what would be refused; the database enforces it.
+  const { data: perms } = await supabase.rpc("my_permissions", { p_org: facility.org_id, p_facility: facility.id });
+  const permissions = new Set<string>(Array.isArray(perms) ? (perms as string[]) : []);
+  const can = (permission: string) => permissions.has(permission);
+  // Owners and administrators must have set up an authenticator before they can manage anything.
+  if (mfaStep({ currentLevel: aal?.currentLevel, nextLevel: aal?.nextLevel, required: can(MFA_REQUIRED_PERMISSION) }) !== "ok") redirect("/mfa");
+
+  return { supabase, user: auth.user, orgId: facility.org_id, facility, facilities, permissions, can };
 });
 
-export interface PinStatus { failed_15m: number; failed_24h: number; locked: boolean }
+/**
+ * Context for the Jobs screens (and the shared layout): no redirect. Maintenance technicians and coordinators have no general
+ * read access, so everywhere else they are sent to the Jobs screen (getManagerContext below).
+ */
+export const getJobsContext = loadManagerContext;
+
+export async function getManagerContext() {
+  const ctx = await loadManagerContext();
+  if (!ctx.can("view") && ctx.can("work_jobs")) redirect("/manage/jobs");
+  return ctx;
+}
+
+export interface PinStatus { failed_15m: number; failed_24h: number; locked: boolean; alert: boolean }
 
 /** Wrong-PIN pressure for the manager's facility. Cached per request so the banner and the Staff page share one call. */
 export const getPinStatus = cache(async (): Promise<PinStatus> => {
-  const { supabase, facility } = await getManagerContext();
+  const { supabase, facility, can } = await loadManagerContext();
+  if (!can("manage_staff")) return { failed_15m: 0, failed_24h: 0, locked: false, alert: false };
   const { data } = await supabase.rpc("facility_pin_status", { p_facility_id: facility.id });
-  return (data ?? { failed_15m: 0, failed_24h: 0, locked: false }) as PinStatus;
+  return (data ?? { failed_15m: 0, failed_24h: 0, locked: false, alert: false }) as PinStatus;
 });
 
 /** Friendly message for database errors raised by our manager functions. */
@@ -48,7 +86,7 @@ export function friendlyDbError(message: string | undefined): string {
   if (!message) return "Something went wrong. Please try again.";
   if (/Not authorised/i.test(message)) return "You don't have access to that.";
   const known = [
-    /not marked faulty/i, /already retired/i, /not checked out/i, /Retired items cannot/i, /already belong/i, /time zone/i,
+    /not marked faulty/i, /plan allows up to/i, /subscription has ended/i, /last payment has not gone through/i, /organisation is suspended/i, /already retired/i, /not checked out/i, /Retired items cannot/i, /already belong/i, /time zone/i,
   ];
   return known.some((r) => r.test(message)) ? message : "Something went wrong. Please try again.";
 }
