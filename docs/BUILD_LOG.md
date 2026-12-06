@@ -103,3 +103,17 @@ Operational notes: the migrations were applied through the Supabase API, not the
 ## Next (after this PR)
 
 Stripe test-mode subscriptions with server-side plan limits, custody transfers, overdue email alerts, multi-facility switching, platform owner dashboard, staging on Vercel after approval.
+
+## Public website redesign (3 Dec 2026)
+
+- Rebuilt the homepage around the staff handover workflow, an illustrative manager equipment board and indicative per-facility pricing (A$129 monthly or A$1,290 annually). Multi-site pricing is handled by enquiry.
+- The new styles are scoped to the homepage. The hero is an AI-generated care-station image, served through Next.js image optimisation.
+- Pricing and GST treatment need owner approval before launch. The pilot CTA uses the manager signup route while the configured contact address is a placeholder.
+- Local checks passed: lint, typecheck, production build and 167 tests. The six real-Postgres tests were skipped without a local database. Reviewed the built homepage at 1440px and 390px viewport settings, checked keyboard focus, pilot and login navigation, and verified responses for all linked public routes.
+
+## Public pages and owner console (3 Dec 2026)
+
+- Added dedicated How it works, For managers, Pricing, About us and Contact us pages. Pricing is A$129 per month or A$1,290 per year per facility. Enquiries go to admin@assettap.com.au. Manager login follows the existing facility route.
+- The owner console at `/admin` manages public website content, facility names, time zones and overdue thresholds, and organisation manager access. A manager must have a confirmed account before assignment. Membership changes and website and facility edits are audited without adding direct data access to app roles.
+- To enable the console, apply migration `20261203000100_platform_admin.sql` through the project's normal migration process and set `ASSETTAP_PLATFORM_OWNER_ID` to the confirmed owner's Auth user ID in the server environment. Without an owner ID, the console returns 404. Ordinary managers continue using `/login`.
+- Local lint, typecheck, production build and tests passed (175 tests passed, six real-Postgres concurrency tests skipped). Browser checks covered all five public pages, current-page navigation, mobile pricing and the enquiry and manager-login links. Owner access and platform mutations were tested locally without changing the live Supabase project.
