@@ -11,6 +11,12 @@ export function priceIdFor(plan: PlanKey, interval: Interval, env: Record<string
   return typeof v === "string" && v.length > 0 ? v : null;
 }
 
+/** The one-time setup fee price, when the owner has set one. Never from the browser. */
+export function setupFeePriceId(env: Record<string, unknown> = serverEnv() as unknown as Record<string, unknown>): string | null {
+  const v = env.STRIPE_PRICE_SETUP_FEE;
+  return typeof v === "string" && v.length > 0 ? v : null;
+}
+
 export function billingMode(env: Record<string, unknown> = serverEnv() as unknown as Record<string, unknown>): BillingMode {
   const key = env.STRIPE_SECRET_KEY;
   if (typeof key !== "string" || !env.STRIPE_WEBHOOK_SECRET) return "enquiry";

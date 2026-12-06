@@ -2,8 +2,8 @@ import { cache } from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { ACTIVE_FACILITY_COOKIE, pickFacility } from "@/lib/facility-select";
-import { MFA_REQUIRED_PERMISSION, mfaStep } from "@/lib/mfa";
-import { createClient } from "@/lib/supabase/server";
+import { mfaStep } from "@/lib/mfa";
+import { getAccount } from "@/lib/account";
 
 export interface Facility {
   id: string;
@@ -28,13 +28,18 @@ export interface Facility {
  * belongs to, so no separate membership lookup is needed (the facility carries its org_id).
  */
 const loadManagerContext = cache(async () => {
-  const supabase = await createClient();
-  const { data: auth } = await supabase.auth.getUser();
-  if (!auth.user) redirect("/login");
+  const { supabase, user, state, aal } = await getAccount();
+  if (!user) redirect("/login");
 
   // Two-step sign-in. Someone with an authenticator must enter a code each session (the database also refuses them without it).
-  const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
   if (mfaStep({ currentLevel: aal?.currentLevel, nextLevel: aal?.nextLevel, required: false }) === "challenge") redirect("/mfa");
+  // An authenticator that AssetTap reset must be set up again before anything else.
+  if (state?.reenrol_required && !state.has_factor) redirect("/mfa");
+  // Platform staff never use the customer area; customers without an organisation finish sign-up; unpaid organisations pay first.
+  if (!state?.has_org) redirect(state?.platform_staff_listed ? "/platform" : "/onboarding");
+  if (!state.operational) redirect("/account/payment");
+  // Optional authenticator: offered once (Set up now / Set up later), then only gentle reminders.
+  if (!state.has_factor && !state.mfa_choice_made) redirect("/mfa?intro=1");
 
   // Every facility this person can see (row level security decides), oldest first; the cookie only picks among them.
   const { data: visible } = await supabase
@@ -53,10 +58,8 @@ const loadManagerContext = cache(async () => {
   const { data: perms } = await supabase.rpc("my_permissions", { p_org: facility.org_id, p_facility: facility.id });
   const permissions = new Set<string>(Array.isArray(perms) ? (perms as string[]) : []);
   const can = (permission: string) => permissions.has(permission);
-  // Owners and administrators must have set up an authenticator before they can manage anything.
-  if (mfaStep({ currentLevel: aal?.currentLevel, nextLevel: aal?.nextLevel, required: can(MFA_REQUIRED_PERMISSION) }) !== "ok") redirect("/mfa");
 
-  return { supabase, user: auth.user, orgId: facility.org_id, facility, facilities, permissions, can };
+  return { supabase, user, orgId: facility.org_id, facility, facilities, permissions, can, account: state };
 });
 
 /**
@@ -85,6 +88,7 @@ export const getPinStatus = cache(async (): Promise<PinStatus> => {
 export function friendlyDbError(message: string | undefined): string {
   if (!message) return "Something went wrong. Please try again.";
   if (/Not authorised/i.test(message)) return "You don't have access to that.";
+  if (/subscription is not active/i.test(message)) return "Your AssetTap subscription is not active. Please complete your payment to access your account.";
   const known = [
     /not marked faulty/i, /plan allows up to/i, /subscription has ended/i, /last payment has not gone through/i, /organisation is suspended/i, /already retired/i, /not checked out/i, /Retired items cannot/i, /already belong/i, /time zone/i,
   ];

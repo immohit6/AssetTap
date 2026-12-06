@@ -13,9 +13,11 @@ export function mfaStep(input: { currentLevel: string | null | undefined; nextLe
   return input.required ? "enrol" : "ok";
 }
 
-/** Roles that must enrol. They are the ones who can change who has access. */
-export const MFA_REQUIRED_PERMISSION = "manage_facilities";
-
+/**
+ * Customer managers choose whether to use an authenticator (owner decision, docs/DECISION_LOG.md D-051). It stays mandatory for
+ * AssetTap platform staff (checked by the platform pages and the database) and for anyone whose authenticator was reset.
+ * Anyone who HAS an authenticator must always use it: the database refuses an aal1 session for them.
+ */
 export const CODE_PATTERN = /^\d{6}$/;
 /** Authenticator apps show "123 456"; accept spaces and dashes. */
 export function normaliseCode(raw: string): string { return raw.replace(/[\s-]/g, ""); }

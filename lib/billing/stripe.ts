@@ -36,6 +36,8 @@ async function post(path: string, body: Record<string, string>, idempotencyKey: 
 
 export interface CheckoutInput {
   orgId: string; planKey: string; interval: string; priceId: string; quantity: number; customerId: string | null;
+  /** One-time setup fee price, added only to a customer's first ever checkout (decided by the server and the database). */
+  setupPriceId?: string | null;
   successUrl: string; cancelUrl: string; idempotencyKey: string;
 }
 
@@ -53,10 +55,25 @@ export async function createCheckoutSession(i: CheckoutInput): Promise<{ id: str
     "subscription_data[metadata][plan_key]": i.planKey,
     "subscription_data[metadata][interval]": i.interval,
   };
+  if (i.setupPriceId) {
+    body["line_items[1][price]"] = i.setupPriceId;
+    body["line_items[1][quantity]"] = "1";
+  }
   if (i.customerId) body.customer = i.customerId;
   const r = await post("/v1/checkout/sessions", body, i.idempotencyKey);
   if (typeof r.id !== "string" || typeof r.url !== "string" || !r.url.startsWith("https://")) throw new StripeError(502, "bad_response");
   return { id: r.id, url: r.url };
+}
+
+/** Expires an open Checkout Session so an abandoned link can no longer be paid (prevents two subscriptions). Already-finished ones are fine. */
+export async function expireCheckoutSession(id: string): Promise<void> {
+  if (!/^cs_[A-Za-z0-9_]{4,200}$/.test(id)) return;
+  try {
+    await post(`/v1/checkout/sessions/${id}/expire`, {}, `expire-${id}`);
+  } catch (e) {
+    if (e instanceof StripeError && e.status < 500) return;   // already complete or expired: nothing to do
+    throw e;
+  }
 }
 
 export async function createPortalSession(customerId: string, returnUrl: string, idempotencyKey: string): Promise<{ url: string }> {

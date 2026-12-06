@@ -31,24 +31,28 @@ const status = async (c: { user: string; org: string }) => (await as(c.user, (q)
 beforeAll(async () => { db = await createDb(); f = await buildFixtures(db); });
 afterAll(async () => { await db.close(); });
 
-describe("a new customer is never on the unlimited pilot", () => {
-  it("gets a 30-day trial on Essential when no plan was chosen, with 10 active assets and unlimited staff", async () => {
+const activate = (org: string, plan = "starter", interval = "monthly") =>
+  db.query(`select public.apply_billing_event('act_' || $1::text || $2, 'customer.subscription.updated', $1::uuid, $2, 'active', $3, 'cus_' || $1::text, 'sub_' || $1::text, now() + interval '30 days', now())`, [org, plan, interval]);
+
+describe("a new customer is never on the unlimited pilot, and never gets a free trial", () => {
+  it("starts on Essential waiting for payment, with no trial, and cannot use anything until paid", async () => {
     const c = await signup();
-    const s = await status(c);
-    expect(s).toMatchObject({ state: "trial", plan_key: "starter", status: "trialing", interval: "monthly" });
-    const days = (Date.parse(s.trial_ends_at) - Date.now()) / 86_400_000;
-    expect(days).toBeGreaterThan(29.9); expect(days).toBeLessThanOrEqual(30);
+    const s = await status(c) as St & Record<string, unknown>;
+    expect(s).toMatchObject({ state: "payment_required", plan_key: "starter", status: "incomplete", interval: "monthly", trial_ends_at: null, operational: false, setup_fee_due: true });
     expect(s.facilities).toEqual([expect.objectContaining({ plan_key: "starter", asset_limit: 10, active_assets: 0 })]);
+    const src = (await db.query<{ source: string }>(`select source from public.facility_entitlements where facility_id = $1`, [c.fac])).rows[0]!.source;
+    expect(src).toBe("subscription");
+    expect((await db.query(`select 1 from public.org_billing where org_id = $1 and (trial_started_at is not null or trial_ends_at is not null)`, [c.org])).rows).toHaveLength(0);
+    await expect(as(c.user, (q) => q(`select public.create_asset($1, 'Radio')`, [c.fac]))).rejects.toThrow(/subscription is not active/);
+    await activate(c.org);
     for (let i = 0; i < 10; i++) await addAsset(c.org, c.fac, `T${i}`);
     await expect(addAsset(c.org, c.fac, "T11")).rejects.toThrow(/Essential plan allows up to 10 active items/);
-    const src = (await db.query<{ source: string }>(`select source from public.facility_entitlements where facility_id = $1`, [c.fac])).rows[0]!.source;
-    expect(src).toBe("trial");
   });
   it("keeps the plan and billing interval that were chosen", async () => {
     for (const [plan, interval, limit] of [["professional", "annual", 30], ["business", "monthly", 100], ["starter", "annual", 10]] as const) {
       const c = await signup(plan, interval);
       const s = await status(c);
-      expect(s).toMatchObject({ state: "trial", plan_key: plan, interval });
+      expect(s).toMatchObject({ state: "payment_required", plan_key: plan, interval });
       expect(s.facilities[0]!.asset_limit).toBe(limit);
     }
   });
@@ -60,17 +64,17 @@ describe("a new customer is never on the unlimited pilot", () => {
       expect((await db.query(`select 1 from public.memberships where user_id = $1`, [user])).rows).toHaveLength(0);   // nothing half-created
     }
   });
-  it("is safe to submit twice and cannot start a second trial", async () => {
+  it("is safe to submit twice and a replayed provisioning changes nothing", async () => {
     const c = await signup("professional", "monthly");
     await expect(as(c.user, (q) => q(`select public.create_organization_with_facility('Again', 'Again')`))).rejects.toThrow(/already belong/);
-    const before = (await db.query<{ trial_started_at: string }>(`select trial_started_at from public.org_billing where org_id = $1`, [c.org])).rows[0]!;
     await db.query(`select public._provision_commercial_org($1, 'business', 'annual')`, [c.org]);   // a replay changes nothing
-    const after = (await db.query<{ trial_started_at: string; plan_key: string }>(`select trial_started_at, plan_key from public.org_billing where org_id = $1`, [c.org])).rows[0]!;
-    expect(after.trial_started_at).toEqual(before.trial_started_at);
-    expect(after.plan_key).toBe("professional");
+    const after = (await db.query<{ status: string; plan_key: string }>(`select status, plan_key from public.org_billing where org_id = $1`, [c.org])).rows[0]!;
+    expect(after).toEqual({ status: "incomplete", plan_key: "professional" });
   });
   it("a facility added later joins the same plan, with its own allowance", async () => {
     const c = await signup("professional", "monthly");
+    await expect(as(c.user, (q) => q(`select public.create_facility($1, 'Too early', 'Australia/Perth')`, [c.org]))).rejects.toThrow(/subscription is not active/);
+    await activate(c.org, "professional");
     const fac2 = (await as(c.user, (q) => q(`select public.create_facility($1, 'Second', 'Australia/Perth') as id`, [c.org])))[0]!.id as string;
     const s = await status(c);
     expect(s.facilities.map((x: St["facilities"][number]) => [x.plan_key, x.asset_limit])).toEqual([["professional", 30], ["professional", 30]]);
@@ -85,16 +89,13 @@ describe("a new customer is never on the unlimited pilot", () => {
   });
 });
 
-describe("trial expiry", () => {
-  it("stops growth and premium features but never collect, return or fault reporting", async () => {
+describe("legacy trials (created before free trials were withdrawn)", () => {
+  it("an organisation still on a trial is treated as unpaid: managers are asked to pay", async () => {
     const c = await signup("business", "monthly");
-    await addAsset(c.org, c.fac, "Radio");
-    await db.query(`update public.org_billing set trial_ends_at = now() - interval '1 hour' where org_id = $1`, [c.org]);
-    expect((await status(c)).state).toBe("trial_ended");
-    const err = await addAsset(c.org, c.fac, "Late").then(() => null, (e: { message: string; hint?: string }) => e);
-    expect(err?.message).toMatch(/free trial has ended/);
-    expect(err?.hint).toBe("billing_restricted");
-    expect((await as(c.user, (q) => q(`select public.facility_has_feature($1, 'nfc_signin') as ok`, [c.fac])))[0]!.ok).toBe(false);
+    await db.query(`update public.org_billing set status = 'trialing', trial_started_at = now(), trial_ends_at = now() + interval '10 days' where org_id = $1`, [c.org]);
+    expect((await status(c)).state).toBe("payment_required");
+    await expect(as(c.user, (q) => q(`select public.create_asset($1, 'Radio')`, [c.fac]))).rejects.toThrow(/subscription is not active/);
+    expect(await as(c.user, (q) => q(`select id from public.facilities where org_id = $1`, [c.org]))).toHaveLength(0);
   });
   it("staff actions keep working for an organisation whose trial has ended", async () => {
     await db.query(`update public.org_billing set plan_key = 'starter', status = 'trialing', trial_ends_at = now() - interval '1 day' where org_id = $1`, [f.a.orgId]);
@@ -167,7 +168,7 @@ describe("verified provider events activate and maintain the entitlement", () =>
   });
 });
 
-describe("operator authorisation of pilots, longer trials and complimentary plans", () => {
+describe("operator authorisation of pilots and complimentary plans (no trials)", () => {
   const OP = "dddddddd-0000-4000-8000-0000000000d1";
   beforeAll(async () => {
     await db.query(`insert into auth.users (id, email) values ($1, 'op@example.test')`, [OP]);
@@ -175,19 +176,16 @@ describe("operator authorisation of pilots, longer trials and complimentary plan
     await db.query(`insert into auth.mfa_factors (user_id, status) values ($1, 'verified')`, [OP]);
   });
   const op = (sql: string, p: unknown[]) => as(OP, (q) => q(sql, p), "aal2");
-  it("an operator can approve a pilot, extend a trial, or grant a complimentary plan, each with a reason and an audit entry", async () => {
+  it("an operator can approve a pilot or grant a complimentary plan, each with a reason and an audit entry, but never a trial", async () => {
     const c = await signup();
-    await op(`select public.platform_set_org_billing($1, 'trial', 'professional', 60, 'Extended while migrating equipment lists')`, [c.org]);
-    const s = await status(c);
-    expect(s).toMatchObject({ state: "trial", plan_key: "professional" });
-    expect((Date.parse(s.trial_ends_at) - Date.now()) / 86_400_000).toBeGreaterThan(59);
+    await expect(op(`select public.platform_set_org_billing($1, 'trial', 'professional', 60, 'Extended while migrating equipment lists')`, [c.org])).rejects.toThrow(/no longer offered/);
     await op(`select public.platform_set_org_billing($1, 'complimentary', 'business', null, 'Community partner')`, [c.org]);
     expect(await status(c)).toMatchObject({ state: "active", plan_key: "business" });
     await op(`select public.platform_set_org_billing($1, 'pilot', null, null, 'Approved pilot site')`, [c.org]);
     expect(await status(c)).toMatchObject({ state: "pilot" });
     for (let i = 0; i < 12; i++) await addAsset(c.org, c.fac, `P${i}`);   // unlimited, but only because the operator said so
     const log = (await db.query<{ detail: string }>(`select detail from public.platform_audit_log where action = 'org_billing_set' order by id`)).rows;
-    expect(log.length).toBeGreaterThanOrEqual(3);
+    expect(log.length).toBeGreaterThanOrEqual(2);
     expect(log.at(-1)!.detail).toContain("Approved pilot site");
   });
   it("needs a verified operator, a reason and valid values", async () => {
@@ -195,8 +193,7 @@ describe("operator authorisation of pilots, longer trials and complimentary plan
     await expect(as(c.user, (q) => q(`select public.platform_set_org_billing($1, 'pilot', null, null, 'I would like unlimited')`, [c.org]))).rejects.toThrow(/Not authorised/);
     await expect(as(OP, (q) => q(`select public.platform_set_org_billing($1, 'pilot', null, null, 'Valid reason here')`, [c.org]), "aal1")).rejects.toThrow(/Not authorised/);
     await expect(op(`select public.platform_set_org_billing($1, 'pilot', null, null, 'no')`, [c.org])).rejects.toThrow(/reason/);
-    await expect(op(`select public.platform_set_org_billing($1, 'trial', 'starter', 500, 'Too long trial')`, [c.org])).rejects.toThrow(/1 to 90/);
-    await expect(op(`select public.platform_set_org_billing($1, 'trial', 'enterprise', 10, 'Internal plan')`, [c.org])).rejects.toThrow(/Unknown plan/);
+    await expect(op(`select public.platform_set_org_billing($1, 'complimentary', 'enterprise', null, 'Internal plan')`, [c.org])).rejects.toThrow(/Unknown plan/);
   });
 });
 

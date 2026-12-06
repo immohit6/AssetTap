@@ -19,7 +19,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
       <h1 className="mb-4 text-center text-2xl font-bold">Create manager account</h1>
       {summary && (
         <p className="mb-4 rounded-lg bg-brand-50 p-3 text-center font-medium text-brand-900" role="note">
-          {summary} No card is needed to start. You can change plan at any time.
+          {summary} You choose a plan and pay after confirming your email.
         </p>
       )}
       <AuthForm mode="signup" action={signUpAction} hidden={choice ? { plan: choice.plan, interval: choice.interval } : undefined} />

@@ -30,24 +30,28 @@ beforeAll(async () => {
 afterAll(async () => { await db.close(); });
 
 describe("operator sets up a client", () => {
-  it("creates the organisation and first facility, keeps the operator as owner, and makes the chosen person administrator", async () => {
+  it("creates the organisation and first facility, makes the chosen person its owner, and never makes the AssetTap operator a member", async () => {
     const r = await create(U.op, "aal2");
     const members = (await db.query<{ user_id: string; role: string }>(`select user_id, role from public.memberships where org_id = $1 order by role`, [r.org_id])).rows;
-    expect(members).toEqual([{ user_id: U.admin, role: "org_admin" }, { user_id: U.op, role: "owner" }]);
+    expect(members).toEqual([{ user_id: U.admin, role: "owner" }]);
+    expect((await db.query<{ status: string }>(`select status from public.org_billing where org_id = $1`, [r.org_id])).rows[0]!.status).toBe("incomplete");
     expect((await db.query<{ name: string; timezone: string }>(`select name, timezone from public.facilities where id = $1`, [r.facility_id])).rows[0]).toEqual({ name: "East Wing", timezone: "Australia/Sydney" });
     expect((await db.query<{ action: string }>(`select action from public.platform_audit_log where action = 'client_created'`)).rows).toHaveLength(1);
     const log = (await db.query<{ action: string; detail: string }>(`select action, detail from public.audit_log where org_id = $1`, [r.org_id])).rows;
     expect(log).toEqual([{ action: "client_created", detail: expect.stringContaining("AssetTap team") }]);
   });
-  it("the administrator can then see the organisation and set up staff roles but cannot create administrators or see billing", async () => {
+  it("once paid (or approved), the client's owner manages their own team; the operator has no customer access", async () => {
     const org = (await db.query<{ org_id: string }>(`select org_id from public.memberships where user_id = $1`, [U.admin])).rows[0]!.org_id;
+    await expect(as(U.admin, "aal1", (q) => q(`select * from public.list_team($1)`, [org]))).rejects.toThrow(/subscription is not active/);
+    await as(U.op, "aal2", (q) => q(`select public.platform_set_org_billing($1, 'complimentary', 'starter', null, 'Approved launch customer')`, [org]));
     const team = await as(U.admin, "aal1", (q) => q(`select * from public.list_team($1)`, [org]));
-    expect(team.map((t) => t.role).sort()).toEqual(["org_admin", "owner"]);
+    expect(team.map((t) => t.role).sort()).toEqual(["owner"]);
+    await expect(as(U.op, "aal2", (q) => q(`select * from public.list_team($1)`, [org]))).rejects.toThrow(/Not authorised/);
+    expect(await as(U.op, "aal2", (q) => q(`select id from public.facilities where org_id = $1`, [org]))).toHaveLength(0);
     await db.query(`insert into auth.users (id, email) values ('dddddddd-0000-4000-8000-0000000000c1', 'mgr@example.test')`);
     await db.query(`insert into public.memberships (user_id, org_id, role) values ('dddddddd-0000-4000-8000-0000000000c1', $1, 'viewer')`, [org]);
     await as(U.admin, "aal1", (q) => q(`select public.set_member_role($1, 'dddddddd-0000-4000-8000-0000000000c1', 'facility_manager')`, [org]));
-    await expect(as(U.admin, "aal1", (q) => q(`select public.set_member_role($1, 'dddddddd-0000-4000-8000-0000000000c1', 'org_admin')`, [org]))).rejects.toThrow(/Not authorised/);
-    await expect(as(U.admin, "aal1", (q) => q(`select public.get_billing_summary($1)`, [org]))).rejects.toThrow(/Not authorised/);
+    await expect(as('dddddddd-0000-4000-8000-0000000000c1', "aal1", (q) => q(`select public.set_member_role($1, $2, 'viewer')`, [org, U.admin]))).rejects.toThrow(/Not authorised/);
   });
   it("is refused for customers, operators without the authenticator code, and anyone signed in with a password only", async () => {
     await expect(create(U.customer, "aal2", "admin2@example.test")).rejects.toThrow(/Not authorised/);
@@ -72,10 +76,11 @@ describe("operator sets up a client", () => {
   });
   it("matches the e-mail ignoring capitals and spaces, and the second administrator gets a separate client", async () => {
     const r = await create(U.op, "aal2", "  ADMIN2@Example.test ", "Second Client");
-    expect((await db.query<{ role: string }>(`select role from public.memberships where org_id = $1 and user_id = $2`, [r.org_id, U.admin2])).rows[0]!.role).toBe("org_admin");
+    expect((await db.query<{ role: string }>(`select role from public.memberships where org_id = $1 and user_id = $2`, [r.org_id, U.admin2])).rows[0]!.role).toBe("owner");
   });
   it("keeps clients apart: the administrator of one cannot see another", async () => {
     const orgs = (await as(U.admin, "aal1", (q) => q(`select id from public.organizations`))).map((o) => o.id);
     expect(orgs).toHaveLength(1);
+    expect((await as(U.admin2, "aal1", (q) => q(`select id from public.organizations`)))).toHaveLength(0);   // unpaid: nothing visible yet
   });
 });

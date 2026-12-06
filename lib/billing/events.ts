@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 /** Billing state kept in our database. Stripe's own words are translated here, in one place. */
-export type BillingStatus = "none" | "trialing" | "active" | "past_due" | "cancelled" | "suspended";
+export type BillingStatus = "none" | "incomplete" | "trialing" | "active" | "past_due" | "cancelled" | "suspended";
 
 const eventSchema = z.object({
   id: z.string().min(1).max(200),
@@ -22,15 +22,20 @@ const subscriptionSchema = z.object({
   items: z.object({ data: z.array(z.object({ plan: z.object({ interval: z.string().nullish() }).nullish() })).max(10) }).nullish(),
 });
 
-/** Stripe subscription status to ours. `incomplete` (first payment not yet made) changes nothing. */
+/**
+ * Stripe subscription status to ours. A first payment that has not gone through (`incomplete`, or `incomplete_expired` when it
+ * never does) keeps the organisation waiting for payment: nothing is unlocked. AssetTap offers no trials, so `trialing` (a price
+ * misconfigured with a trial) is also not paid access.
+ */
 export function mapStatus(stripe: string): BillingStatus | null {
   switch (stripe) {
     case "trialing": return "trialing";
     case "active": return "active";
     case "past_due":
     case "unpaid": return "past_due";
+    case "incomplete":
+    case "incomplete_expired": return "incomplete";
     case "canceled":
-    case "incomplete_expired":
     case "paused": return "cancelled";
     default: return null;
   }
@@ -52,6 +57,25 @@ export interface BillingUpdate {
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const PLAN = /^[a-z][a-z0-9_]{1,30}$/;
 const HANDLED = new Set(["customer.subscription.created", "customer.subscription.updated", "customer.subscription.deleted"]);
+
+/** Payment notices we keep for the operator but that change no entitlement by themselves (the subscription events do that). */
+const NOTICES = new Set(["invoice.payment_failed", "invoice.payment_succeeded", "charge.refunded", "charge.dispute.created", "checkout.session.completed", "checkout.session.expired"]);
+export interface BillingNotice { eventId: string; type: string; orgId: string | null }
+
+/** The organisation a notice belongs to, from metadata WE set (checkout session, or the subscription details on an invoice). */
+export function toBillingNotice(event: StripeEventEnvelope): BillingNotice | null {
+  if (!NOTICES.has(event.type)) return null;
+  const o = event.data.object as Record<string, unknown>;
+  const meta = (v: unknown) => (v && typeof v === "object" ? (v as Record<string, unknown>).org_id : undefined);
+  const candidates = [
+    meta(o.metadata),
+    o.client_reference_id,
+    meta((o.subscription_details as Record<string, unknown> | undefined)?.metadata),
+    meta(((o.parent as Record<string, unknown> | undefined)?.subscription_details as Record<string, unknown> | undefined)?.metadata),
+  ];
+  const found = candidates.find((c): c is string => typeof c === "string" && UUID.test(c));
+  return { eventId: event.id, type: event.type, orgId: found ? found.toLowerCase() : null };
+}
 
 /**
  * Turns a Stripe event into the update we apply, or null when it is not one we act on (or lacks our own metadata).

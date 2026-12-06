@@ -19,12 +19,26 @@ export const qrTokenSchema = z.string().regex(/^[A-Za-z0-9_-]{32,64}$/, "Invalid
 export const idempotencyKeySchema = z.string().regex(/^[A-Za-z0-9_-]{8,128}$/);
 export const noteSchema = z.string().trim().max(200).optional().transform((v) => (v ? v : undefined));
 
+/** E-mail addresses are compared ignoring capitals and surrounding spaces everywhere. */
+export const emailSchema = z.string().trim().toLowerCase().email("Enter a valid email address").max(254);
+const passwordSchema = z.string().min(10, "Use at least 10 characters").max(128);
+/** Australian or international phone number: digits with optional +, spaces, brackets and dashes; 8 to 15 digits. */
+export const phoneSchema = z.string().trim().max(40)
+  .refine((v) => /^[+0-9 ()-]+$/.test(v) && (v.match(/\d/g) ?? []).length >= 8 && (v.match(/\d/g) ?? []).length <= 15, "Enter a phone number we can call, e.g. 0412 345 678");
+
 export const signUpSchema = z.object({
-  email: z.string().trim().toLowerCase().email().max(254),
-  password: z.string().min(10, "Use at least 10 characters").max(128),
-});
+  fullName: z.string().trim().min(2, "Enter your full name").max(120, "Max 120 characters").refine((v) => !/[<>\u0000-\u001f]/.test(v), "Enter your full name"),
+  phone: phoneSchema,
+  email: emailSchema,
+  password: passwordSchema,
+  confirmPassword: z.string().max(128),
+}).refine((v) => v.password === v.confirmPassword, { message: "The two passwords don't match", path: ["confirmPassword"] });
+
+export const forgotPasswordSchema = z.object({ email: emailSchema });
+export const newPasswordSchema = z.object({ password: passwordSchema, confirmPassword: z.string().max(128) })
+  .refine((v) => v.password === v.confirmPassword, { message: "The two passwords don't match", path: ["confirmPassword"] });
 export const loginSchema = z.object({
-  email: z.string().trim().toLowerCase().email().max(254),
+  email: emailSchema,
   password: z.string().min(1).max(128),
 });
 

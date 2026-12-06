@@ -20,5 +20,5 @@ export async function planSummary(plan: PlanKey, interval: Interval): Promise<st
   const p = c?.plans.find((x) => x.key === plan);
   if (!c || !p) return null;
   const price = interval === "annual" ? `${dollars(p.annual_cents)} a year` : `${dollars(p.monthly_cents)} a month`;
-  return `You chose ${p.name}: ${price} per facility, up to ${p.active_assets_per_facility ?? "unlimited"} active items, unlimited staff. Start with a ${c.trial_days}-day free trial.`;
+  return `You chose ${p.name}: ${price} per facility, up to ${p.active_assets_per_facility ?? "unlimited"} active items, unlimited staff. You pay securely online before your account opens.`;
 }
