@@ -4,6 +4,8 @@ One list of everything only you can do. Updated 6 Dec 2026. Claude never asks fo
 
 ## Decisions (no cost)
 
+**Answered 6 Dec 2026:** D2 yes (integration branch `integration/rc1`), D3 `/platform`, D4 yes (random-phone rule confirmed), billing gaps in scope. Still open: D1, D5 (Smart Exit meaning), D6, D7, D8.
+
 | # | Decision | Needed for |
 | --- | --- | --- |
 | D1 | Approve the upgrade of staging-proven migrations to production (35 pending, see `PRODUCTION_RELEASE_PLAN.md`) | Gate 2 |

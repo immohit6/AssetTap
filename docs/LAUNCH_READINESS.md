@@ -4,7 +4,7 @@
 
 **Status words (strict):** Not started, In progress, Implemented (code exists, no test evidence), Locally tested (automated tests on a local emulated or local real Postgres), Staging verified (checked on the hosted staging project), Production verified (checked on production), Blocked. Passing automated tests never means "production-ready". **Nothing in this register is Production verified**, because production is still on the first five migrations and has had none of this code.
 
-**Update: owner confirmed the random-phone rule and chose `/platform`; hosted CI on `083f998` was green (checks, CodeQL, secrets, dependency review).**
+**Update 6 Dec: owner confirmed the random-phone rule and chose `/platform`; hosted CI on `083f998` was green (checks, CodeQL, secrets, dependency review).**
 
 **Baseline re-checked 6 Dec 2026** (not carried over from earlier reports): `main` = `1b1cac1`; `dev/commercial-programme` ahead of `main` by 76 commits; website branch `codex/public-website` = `6a152c5` (30 files; PR #11 draft); PR #10 and #11 draft, neither merged; `main` has no branch protection (GitHub API read). Local results at the last full run (this branch, real Postgres 16, local): lint 0 errors (1 warning), typecheck clean, `npm test` with real-Postgres suite **843 passed**, e2e **105 passed**, build passed, migration lint passed, upgrade rehearsal **56 of 56** checks. Hosted CI on the previous head (`bf21991`): CodeQL, secrets, checks, dependency review succeeded; CI on the newest head is pending a push result.
 
@@ -66,9 +66,9 @@ Known unfinished billing items (from `PROGRESS.md`, not built): D-05 reconciliat
 
 | ID | Pri | Item | Status | Owner | Evidence | Risks | Approval |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| E-01 | P0 | Combined website + app release candidate | Not started | C/G | Dry-run merge shows 4 conflicting files (see `LAUNCH_BLOCKERS.md`, website integration analysis) | No merge without approval | Yes (integration branch) |
+| E-01 | P0 | Combined website + app release candidate | In progress: `integration/rc1` (pushed) built; locally tested only (852 tests, 105 e2e); no hosted preview or claims audit yet | C/G | Dry-run merge shows 4 conflicting files (see `LAUNCH_BLOCKERS.md`, website integration analysis) | No merge without approval | Yes (integration branch) |
 | E-02 | P0 | Website does not advertise physical docks as available | Not started (website branch not audited line by line for this) | G | | | No |
-| E-03 | P0 | `/admin` (website) vs `/platform` (app) reconciled | Blocked (owner decision) | O | website branch adds its own migration `20261203000100_platform_admin.sql` that collides in name with the app's `20261203000100_integrity_patch.sql` | Duplicate migration version breaks ordering | Yes |
+| E-03 | P0 | `/admin` (website) vs `/platform` (app) reconciled | Implemented on `integration/rc1` (owner chose `/platform`; `/admin` removed there only) | O | website branch adds its own migration `20261203000100_platform_admin.sql` that collides in name with the app's `20261203000100_integrity_patch.sql` | Duplicate migration version breaks ordering | Yes |
 | F-01 | P0 | Auth emails (verify, recovery, invite) | Blocked (owner: provider/SMTP) | O | Supabase built-in sender is heavily rate-limited | Cannot onboard customers without it | Yes (paid service) |
 | F-02 | P1 | App notification emails (6 kinds: overdue to manager/owner, fault, maintenance due, auto-missing, guest access ended) | Locally tested; sender **not connected to any provider** | O | `lib/notifications/*`, tests/db/notifications.test.ts | Trial expiry, subscription confirmation, failed payment, cancellation, onboarding, missing (manual) and invitation emails are **not implemented** | Yes |
 | F-03 | P1 | Scheduler | Implemented | O | `vercel.json`: one run daily at 19:00 UTC | Alerts are daily at best; do not promise prompt alerts. Hobby plan cannot run more often | Yes (plan) |
