@@ -634,7 +634,10 @@ begin
     from public.custody c join public.assets a on a.id = c.asset_id
    where c.staff_id = v_staff and c.returned_at is null and c.due_at is not null
      and (c.due_at < v_now or (v_win > 0 and c.due_at <= v_now + make_interval(mins => v_win)));
-  return p_result || jsonb_build_object('reminders', v_out);
+  return p_result || jsonb_build_object('reminders', v_out,
+    'allocation_enabled', exists (select 1 from public.asset_allocations al where al.facility_id = v_fac),
+    'reservation', (select public._reservation_json(r, v_now, true) from public.equipment_reservations r
+                     where r.staff_id = v_staff and r.status = 'reserved' and r.expires_at > v_now));
 end;
 $$;
 

@@ -47,3 +47,11 @@ export async function newPerson(name: string, code: string, pin?: string): Promi
   const r = await fetch(`${STUB}/__person`, { method: "POST", body: JSON.stringify({ name, code, pin }) });
   return r.json();
 }
+
+/** Equipment allocation for one test: a PCA with a PIN and a one-phone PCA pool. Call `dockOff()` afterwards so other tests see an untouched facility. */
+export async function dockOn(tag: string): Promise<{ ref: string; pin: string; phone: { id: string; qr: string } }> {
+  return (await fetch(`${STUB}/__dock`, { method: "POST", body: JSON.stringify({ tag }) })).json();
+}
+export async function dockOff(): Promise<void> {
+  await fetch(`${STUB}/__dock`, { method: "POST", body: JSON.stringify({ off: true }) });
+}

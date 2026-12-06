@@ -172,10 +172,10 @@ export function AssetFlow({ token, assetName, facilityName, timezone, badgeSigni
       {step === "done" && result && (
         <section role="status" className="card space-y-2 text-center">
           <p className="text-5xl" aria-hidden>✓</p>
-          <h2 ref={heading} tabIndex={-1} className="text-2xl font-bold outline-none">{ACTION_LABEL[result.action ?? "lookup"]}</h2>
+          <h2 ref={heading} tabIndex={-1} className="text-2xl font-bold outline-none">{ACTION_LABEL[(result.action ?? "lookup") as keyof typeof ACTION_LABEL]}</h2>
           <p className="text-lg">{result.asset?.name}</p>
           {result.transfer?.other_name && result.action === "offer_transfer" && <p>Offered to <strong>{result.transfer.other_name}</strong>.</p>}
-          {ACTION_NOTE[result.action ?? "lookup"] && <p className="text-slate-700">{ACTION_NOTE[result.action ?? "lookup"]}</p>}
+          {ACTION_NOTE[(result.action ?? "lookup") as keyof typeof ACTION_LABEL] && <p className="text-slate-700">{ACTION_NOTE[(result.action ?? "lookup") as keyof typeof ACTION_LABEL]}</p>}
           <p className="text-slate-600">{result.at ? formatInTimeZone(result.at, result.timezone ?? timezone) : ""}</p>
           <button className="btn btn-primary mt-4 w-full" onClick={reset}>Done</button>
         </section>

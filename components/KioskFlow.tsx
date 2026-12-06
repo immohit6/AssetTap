@@ -12,7 +12,8 @@ const DONE_LABEL: Record<string, string> = {
   collect: "Collected", return: "Returned", offer_transfer: "Hand-over offered", accept_transfer: "Handed over to you",
   decline_transfer: "Hand-over declined", cancel_transfer: "Hand-over cancelled",
 };
-import { kioskAct, kioskLookup, kioskSetup } from "@/app/kiosk/actions";
+import { kioskAct, kioskDock, kioskLookup, kioskSetup } from "@/app/kiosk/actions";
+import { DOCK_CODE_MESSAGE, POLICY_LABEL, minutesPhrase, type DockReservation } from "@/lib/dock";
 
 const IDLE_MS = 30_000;
 const DONE_MS = 4_000;
@@ -28,6 +29,8 @@ export function KioskFlow({ facilityName, timezone, badgeSignin }: { facilityNam
   const [handoverFor, setHandoverFor] = useState<string | null>(null);
   const [colleague, setColleague] = useState("");
   const [setupDone, setSetupDone] = useState(false);
+  const [exitInfo, setExitInfo] = useState<StaffActionResult | null>(null);
+  const [now, setNow] = useState(() => Date.now());
   const keys = useRef(new Map<string, string>());
   const session = useRef(0);   // bumped on every clear: late responses for an earlier person are dropped
   const heading = useRef<HTMLHeadingElement>(null);
@@ -36,7 +39,7 @@ export function KioskFlow({ facilityName, timezone, badgeSignin }: { facilityNam
   const clear = useCallback(() => {
     session.current += 1;
     pinRef.current = ""; whoRef.current = null; keys.current.clear();
-    setData(null); setDone(null); setBusy(false); setSettingUp(false); setSetupDone(false); setHandoverFor(null); setColleague("");
+    setData(null); setDone(null); setBusy(false); setSettingUp(false); setSetupDone(false); setHandoverFor(null); setColleague(""); setExitInfo(null);
   }, []);
 
   const signedIn = data !== null || done !== null;
@@ -48,6 +51,38 @@ export function KioskFlow({ facilityName, timezone, badgeSignin }: { facilityNam
     const t = setTimeout(clear, DONE_MS);
     return () => clearTimeout(t);
   }, [done, clear]);
+
+  const reservation: DockReservation | null = data?.reservation ?? null;
+  const reservedUntil = reservation ? new Date(reservation.expires_at).getTime() : 0;
+  useEffect(() => {
+    if (!reservedUntil) return;
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [reservedUntil]);
+  const reservationSeconds = reservation ? Math.max(0, Math.ceil((reservedUntil - now) / 1000)) : 0;
+
+  /** Ask for a phone, cancel the request, or run the end-of-shift check. A reservation is a short hold, never a checkout. */
+  async function dockAct(action: "reserve_phone" | "cancel_reservation" | "smart_exit") {
+    if (busy) return;
+    const s = session.current;
+    setBusy(true); setError(null);
+    const key = keys.current.get(action) ?? crypto.randomUUID();
+    keys.current.set(action, key);
+    try {
+      const r = await kioskDock({ ...whoRef.current, pin: pinRef.current, action, idempotencyKey: key });
+      if (s !== session.current) return;
+      if (r.code === "rate_limited" || r.code === "kiosk_invalid") { clear(); setError(r.message ?? null); return; }
+      if (!r.ok) {
+        keys.current.delete(action);
+        setError(DOCK_CODE_MESSAGE[r.code ?? ""] ?? r.message ?? "That didn't work.");
+        return;
+      }
+      if (action === "reserve_phone") { setNow(Date.now()); setData((d) => (d ? { ...d, reservation: r as unknown as DockReservation } : d)); }
+      else if (action === "cancel_reservation") { keys.current.delete("reserve_phone"); keys.current.delete(action); setData((d) => (d ? { ...d, reservation: null } : d)); }
+      else { keys.current.delete(action); setExitInfo(r); }
+    } catch { if (s === session.current) setError("No connection. Tap again to retry. It won't be counted twice."); }
+    finally { if (s === session.current) setBusy(false); }
+  }
 
   async function submitSignIn(who: Who, pin: string) {
     const s = session.current;
@@ -130,6 +165,52 @@ export function KioskFlow({ facilityName, timezone, badgeSignin }: { facilityNam
           </div>
           <p aria-live="assertive" className="min-h-6 font-medium text-red-700">{error ?? ""}</p>
 
+          {!!data.reminders?.length && (
+            <section aria-labelledby="reminders" className="card border-2 border-amber-500 bg-amber-50">
+              <h3 id="reminders" className="mb-2 text-lg font-bold">Please return soon</h3>
+              <ul className="space-y-1">
+                {data.reminders.map((r) => (
+                  <li key={r.asset_id}><strong>{r.name}</strong> is {minutesPhrase(r.minutes_left)}{r.bay ? `. Put it back in ${r.bay.dock}, bay ${r.bay.bay_no}.` : "."}</li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          {exitInfo && (
+            <section role="status" aria-labelledby="exit" className="card space-y-2 border-2 border-brand-600">
+              <h3 id="exit" className="text-lg font-bold">Before you go</h3>
+              <p>{exitInfo.message}</p>
+              {!!exitInfo.holding?.length && (
+                <ul className="list-disc pl-5">
+                  {exitInfo.holding.map((h) => (
+                    <li key={h.asset_id}><strong>{h.name}</strong>{h.extension ? ` (ext ${h.extension})` : ""}{h.bay ? `, bay ${h.bay.bay_no} in ${h.bay.dock}` : ""}{h.state === "overdue" ? ", overdue" : ""}</li>
+                  ))}
+                </ul>
+              )}
+              <button className="btn btn-primary" onClick={clear}>{exitInfo.holding_count ? "I'll return it now" : "Finish"}</button>
+            </section>
+          )}
+
+          {data.allocation_enabled && !data.return_only && (
+            <section aria-labelledby="phone" className="card space-y-3 border-2 border-brand-600">
+              <h3 id="phone" className="text-lg font-bold">Your phone</h3>
+              {reservation && reservationSeconds > 0 ? (
+                <div role="status" className="space-y-2">
+                  <p className="text-xl font-extrabold">{reservation.asset.name}{reservation.asset.extension ? ` (ext ${reservation.asset.extension})` : ""}</p>
+                  <p>{reservation.bay ? `Take it from ${reservation.bay.dock}, bay ${reservation.bay.bay_no}.` : "Collect it, then scan its label to confirm."} Held for you for <strong>{reservationSeconds} seconds</strong>. {POLICY_LABEL[reservation.policy] ?? ""}</p>
+                  <p className="text-sm text-slate-700">Nothing is recorded until you pick it up and scan its label.</p>
+                  <button className="btn btn-secondary" disabled={busy} onClick={() => dockAct("cancel_reservation")}>I don&apos;t need it</button>
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  {reservation && <p className="text-slate-700">Your hold ended. Ask again if you still need a phone.</p>}
+                  <button className="btn btn-primary h-16 w-full text-lg" disabled={busy || !!data.held?.length} onClick={() => dockAct("reserve_phone")}>Collect phone</button>
+                  {!!data.held?.length && <p className="text-sm text-slate-700">Return what you hold first.</p>}
+                </div>
+              )}
+            </section>
+          )}
+
           {!!data.incoming?.length && (
             <section aria-labelledby="incoming" className="card border-2 border-brand-600">
               <h3 id="incoming" className="mb-2 text-lg font-bold">Handed to you</h3>
@@ -204,6 +285,9 @@ export function KioskFlow({ facilityName, timezone, badgeSignin }: { facilityNam
               </ul>
             ) : <p className="card text-slate-600">Nothing is available right now.</p>}
           </section>
+          {data.allocation_enabled && !exitInfo && (
+            <div className="text-center"><button className="btn btn-secondary" disabled={busy} onClick={() => dockAct("smart_exit")}>I&apos;m leaving, check I have returned everything</button></div>
+          )}
           <p className="text-center text-sm text-slate-500">This screen clears itself after 30 seconds without a tap.</p>
         </div>
       )}

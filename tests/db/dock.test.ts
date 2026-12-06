@@ -212,13 +212,12 @@ describe("bays and docks (hardware-neutral)", () => {
 });
 
 describe("allocation: dedicated phones, pools and fallbacks", () => {
-  let tl: { id: string }, rn: { id: string }, pca1: { id: string }, pca2: { id: string };
   beforeAll(async () => {
     await clearClaims();
-    tl = await person("tl", ["team_leader"]);
-    rn = await person("rn", ["registered_nurse"]);
-    pca1 = await person("pca1", ["pca"]);
-    pca2 = await person("pca2", ["pca"]);
+    await person("tl", ["team_leader"]);
+    await person("rn", ["registered_nurse"]);
+    await person("pca1", ["pca"]);
+    await person("pca2", ["pca"]);
     await phone("tlp", "TL1"); await phone("rnp", "RN1");
     await phone("pcaA", "P1"); await phone("pcaB", "P2"); await phone("pcaC", "P3");
     await allocate("tlp", "dedicated", { roles: ["team_leader"] });
@@ -514,6 +513,25 @@ describe("expiry of a guest's access while reserved", () => {
     const staff = await person("guest1", ["pca"]);
     await db.query(`update public.staff set category = 'agency' where id = $1`, [staff.id]).catch(() => {});
     expect(staff.id).toBeTruthy();
+  });
+});
+
+describe("sign-in lookup carries the allocation facts the tablet needs", () => {
+  it("says allocation is on, and returns the person's live reservation so a refresh keeps the countdown", async () => {
+    await clearClaims(); await returnAllHeld();
+    await person("lk1", ["pca"]);
+    const before = await act(db, { action: "lookup", pin: people.lk1!.pin, facilityId: dock.facilityId, kioskId: kiosk });
+    expect(before.allocation_enabled).toBe(true);
+    expect(before.reservation).toBeNull();
+    const r = await reserve("lk1");
+    expect(r.ok).toBe(true);
+    const after = await act(db, { action: "lookup", pin: people.lk1!.pin, facilityId: dock.facilityId, kioskId: kiosk });
+    expect((after.reservation as Row).reservation_id).toBe(r.reservation_id);
+    // a facility with nothing configured is unchanged: no flag, no reservation
+    const plain = await act(db, { action: "lookup", pin: f.b.staff[0]!.pin, facilityId: f.b.facilityId, kioskId: null, qr: f.b.assets[0]!.qr });
+    expect(plain.ok).toBe(true);
+    expect(plain.allocation_enabled).toBe(false);
+    await clearClaims();
   });
 });
 

@@ -127,6 +127,33 @@ const server = http.createServer(async (req, res) => {
       const { name, code, pin } = JSON.parse((await readBody(req)) || "{}");
       return send(res, 200, await newPerson(String(name ?? "New Person").slice(0, 60), String(code), pin ? String(pin) : undefined));
     }
+    if (req.method === "POST" && url.pathname === "/__dock") {
+      // Sets up equipment allocation for one test: a fresh PCA with a PIN and a pool holding one phone for PCAs. `off` removes it again.
+      const { off, tag } = JSON.parse((await readBody(req)) || "{}");
+      if (off) {
+        const c = await pool.connect();
+        try {
+          await c.query(`set session_replication_role = replica`);
+          await c.query(`delete from public.dock_events where org_id = $1`, [orgId]);
+          await c.query(`delete from public.equipment_reservations where org_id = $1`, [orgId]);
+          await c.query(`delete from public.allocation_subjects where asset_id in (select id from public.assets where org_id = $1)`, [orgId]);
+          await c.query(`delete from public.asset_allocations where org_id = $1`, [orgId]);
+          await c.query(`delete from public.pool_roles where pool_id in (select id from public.allocation_pools where org_id = $1)`, [orgId]);
+          await c.query(`delete from public.allocation_pools where org_id = $1`, [orgId]);
+        } finally { await c.query(`reset session_replication_role`).catch(() => {}); c.release(); }
+        return send(res, 200, { ok: true });
+      }
+      await pool.query(`select public._install_job_roles($1)`, [orgId]);
+      const pca = (await one(`select id from public.job_roles where org_id = $1 and key = 'pca'`, [orgId])).id;
+      const p = await one(`insert into public.allocation_pools (org_id, facility_id, name) values ($1, $2, $3) returning id`, [orgId, facilityId, `E2E pool ${tag}`]);
+      await pool.query(`insert into public.pool_roles (pool_id, role_id) values ($1, $2)`, [p.id, pca]);
+      const asset = await newAsset(`E2E dock phone ${tag}`);
+      await pool.query(`update public.assets set extension = $2 where id = $1`, [asset.id, `9${String(Date.now() % 1000).padStart(3, "0")}`]);
+      await pool.query(`insert into public.asset_allocations (asset_id, org_id, facility_id, mode, pool_id) values ($1, $2, $3, 'pool', $4)`, [asset.id, orgId, facilityId, p.id]);
+      const who = await newPerson("Pat Pca", "ABCD2345", "739154");
+      await pool.query(`insert into public.staff_job_roles (org_id, staff_id, role_id, assignment) select $1, s.id, $3, 'primary' from public.staff s join public.people pe on pe.id = s.person_id where pe.org_id = $1 and pe.employee_ref = $2`, [orgId, who.ref, pca]);
+      return send(res, 200, { ok: true, ref: who.ref, pin: "739154", phone: asset });
+    }
     if (req.method === "POST" && url.pathname === "/__badge") {
       // Switch badge sign-in on for the facility and (optionally) give a person a badge. `badge` must already be normalised (upper-case hex).
       const { who, badge } = JSON.parse((await readBody(req)) || "{}");

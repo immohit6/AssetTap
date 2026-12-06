@@ -59,6 +59,26 @@ export async function kioskAct(raw: unknown): Promise<StaffActionResult> {
   });
 }
 
+const dockSchema = z.object({
+  ...whoFields, pin: pinSchema, idempotencyKey: idempotencyKeySchema,
+  action: z.enum(["reserve_phone", "cancel_reservation", "smart_exit"]),
+}).refine(exactlyOneWho);
+
+/**
+ * Equipment-allocation actions: ask for a phone, cancel the request, or the end-of-shift check. Tablet only: the database refuses
+ * them without an enrolled tablet in the person's own facility, and a reservation is never custody.
+ */
+export async function kioskDock(raw: unknown): Promise<StaffActionResult> {
+  const p = dockSchema.safeParse(raw);
+  if (!p.success) return BAD;
+  const kiosk = await currentKiosk();
+  if (!kiosk.ok || !kiosk.kiosk_id || !kiosk.org_id || !kiosk.facility_id) return { ok: false, code: "kiosk_invalid", message: kiosk.message };
+  return performAssetAction({
+    action: p.data.action, employeeRef: p.data.employeeRef, badge: p.data.badge, facilityId: kiosk.facility_id,
+    pin: p.data.pin, orgId: kiosk.org_id, kioskId: kiosk.kiosk_id, idempotencyKey: p.data.idempotencyKey,
+  });
+}
+
 const setupSchema = z.object({ employeeRef: employeeRefSchema, setupCode: setupCodeSchema, pin: pinSchema });
 
 /** First-time PIN setup at a shared tablet. */

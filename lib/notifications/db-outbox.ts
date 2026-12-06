@@ -30,6 +30,13 @@ export async function purgeOldNotifications(now: Date) {
   return Number(data ?? 0);
 }
 
+/** Tidies abandoned phone reservations. Expiry is decided from the clock whenever anyone asks, so this is housekeeping, not a dependency. */
+export async function sweepReservations(now: Date) {
+  const { data, error } = await adminClient().rpc("dock_sweep", { p_now: now.toISOString() });
+  if (error) throw new Error("dock_sweep failed");
+  return Number((data as { expired?: number } | null)?.expired ?? 0);
+}
+
 /** Removes failed sign-in records older than 30 days (the daily job does this so quiet systems do not keep them). */
 export async function purgeOldPinAttempts(now: Date) {
   const { data, error } = await adminClient().rpc("purge_old_pin_attempts", { p_now: now.toISOString() });

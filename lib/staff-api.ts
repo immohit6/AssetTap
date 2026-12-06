@@ -1,6 +1,7 @@
 import "server-only";
 import { headers } from "next/headers";
 import { adminClient } from "@/lib/supabase/admin";
+import type { DockHolding, DockReminder, DockReservation } from "@/lib/dock";
 import { serverEnv } from "@/lib/env";
 import { hashBadge, hashSetupCode, hashSignIn } from "@/lib/pin";
 import { pinProblem } from "@/lib/pin-rules";
@@ -8,7 +9,8 @@ import { clientIpFromHeaders } from "@/lib/ip";
 import { logServerError } from "@/lib/log";
 import { sourceKeyFromIp } from "@/lib/tokens";
 
-export type StaffAction = "lookup" | "collect" | "return" | "report_fault" | "offer_transfer" | "accept_transfer" | "decline_transfer" | "cancel_transfer";
+export type StaffAction = "lookup" | "collect" | "return" | "report_fault" | "offer_transfer" | "accept_transfer" | "decline_transfer" | "cancel_transfer"
+  | "reserve_phone" | "cancel_reservation" | "begin_return" | "smart_exit";
 
 export interface StaffActionResult {
   ok: boolean;
@@ -28,6 +30,17 @@ export interface StaffActionResult {
   incoming?: { transfer_id: string; asset_id: string; name: string; short_code: string; from_name: string; expires_at: string }[];
   outgoing?: { transfer_id: string; asset_id: string; name: string; short_code: string; to_name: string; expires_at: string }[];
   asset?: { id: string; name: string; short_code: string };
+  /** Equipment allocation (only present where a manager has set it up). */
+  allocation_enabled?: boolean;
+  reservation?: DockReservation | null;
+  reservation_id?: string;
+  seconds_left?: number;
+  expires_at?: string;
+  bay?: DockReservation["bay"];
+  reminders?: DockReminder[];
+  holding?: DockHolding[];
+  holding_count?: number;
+  cancelled?: boolean;
   held?: { id: string; name: string; category: string; short_code: string; checked_out_at: string }[];
   available?: { id: string; name: string; category: string; short_code: string }[];
 }
