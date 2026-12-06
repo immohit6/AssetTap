@@ -282,30 +282,30 @@ describe("allocation: dedicated phones, pools and fallbacks", () => {
     expect((await returnQr("pca2", "pcaA")).ok).toBe(true);
   });
 
-  it("falls back only to an explicitly configured pool when the dedicated phone is unavailable", async () => {
+  it("a non-PCA whose dedicated phone is unavailable is told to ask a manager, even if a fallback pool exists; a manager may authorise a replacement", async () => {
     await clearClaims();
-    // RN phone is taken by someone legitimately: the RN has a dedicated phone, none free, and no fallback → told to ask a manager
     const rnPhone2 = await phone("rnp2", "RN2");
     await allocate("rnp2", "dedicated", { roles: ["registered_nurse"] });
     expect((await collectQr("rn", "rnp")).ok).toBe(true);
     expect((await collectQr("rn", "rnp2")).ok).toBe(true);   // the RN holds both dedicated phones now
     await db.exec(`update public.assets set out_of_service_at = now(), out_of_service_reason = 'test' where name = 'Replacement'`);
     const rn2 = await person("rn2", ["registered_nurse"]);
-    const noFb = await reserve("rn2");
-    expect(noFb, JSON.stringify(noFb)).toMatchObject({ ok: false, code: "dedicated_unavailable" });
-    // never silently falls into the PCA pool
-    expect(rn2.id).toBeTruthy(); expect(rnPhone2.id).toBeTruthy();
-    // configure an approved fallback pool on both dedicated phones
+    expect(await reserve("rn2"), "no fallback").toMatchObject({ ok: false, code: "dedicated_unavailable" });
+    // an approved fallback pool is configured: it is still never used for a non-PCA
     const fb = await pool("RN emergency pool", { roles: ["registered_nurse"] });
     const spare = await phone("spare", "SP1");
     await allocate("spare", "pool", { pool: fb });
-    await db.exec(`update public.asset_allocations set fallback_pool_id = '${fb}' where mode = 'dedicated'`).catch(() => {});
     await call(OWNER(), `public.dock_allocation_set($1, 'dedicated', null, $2, $3::uuid[], '{}'::uuid[], 'fallback')`, [phones.rnp!.id, fb, [roleIds.registered_nurse]]);
     await call(OWNER(), `public.dock_allocation_set($1, 'dedicated', null, $2, $3::uuid[], '{}'::uuid[], 'fallback')`, [phones.rnp2!.id, fb, [roleIds.registered_nurse]]);
-    const viaFb = await reserve("rn2");
-    expect(viaFb.ok).toBe(true);
-    expect(phoneOf(viaFb)).toBe(spare.id);
+    expect(await reserve("rn2"), "fallback never random for non-PCA").toMatchObject({ ok: false, code: "dedicated_unavailable" });
+    expect((await collectQr("rn2", "spare")).ok, "pool phone by QR").toBe(false);
+    // only an explicit manager authorisation gives a replacement
+    await call(OWNER(), `public.dock_temp_assign($1, $2, now() + interval '4 hours', 'replacement while phones are out')`, [spare.id, rn2.id]);
+    const viaTemp = await reserve("rn2");
+    expect(viaTemp.ok, JSON.stringify(viaTemp)).toBe(true);
+    expect(phoneOf(viaTemp)).toBe(spare.id);
     await clearClaims();
+    expect(rnPhone2.id).toBeTruthy();
     expect((await returnQr("rn", "rnp")).ok).toBe(true);
     expect((await returnQr("rn", "rnp2")).ok).toBe(true);
   });
@@ -723,6 +723,123 @@ describe("shift readiness, history and audit", () => {
     const r = (await db.query<{ id: string }>(`select id from public.equipment_reservations limit 1`)).rows[0]!;
     await expect(db.query(`update public.equipment_reservations set staff_id = asset_id where id = $1`, [r.id])).rejects.toThrow();
     await expect(db.query(`delete from public.equipment_reservations where id = $1`, [r.id])).rejects.toThrow();
+  });
+});
+
+describe("revised role rules: random phones for PCAs only, assigned phones for everyone else", () => {
+  const ADMIN = "dddddddd-0000-4000-8000-0000000000e1";   // org_admin: no longer holds allocation rights
+  let poolId = "";
+  const poolPhones: string[] = [];
+  beforeAll(async () => {
+    await db.query(`insert into auth.users (id, email) values ($1, 'dadmin@example.test')`, [ADMIN]);
+    await db.query(`insert into public.memberships (user_id, org_id, role) values ($1, $2, 'org_admin')`, [ADMIN, f.a.orgId]);
+    await db.query(`insert into public.facility_grants (user_id, org_id, facility_id) values ($1, $2, $3)`, [ADMIN, f.a.orgId, dock.facilityId]).catch(() => {});
+    await clearClaims();
+    // reset the facility's allocation so only this block's phones are in play
+    await db.exec(`update public.allocation_pools set active = false where facility_id = '${dock.facilityId}'`).catch(() => {});
+    poolId = await pool("PCA random pool", { roles: ["pca"] });
+    for (const k of ["rp1", "rp2", "rp3"]) { poolPhones.push((await phone(k)).id); await allocate(k, "pool", { pool: poolId }); }
+    await phone("enp"); await allocate("enp", "dedicated", { roles: ["team_leader"] });
+    await phone("rnq"); await allocate("rnq", "dedicated", { roles: ["registered_nurse"] });
+  });
+
+  it("organisation administrators and shift coordinators cannot change allocation settings; owners and granted facility managers can", async () => {
+    await expect(call(ADMIN, `public.dock_phone_add($1, 'Admin phone', null, 'A1', null)`, [dock.facilityId])).rejects.toThrow(/not authorised/i);
+    await expect(call(ADMIN, `public.dock_pool_save($1, null, 'x', true, '{}'::uuid[], null, true)`, [dock.facilityId])).rejects.toThrow(/not authorised/i);
+    await expect(call(COORD, `public.dock_allocation_set($1, 'none', null, null, '{}'::uuid[], '{}'::uuid[], 'x')`, [phones.rnq!.id])).rejects.toThrow(/not authorised/i);
+    expect((await call(FM, `public.dock_roles_list($1)`, [dock.facilityId])) as unknown).toBeTruthy();
+    expect((await call(OWNER(), `public.dock_roles_list($1)`, [dock.facilityId])) as unknown).toBeTruthy();
+    const perms = (await db.query<{ role: string }>(`select role from public.role_permissions where permission = 'manage_allocation' order by role`)).rows.map((r) => r.role);
+    expect(perms).toEqual(["facility_manager", "owner"]);
+  });
+
+  it("a PCA gets a random phone, only from the pool, and never the RN or Team Leader phone", async () => {
+    const seen = new Set<string>();
+    for (let i = 0; i < 12; i++) {
+      await clearClaims();
+      const who = `pcarand${i % 3}`;
+      if (!people[who]) await person(who, ["pca"]);
+      const r = await reserve(who, { key: `pca-rand-${i}-${Date.now()}` });
+      expect(r.ok, JSON.stringify(r)).toBe(true);
+      const id = phoneOf(r);
+      expect(poolPhones).toContain(id);
+      expect([phones.enp!.id, phones.rnq!.id]).not.toContain(id);
+      seen.add(id);
+    }
+    expect(seen.size).toBeGreaterThan(1);   // random, not a fixed phone
+    await clearClaims();
+  });
+
+  it("an EN (Team Leader), an RN, and any other role never receive a random phone", async () => {
+    await clearClaims();
+    await person("enx", ["enrolled_nurse"]);          // EN without the Team Leader responsibility
+    await person("rnx", ["registered_nurse"]);
+    for (const k of ["enx", "rnx"]) {
+      const r = await reserve(k);
+      if (k === "rnx") expect(r.ok, "RN has the RN phone").toBe(true);
+      else expect(r, JSON.stringify(r)).toMatchObject({ ok: false, code: "not_configured" });
+      await clearClaims();
+    }
+    await person("cookx", ["chef_cook"]);
+    expect(await reserve("cookx")).toMatchObject({ ok: false, code: "not_configured" });
+    // pool phones cannot be collected by QR by a non-PCA either
+    expect((await collectQr("enx", "rp1")).ok).toBe(false);
+    expect((await collectQr("rnx", "rp1")).ok).toBe(false);
+  });
+
+  it("EN acting as Team Leader gets the Team Leader phone only during the acting period", async () => {
+    await clearClaims();
+    const en = await person("enlead", ["enrolled_nurse"]);
+    await call(OWNER(), `public.dock_staff_role_assign($1, $2, 'acting', now() + interval '8 hours', 'cover')`, [en.id, roleIds.team_leader]);
+    const r = await reserve("enlead");
+    expect(r.ok, JSON.stringify(r)).toBe(true);
+    expect(phoneOf(r)).toBe(phones.enp!.id);
+    await clearClaims();
+    // the acting period ends: back to no phone, and never a random one
+    await db.exec(`set session_replication_role = replica;
+      update public.staff_job_roles set starts_at = now() - interval '2 hours', ends_at = now() - interval '1 minute' where staff_id = '${en.id}' and assignment = 'acting';
+      set session_replication_role = origin;`);
+    expect(await reserve("enlead")).toMatchObject({ ok: false, code: "not_configured" });
+  });
+
+  it("agency staff follow the same rules, based on their authorised role and access period", async () => {
+    await clearClaims();
+    const mk = async (key: string, roleKey: string) => {
+      const pin = String(++pinSeq);
+      const ref = `G-${key.toUpperCase().replace(/[^A-HJ-NP-Z2-9]/g, "A").padEnd(6, "A").slice(0, 6)}`;
+      const s = await addStaffWithPin(db, OWNER(), { orgId: dock.orgId, facilityId: dock.facilityId }, `Agency ${key}`, ref.toLowerCase(), pin);
+      await db.exec(`set session_replication_role = replica; update public.staff set category = 'agency', agency_name = 'TestAgency' where id = '${s.id}';
+        insert into public.staff_access_periods (org_id, facility_id, staff_id, starts_at, expires_at, preset, allowed_categories, authorised_by)
+          values ('${dock.orgId}', '${dock.facilityId}', '${s.id}', now() - interval '1 hour', now() + interval '8 hours', '8h', '{phone}', '${OWNER()}');
+        set session_replication_role = origin;`);
+      people[key] = { id: s.id, pin, ref: ref.toLowerCase() };
+      await call(OWNER(), `public.dock_staff_role_assign($1, $2, 'primary', null, null)`, [s.id, roleIds[roleKey]]);
+    };
+    await mk("agpca", "pca");
+    await mk("agrn", "registered_nurse");
+    const p = await reserve("agpca");
+    expect(p.ok, JSON.stringify(p)).toBe(true);
+    expect(poolPhones).toContain(phoneOf(p));
+    await clearClaims();
+    const rn = await reserve("agrn");
+    expect(rn.ok, JSON.stringify(rn)).toBe(true);
+    expect(poolPhones).not.toContain(phoneOf(rn));   // an assigned RN phone, never a pool phone
+    expect((await db.query<{ mode: string }>(`select mode from public.asset_allocations where asset_id = $1`, [phoneOf(rn)])).rows[0]!.mode).toBe("dedicated");
+    await clearClaims();
+    // access ended: neither can start anything
+    await db.exec(`set session_replication_role = replica; update public.staff_access_periods set starts_at = now() - interval '9 hours', expires_at = now() - interval '1 minute' where staff_id in ('${people.agpca!.id}', '${people.agrn!.id}'); set session_replication_role = origin;`);
+    expect(await reserve("agpca")).toMatchObject({ ok: false, code: "access_ended" });
+    expect(await reserve("agrn")).toMatchObject({ ok: false, code: "access_ended" });
+  });
+
+  it("concurrent PCA requests never receive the same phone", async () => {
+    await clearClaims();
+    for (const k of ["cc1", "cc2", "cc3"]) await person(k, ["pca"]);
+    const rs = await Promise.all(["cc1", "cc2", "cc3"].map((k) => reserve(k, { key: `cc-${k}-${Date.now()}` })));
+    const ids = rs.filter((r) => r.ok).map(phoneOf);
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const id of ids) expect(poolPhones).toContain(id);
+    await clearClaims();
   });
 });
 

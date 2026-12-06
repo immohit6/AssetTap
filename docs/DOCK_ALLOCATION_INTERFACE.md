@@ -113,3 +113,18 @@ Team Leader gets the dedicated TL phone; RN gets the dedicated RN phone; PCA get
 - Return reminders are shown on screen at sign-in (staff have no e-mail address). Push or SMS reminders need a provider decision.
 - "Smart Exit" was not defined in the brief. It is implemented as an end-of-shift check: the person signs in, sees what they still hold with its bay, any unused reservation is cancelled, and managers see "left with equipment" on Shift Readiness. Please confirm this is what was intended.
 - Hosted-database advisors and a staging rehearsal have not been run for this migration.
+
+## Revised role rules (migration `20261231000100_dock_role_rules.sql`, 6 Dec 2026)
+
+Implemented in the database (and therefore for QR collection, kiosk reservation, hand-overs and any future dock unlock, which all pass the same gates):
+
+- **Random allocation is for PCAs only.** A role carries a `random_pool` flag; only the built-in PCA role has it. Pool phones can be reserved or collected only by someone who holds a flagged role right now (agency staff included, within their access period). A pool phone scanned by anyone else is refused as "set aside for someone else".
+- **Everyone else gets assigned phones only.** Order: manager-authorised temporary assignment, phone assigned to the person, phone assigned to a role they hold now (acting responsibility before professional designation). If none is free the person gets `dedicated_unavailable` ("contact your manager") and is never given another phone. The earlier approved-fallback-pool step is removed for everyone; a manager authorises a replacement with a temporary assignment.
+- **No assigned phone, not a PCA:** `not_configured` ("ask your manager").
+- **Team Leader is an operational responsibility**, held as an acting role with start and end, separate from the professional designation. An EN or RN acting as Team Leader gets the Team Leader phone only during that period.
+- **Who can configure:** `manage_allocation` now belongs to `owner` and `facility_manager` only (a facility manager needs a grant for that facility). Organisation administrators, shift coordinators, viewers and staff cannot.
+- No phone numbers or extensions are hard-coded anywhere.
+
+Tests: 6 new database tests in `tests/db/dock.test.ts` (permissions, PCA random pool, non-PCA refusal, acting Team Leader and expiry, agency staff, concurrent PCA requests). Existing fallback-pool test rewritten to the new rule. Not yet applied to staging or production.
+
+Still to do in this milestone: dock models and compatibility, per-station allocation, device identity and single-use unlock commands, telemetry freshness, hardware-pending states, return verification, QR bypass block with manager recovery, role selection at registration, bulk-import template, and the remaining tests and documentation sections.
