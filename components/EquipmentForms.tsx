@@ -4,7 +4,7 @@ import { Feedback } from "@/components/ManageForms";
 import { SubmitButton } from "@/components/SubmitButton";
 import type { FormState } from "@/lib/form-state";
 import {
-  addPhoneAction, assignBayAction, assignStaffRoleAction, cancelReservationAction, clearBayAction, createDockAction, removeStaffRoleAction, replacePhoneAction,
+  addPhoneAction, assignBayAction, bulkAllocationAction, assignStaffRoleAction, cancelReservationAction, clearBayAction, createDockAction, removeStaffRoleAction, replacePhoneAction,
   resolveReconciliationAction, saveRoleAction, savePoolAction, saveSettingsAction, setAllocationAction, setPhoneStateAction, tempAssignAction, tempRevokeAction, updatePhoneAction,
 } from "@/app/manage/equipment/actions";
 
@@ -153,6 +153,59 @@ export function AllocationForm({ p, roles, pools, staff }: { p: PhoneRow; roles:
         </div>
       </details>
       <Reason id={`al-r-${p.id}`} />
+    </MiniForm>
+  );
+}
+
+/** Allocate many phones in one step, by designation. */
+export function BulkAllocationForm({ phones, roles, pools }: { phones: { id: string; name: string; extension: string | null; allocation: string }[]; roles: RoleOption[]; pools: PoolOption[] }) {
+  const groups = [...new Set(roles.filter((r) => r.active).map((r) => r.group))];
+  const common = ["Registered Nurse (RN)", "Enrolled Nurse (EN)", "Team Leader"];
+  return (
+    <MiniForm action={bulkAllocationAction as Action} submit="Allocate the ticked phones" pendingText="Saving…" className="grid gap-3">
+      <fieldset>
+        <legend className="label">Phones</legend>
+        <div className="grid max-h-72 gap-1 overflow-y-auto rounded-lg border border-slate-300 p-2 sm:grid-cols-2">
+          {phones.map((p) => (
+            <label key={p.id} className="flex min-h-10 items-center gap-2"><input type="checkbox" name="assetIds" value={p.id} /> <span>{p.name}{p.extension ? ` (ext ${p.extension})` : ""} <span className="text-sm text-slate-600">· {p.allocation}</span></span></label>
+          ))}
+        </div>
+      </fieldset>
+      <div>
+        <label className="label" htmlFor="bulk-mode">Make them</label>
+        <select id="bulk-mode" name="mode" className="field" defaultValue="dedicated">
+          <option value="dedicated">Assigned to the designations below (RNs, ENs and Team Leaders use these)</option>
+          <option value="pool">Part of a shared pool (PCAs take any free phone from it)</option>
+          <option value="restricted">Restricted to the designations below (never given out automatically)</option>
+          <option value="none">Not set up</option>
+        </select>
+      </div>
+      <div>
+        <label className="label" htmlFor="bulk-pool">Pool (only for &quot;shared pool&quot;)</label>
+        <select id="bulk-pool" name="poolId" className="field" defaultValue="">
+          <option value="">Choose a pool</option>
+          {pools.filter((x) => x.active).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+        </select>
+      </div>
+      <fieldset>
+        <legend className="label">Designations (for &quot;assigned&quot; or &quot;restricted&quot;)</legend>
+        <div className="mb-2 grid gap-1 sm:grid-cols-3">
+          {common.filter((c) => roles.some((r) => r.active && r.label === c)).map((c) => (
+            <label key={c} className="flex min-h-10 items-center gap-2"><input type="checkbox" name="roleNames" value={c} /> {c}</label>
+          ))}
+        </div>
+        {groups.map((g) => (
+          <details key={g} className="rounded-lg border border-slate-300 p-2">
+            <summary className="cursor-pointer font-medium">More: {g}</summary>
+            <div className="mt-1 grid gap-1 sm:grid-cols-2">
+              {roles.filter((r) => r.active && r.group === g && !common.includes(r.label)).map((r) => (
+                <label key={r.id} className="flex min-h-10 items-center gap-2"><input type="checkbox" name="roleNames" value={r.label} /> {r.label}</label>
+              ))}
+            </div>
+          </details>
+        ))}
+      </fieldset>
+      <Reason id="bulk-reason" />
     </MiniForm>
   );
 }

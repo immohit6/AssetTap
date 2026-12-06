@@ -58,10 +58,10 @@ function StaffImportInner({ onClear }: { onClear: () => void }) {
               <div className="overflow-x-auto rounded-lg border border-slate-200">
                 <table className="w-full min-w-[22rem] text-left text-sm">
                   <caption className="sr-only">People in the file</caption>
-                  <thead className="bg-slate-100"><tr><th scope="col" className="p-2">Employee ID</th><th scope="col" className="p-2">Name</th><th scope="col" className="p-2">Result</th></tr></thead>
+                  <thead className="bg-slate-100"><tr><th scope="col" className="p-2">Employee ID</th><th scope="col" className="p-2">Name</th>{preview.rows.some((r) => r.designation) && <th scope="col" className="p-2">Designation</th>}<th scope="col" className="p-2">Result</th></tr></thead>
                   <tbody className="divide-y divide-slate-200">
                     {preview.rows.slice(0, PREVIEW_ROWS).map((r) => (
-                      <tr key={r.employeeId}><td className="p-2 font-mono">{r.employeeId}</td><td className="p-2">{r.name}</td><td className="p-2">{r.exists ? "Already added: skipped" : "Will be added"}</td></tr>
+                      <tr key={r.employeeId}><td className="p-2 font-mono">{r.employeeId}</td><td className="p-2">{r.name}</td>{preview.rows.some((x) => x.designation) && <td className="p-2">{r.designation ?? ""}</td>}<td className="p-2">{r.exists ? "Already added: skipped" : "Will be added"}</td></tr>
                     ))}
                   </tbody>
                 </table>
@@ -69,7 +69,7 @@ function StaffImportInner({ onClear }: { onClear: () => void }) {
               {preview.rows.length > PREVIEW_ROWS && <p className="text-sm text-slate-600">Showing the first {PREVIEW_ROWS} of {preview.rows.length}.</p>}
               {preview.newCount > 0 && (
                 <form action={commitAction} className="space-y-2">
-                  <input type="hidden" name="rows" value={JSON.stringify(preview.rows.map(({ employeeId, name }) => ({ employeeId, name })))} />
+                  <input type="hidden" name="rows" value={JSON.stringify(preview.rows.map(({ employeeId, name, designation }) => ({ employeeId, name, designation })))} />
                   <SubmitButton pendingText="Creating…">{`Add ${preview.newCount} ${preview.newCount === 1 ? "person" : "people"} and create setup codes`}</SubmitButton>
                   <p className="text-sm text-slate-600">Each person gets a one-time setup code and chooses their own PIN. You&apos;ll see all the codes once on the next screen.</p>
                 </form>
@@ -102,6 +102,7 @@ function Done({ state, onClear }: { state: Extract<ImportState, { stage: "done" 
         {state.skipped.length > 0 && ` ${state.skipped.length} skipped because that Employee ID already exists.`}
         {state.failed.length > 0 && ` ${state.failed.length} could not be added: upload the file again to retry them.`}
       </p>
+      {state.designations && <DesignationSummary d={state.designations} />}
       <div className="no-print flex flex-wrap gap-2">
         <button type="button" className="btn btn-primary" onClick={download} disabled={n === 0}>Download setup codes (CSV)</button>
         <button type="button" className="btn btn-secondary" onClick={() => window.print()} disabled={n === 0}>Print</button>
@@ -120,5 +121,27 @@ function Done({ state, onClear }: { state: Extract<ImportState, { stage: "done" 
         </div>
       )}
     </div>
+  );
+}
+
+const DESIGNATION_STATUS: Record<string, string> = {
+  conflict_existing_role: "already has a different designation (change it on the Equipment allocation page)",
+  error: "designation not recognised",
+  use_guest_registration: "is an agency or temporary worker (set their role on the Guests page)",
+  duplicate_in_file: "appears twice in the file",
+};
+
+function DesignationSummary({ d }: { d: NonNullable<Extract<ImportState, { stage: "done" }>["designations"]> }) {
+  if (d.noPermission) return <Alert tone="info">The file has a Designation column, but your role can&apos;t set designations. Ask an owner or the allocation manager to import the roles file.</Alert>;
+  if (d.error) return <Alert tone="danger">{d.error}</Alert>;
+  return (
+    <Alert tone={d.notChanged.length ? "warning" : "success"} title={`${d.set} designation${d.set === 1 ? "" : "s"} set.`}>
+      {d.notChanged.length > 0 && (
+        <ul className="mt-1 list-disc pl-5">
+          {d.notChanged.slice(0, 20).map((n) => <li key={n.employee_ref}>{n.employee_ref}: {DESIGNATION_STATUS[n.status] ?? "not changed"}</li>)}
+        </ul>
+      )}
+      Phone allocation uses these: PCAs can take any phone from a PCA pool; RNs, ENs and Team Leaders use the phones allocated to them.
+    </Alert>
   );
 }

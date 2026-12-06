@@ -161,3 +161,24 @@ describe("numeric Employee IDs from Excel (B-5)", () => {
     expect(parseStaffRows([["Employee ID", "Name"], ["00123", "Sam Lee"]]).warnings).toEqual([]);
   });
 });
+
+describe("Designation column (new features brief, feature 2)", () => {
+  it("is optional and read when present, under several common header names", () => {
+    expect(parseStaffRows([["Employee ID", "Name"], ["1001", "Alex"]]).rows).toEqual([{ employeeId: "1001", name: "Alex" }]);
+    for (const h of ["Designation", "Professional designation", "Role", "Job title", "Position"]) {
+      const r = parseStaffRows([["Employee ID", "Name", h], ["1001", "Alex", "  Registered   Nurse (RN) "], ["1002", "Sam", ""]]);
+      expect(r.issueCount, h).toBe(0);
+      expect(r.rows).toEqual([{ employeeId: "1001", name: "Alex", designation: "Registered Nurse (RN)" }, { employeeId: "1002", name: "Sam" }]);
+    }
+  });
+
+  it("refuses over-long or hidden-character designations", () => {
+    expect(parseStaffRows([["Employee ID", "Name", "Designation"], ["1001", "Alex", "x".repeat(81)]]).issueCount).toBe(1);
+    expect(parseStaffRows([["Employee ID", "Name", "Designation"], ["1001", "Alex", "RN\u0007"]]).issueCount).toBe(1);
+  });
+
+  it("survives the round trip through the browser and is re-checked", () => {
+    expect(revalidateRows([{ employeeId: "1001", name: "Alex", designation: "PCA" }]).rows).toEqual([{ employeeId: "1001", name: "Alex", designation: "PCA" }]);
+    expect(revalidateRows([{ employeeId: "1001", name: "Alex", designation: "y".repeat(100) }]).issueCount).toBe(1);
+  });
+});

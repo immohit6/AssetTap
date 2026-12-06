@@ -71,6 +71,24 @@ export async function setAllocationAction(_p: FormState, f: FormData): Promise<F
   }), "Allocation saved. It applies to the next request. Anyone already holding this phone keeps it.");
 }
 
+/** Several phones at once: dedicated to designations (for example RN, EN, Team Leader), into a pool (for example the PCA pool), or not managed. All or nothing. */
+export async function bulkAllocationAction(_p: FormState, f: FormData): Promise<FormState> {
+  const assets = ids(f, "assetIds");
+  const mode = str(f, "mode");
+  const roleNames = f.getAll("roleNames").map(String).map((r) => r.trim()).filter((r) => r.length > 0 && r.length <= 80).slice(0, 20);
+  const reason = reasonSchema.safeParse(str(f, "reason"));
+  if (assets.length === 0) return bad("Tick at least one phone.");
+  if (assets.length > 200) return bad("Choose up to 200 phones at a time.");
+  if (!["dedicated", "restricted", "pool", "none"].includes(mode)) return bad("Choose what the phones are for.");
+  if ((mode === "dedicated" || mode === "restricted") && roleNames.length === 0) return bad("Tick at least one designation.");
+  if (mode === "pool" && !id(f, "poolId")) return bad("Choose a pool.");
+  if (!reason.success) return bad(reason.error.issues[0]!.message);
+  return run("dock_allocation_set_bulk", (facilityId) => ({
+    p_facility: facilityId, p_assets: assets, p_mode: mode, p_pool: mode === "pool" ? id(f, "poolId") : null,
+    p_role_keys: mode === "dedicated" || mode === "restricted" ? roleNames : [], p_reason: reason.data,
+  }), `${assets.length} phone${assets.length === 1 ? "" : "s"} updated. It applies to the next request. Anyone already holding one keeps it.`);
+}
+
 export async function savePoolAction(_p: FormState, f: FormData): Promise<FormState> {
   const name = str(f, "name").trim();
   if (!name) return bad("Enter a pool name.");
