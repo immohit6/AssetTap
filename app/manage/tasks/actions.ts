@@ -27,7 +27,12 @@ const days = (fd: FormData) => [...new Set(fd.getAll("day").map(Number).filter((
 
 export async function createTaskScheduleAction(formData: FormData) {
   const p = createTaskSchema.safeParse(Object.fromEntries(formData));
-  if (!p.success) go("Give the task a name of 3 to 80 characters and choose when it repeats.");
+  if (!p.success) {
+    const fields = new Set(p.error.issues.map((i) => String(i.path[0])));
+    if (fields.has("title")) go("Give the task a name of 3 to 80 characters.");
+    if (fields.has("start") || fields.has("due")) go("Give the start and due times as hours and minutes, for example 06:00.");
+    go("Choose when the task repeats.");
+  }
   const d = days(formData);
   if (d.length === 0) go("Choose at least one day of the week.");
   const supabase = await createClient();
