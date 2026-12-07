@@ -49,7 +49,12 @@ beforeAll(async () => {
 afterAll(async () => { await db.close(); });
 beforeEach(async () => {
   await db.exec(`delete from public.pin_attempts; update public.assets set status = 'available'`);
-  await db.exec(`alter table public.inspection_evidence disable trigger inspection_evidence_guard; alter table public.inspection_evidence disable trigger inspection_evidence_no_truncate;
+  await db.exec(`alter table public.inspection_flags disable trigger inspection_flags_guard; alter table public.inspection_flags disable trigger inspection_flags_no_truncate;
+                 alter table public.inspection_verifications disable trigger inspection_verifications_no_change; alter table public.inspection_verifications disable trigger inspection_verifications_no_truncate;
+                 delete from public.inspection_flags; delete from public.inspection_verifications;
+                 alter table public.inspection_flags enable trigger inspection_flags_guard; alter table public.inspection_flags enable trigger inspection_flags_no_truncate;
+                 alter table public.inspection_verifications enable trigger inspection_verifications_no_change; alter table public.inspection_verifications enable trigger inspection_verifications_no_truncate;
+                 alter table public.inspection_evidence disable trigger inspection_evidence_guard; alter table public.inspection_evidence disable trigger inspection_evidence_no_truncate;
                  alter table public.inspection_runs disable trigger inspection_runs_no_change; alter table public.inspection_runs disable trigger inspection_runs_no_truncate;
                  alter table public.maintenance_records disable trigger maintenance_records_no_update_delete; alter table public.maintenance_records disable trigger maintenance_records_no_truncate;
                  delete from public.inspection_evidence; delete from public.inspection_runs; delete from public.inspection_sessions; delete from public.maintenance_records; delete from public.maintenance_plans;
