@@ -6,7 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { adminClient } from "@/lib/supabase/admin";
 import { logServerError } from "@/lib/log";
 import { dollarsToCents } from "@/lib/billing/money";
-import { createPrice, createProduct, StripeError } from "@/lib/billing/stripe";
+import { createCoupon, createPrice, createProduct, createPromotionCode, deactivatePromotionCode, StripeError } from "@/lib/billing/stripe";
 
 const PATH = "/platform/pricing";
 
@@ -132,4 +132,102 @@ export async function waiveSetupFeeAction(formData: FormData) {
   const { error } = await supabase.rpc("platform_setup_fee_waive", { p_org: p.data.org, p_reason: p.data.reason });
   if (error) { if (message(error.message).startsWith("Something")) logServerError("setup_fee_waive_failed", error); back(message(error.message)); }
   back(undefined, "The setup fee is waived for that customer. This is recorded in the audit log.");
+}
+
+// ------------------------------------------------------------------ promotions
+
+const PROMO_KNOWN = [/3 to 30/, /Give the promotion a name/, /reason/, /percentage discount/, /fixed discount/, /Choose the type/, /Repeating discounts/, /applies once/, /redemption limit/,
+  /expiry must be/, /Unknown plan/, /Unknown customer/, /already exists/, /already disabled/, /Only a pending/, /Not authorised/];
+const promoMessage = (m: string | undefined) => { const t = m ?? ""; return /authenticator code again/i.test(t) ? "reauth" : PROMO_KNOWN.some((r) => r.test(t)) ? t : "Something went wrong. Please try again."; };
+
+const promoSchema = z.object({
+  code: z.string().trim().min(3).max(30), name: z.string().trim().min(3).max(80), kind: z.enum(["percent", "fixed"]),
+  amount: z.string().trim().max(10), applies_to: z.enum(["recurring", "setup", "both"]), duration: z.enum(["once", "repeating", "forever"]),
+  months: z.string().trim().regex(/^\d{0,2}$/), max: z.string().trim().regex(/^\d{0,6}$/), expires: z.string().trim().max(10),
+  plans: z.array(PLAN).max(3), org: z.union([z.literal(""), z.string().uuid()]), reason: z.string().trim().min(5).max(300),
+});
+
+/** Makes the promotion here first (pending), then mirrors it to Stripe in test mode; it becomes usable only when both are done. */
+export async function createPromotionAction(formData: FormData) {
+  const p = promoSchema.safeParse({ ...Object.fromEntries(formData), plans: formData.getAll("plans") });
+  if (!p.success) back("Check the code, name, reason and numbers.");
+  const d = p.data;
+  const percent = d.kind === "percent" ? Number(d.amount) : null;
+  const cents = d.kind === "fixed" ? dollarsToCents(d.amount) : null;
+  if ((d.kind === "percent" && !/^\d{1,3}$/.test(d.amount)) || (d.kind === "fixed" && cents === null)) back(d.kind === "percent" ? "Enter a whole percentage, like 10." : "Enter the discount in dollars and cents, like 20.");
+  let expires: string | null = null;
+  if (d.expires) { const t = Date.parse(`${d.expires}T23:59:59+10:00`); if (!Number.isFinite(t)) back("Enter the expiry as day, month and year."); expires = new Date(t).toISOString(); }
+  const supabase = await createClient();
+  const { data: id, error } = await supabase.rpc("platform_promotion_create", {
+    p_code: d.code, p_name: d.name, p_kind: d.kind, p_percent: percent, p_amount_cents: cents, p_applies_to: d.applies_to, p_duration: d.duration,
+    p_months: d.duration === "repeating" ? Number(d.months || 0) || null : null, p_max: d.max ? Number(d.max) : null, p_expires_at: expires,
+    p_plans: d.plans.length ? d.plans : null, p_org: d.org || null, p_reason: d.reason,
+  });
+  if (error || typeof id !== "string") { if (promoMessage(error?.message).startsWith("Something")) logServerError("promotion_create_failed", error); back(promoMessage(error?.message)); }
+  const sent = await mirrorPromotion(supabase, id);
+  if (!sent) back("Saved here, but Stripe did not accept it yet. It cannot be used until you press “Send to Stripe” on it.");
+  back(undefined, "Promotion created and ready in Stripe test mode.");
+}
+
+const idSchema = z.object({ id: z.string().uuid() });
+
+export async function sendPromotionToStripeAction(formData: FormData) {
+  const p = idSchema.safeParse(Object.fromEntries(formData));
+  if (!p.success) back("Unknown promotion.");
+  const ok = await mirrorPromotion(await createClient(), p.data.id);
+  back(ok ? undefined : "Stripe did not accept it. Nothing is usable yet. Please try again.", ok ? "Sent to Stripe. The promotion is now usable." : undefined);
+}
+
+type Needs = { id: string; code: string; name: string; kind: "percent" | "fixed"; percent_off: number | null; amount_off_cents: number | null; applies_to: "recurring" | "setup" | "both";
+  duration: "once" | "repeating" | "forever"; duration_months: number | null; max_redemptions: number | null; expires_at: string | null; plan_keys: string[] | null; stripe_customer: string | null };
+
+async function mirrorPromotion(supabase: Awaited<ReturnType<typeof createClient>>, id: string): Promise<boolean> {
+  const { data, error } = await supabase.rpc("platform_promotion_needs", { p_id: id });
+  if (error) { if (/authenticator code again/i.test(error.message)) back("reauth"); return false; }
+  const n = data as Needs;
+  const admin = adminClient();
+  try {
+    // Which Stripe products the discount may touch: the plan products (recurring) and/or the setup fee product, narrowed by plan.
+    const plans = n.plan_keys ?? ["starter", "professional", "business"];
+    const ids: string[] = [];
+    const restricted = n.applies_to !== "both" || n.plan_keys !== null;
+    if (restricted) {
+      for (const plan of plans) for (const kind of (n.applies_to === "recurring" ? ["plan"] : n.applies_to === "setup" ? ["setup"] : ["plan", "setup"]) as ("plan" | "setup")[]) {
+        const { data: prod } = await admin.rpc("stripe_product_for", { p_plan: plan, p_kind: kind, p_livemode: false });
+        if (typeof prod === "string" && prod) ids.push(prod);
+      }
+      if (ids.length === 0) back("Create the Stripe prices for the plans first, so the discount can be limited to them.");
+    }
+    const coupon = await createCoupon({
+      name: n.name, kind: n.kind, percentOff: n.percent_off, amountOffCents: n.amount_off_cents, duration: n.duration, durationMonths: n.duration_months,
+      productIds: restricted ? ids : null, promotionId: n.id, idempotencyKey: createHash("sha256").update(`coupon|${n.id}`).digest("hex").slice(0, 48),
+    });
+    const promo = await createPromotionCode({
+      couponId: coupon.id, code: n.code, maxRedemptions: n.max_redemptions, expiresAt: n.expires_at ? new Date(n.expires_at) : null, customerId: n.stripe_customer,
+      idempotencyKey: createHash("sha256").update(`promo|${n.id}`).digest("hex").slice(0, 48),
+    });
+    const { error: recordError } = await admin.rpc("record_promotion_stripe", { p_id: n.id, p_coupon: coupon.id, p_promo: promo.id });
+    if (recordError) { logServerError("promotion_record_failed", recordError); return false; }
+    return true;
+  } catch (e) {
+    if (e instanceof StripeError && e.code === "test_mode_only") back("Promotions are only created with a Stripe test key. Live ones need the owner's separate approval.");
+    logServerError("promotion_stripe_failed", e instanceof StripeError ? { code: e.code, message: `stripe ${e.status}` } : e);
+    return false;
+  }
+}
+
+const disableSchema = idSchema.extend({ reason: z.string().trim().min(5).max(300) });
+
+/** Disabling takes effect here at once; Stripe's code is switched off right after (and again if that fails, by pressing the button once more). */
+export async function disablePromotionAction(formData: FormData) {
+  const p = disableSchema.safeParse(Object.fromEntries(formData));
+  if (!p.success) back("Give a reason (5 to 300 characters).");
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("platform_promotion_disable", { p_id: p.data.id, p_reason: p.data.reason });
+  if (error) { if (promoMessage(error.message).startsWith("Something")) logServerError("promotion_disable_failed", error); back(promoMessage(error.message)); }
+  if (typeof data === "string" && data) {
+    try { await deactivatePromotionCode(data); }
+    catch (e) { logServerError("promotion_deactivate_failed", e instanceof StripeError ? { code: e.code, message: `stripe ${e.status}` } : e); back("Disabled here, so it can no longer be used in AssetTap, but Stripe's code could not be switched off. Tell the owner."); }
+  }
+  back(undefined, "Disabled. It can no longer be used.");
 }

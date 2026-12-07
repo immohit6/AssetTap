@@ -234,3 +234,12 @@ Known gaps (next Stage 1 parts): the plan-change revenue preview and history sti
 
 ## D-055 (7 Dec 2026): grandfathered price display (migration 20270101000200)
 The plan-change preview and the recorded change history now price the "from" side at the version the subscription is on (`org_billing.plan_version`; none recorded means version 1, the original settings-priced subscription). The "to" side is the plan's current published price. Closes the D-054 gap on revenue preview; item limits are still not grandfathered. Seen failing first (4900 shown for a customer paying 1990), then passing.
+
+## D-056 (7 Dec 2026): promotions (migration 20270101000300)
+1. **Our database decides eligibility; Stripe applies the discount.** A promotion is created here (`pending`), mirrored to Stripe as a coupon plus promotion code by the server (test mode only), and becomes `active` only when both Stripe ids are recorded. Disabling is immediate here, then Stripe's code is switched off.
+2. **Rules are frozen at creation** (percent or fixed amount, applies to plan / setup fee / both, once / N months / forever, use limit, expiry, plan restriction, private customer). Fix = disable and create a new one. Never deleted.
+3. **Setup-fee-only and plan restrictions use Stripe `applies_to.products`**, which is why plans have persistent Stripe products (D-054). Creating a restricted promotion needs those products to exist first.
+4. **Private offers** are tied to one customer; any other customer gets the same answer as for an unknown code. Used once per customer.
+5. **Limits:** the use limit is also sent to Stripe, which is the hard stop for two customers using the last use at the same moment. Our own check is not atomic with the redemption, and a redemption Stripe already granted is always recorded.
+6. This account's Stripe API needs `promotion[type]=coupon&promotion[coupon]=...` (the old `coupon=` is rejected), found with a throwaway coupon that was deleted afterwards.
+7. **Not yet done:** customers entering a code at checkout. Checkout still uses Stripe's open `allow_promotion_codes`, which bypasses our eligibility checks, and redemptions are not yet recorded from the webhook. Both are the next piece; until then promotions exist and can be managed but are not enforced at checkout.

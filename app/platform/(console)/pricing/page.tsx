@@ -4,7 +4,7 @@ import { Alert, Badge, Card, PageHeader } from "@/components/ui";
 import { centsToDollars } from "@/lib/billing/money";
 import { platformWhen, requirePlatform } from "@/lib/platform";
 import { Notice } from "../Notice";
-import { createStripePricesAction, discardPlanVersionAction, publishPlanVersionAction, savePlanVersionAction, waiveSetupFeeAction } from "./actions";
+import { createPromotionAction, createStripePricesAction, disablePromotionAction, discardPlanVersionAction, publishPlanVersionAction, savePlanVersionAction, sendPromotionToStripeAction, waiveSetupFeeAction } from "./actions";
 
 export const metadata: Metadata = { title: "Billing and pricing", robots: { index: false, follow: false } };
 
@@ -12,6 +12,11 @@ interface Version {
   version: number; status: "draft" | "scheduled" | "published" | "retired"; display_name: string; monthly_cents: number; annual_cents: number; setup_fee_cents: number;
   max_assets: number | null; effective_from: string | null; published_at: string | null; note: string | null; subscribers: number;
   prices: { kind: string; interval: string; livemode: boolean }[];
+}
+interface Promo {
+  id: string; code: string; name: string; kind: "percent" | "fixed"; percent_off: number | null; amount_off_cents: number | null; applies_to: string; duration: string;
+  duration_months: number | null; max_redemptions: number | null; expires_at: string | null; plan_keys: string[] | null; status: "pending" | "active" | "disabled";
+  private_for: string | null; redemptions: number;
 }
 interface PlanRow { key: string; current_version: number; versions: Version[] }
 const TONE = { draft: "neutral", scheduled: "info", published: "success", retired: "neutral" } as const;
@@ -21,9 +26,13 @@ const cents = (c: number) => (c / 100).toFixed(2);
 export default async function PricingPage({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string }> }) {
   const sp = await searchParams;
   const { supabase } = await requirePlatform("owner");
-  const [overview, candidates] = await Promise.all([supabase.rpc("platform_pricing_overview"), supabase.rpc("platform_setup_fee_candidates")]);
+  const [overview, candidates, promoRes, orgRes] = await Promise.all([
+    supabase.rpc("platform_pricing_overview"), supabase.rpc("platform_setup_fee_candidates"), supabase.rpc("platform_promotions_list"), supabase.rpc("platform_org_choices"),
+  ]);
   if (overview.error) return <Alert tone="danger">Could not load pricing. Please try again.</Alert>;
   const plans = ((overview.data as { plans?: PlanRow[] } | null)?.plans ?? []);
+  const promos = ((promoRes.data ?? []) as Promo[]);
+  const orgs = (orgRes.data ?? []) as { id: string; name: string }[];
   const waivable = (candidates.data ?? []) as { org_id: string; org_name: string; plan_key: string }[];
   return (
     <>
@@ -87,6 +96,48 @@ export default async function PricingPage({ searchParams }: { searchParams: Prom
             </Card>
           );
         })}
+        <Card title="Promotions and codes">
+          <p className="text-sm text-slate-700">Discounts customers can use when they pay. A code is checked here first, then applied by Stripe (test mode). Rules cannot be edited after creation: disable it and make a new one.</p>
+          {promos.length === 0 ? <p className="mt-3 text-sm">No promotions yet.</p> : (
+            <ul className="mt-3 divide-y divide-slate-200 text-sm">
+              {promos.map((m) => (
+                <li key={m.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-3">
+                  <span className="font-mono font-semibold">{m.code}</span>
+                  <Badge tone={m.status === "active" ? "success" : m.status === "pending" ? "warning" : "neutral"}>{m.status === "pending" ? "Not in Stripe yet" : m.status}</Badge>
+                  <span>{m.kind === "percent" ? `${m.percent_off}% off` : `${centsToDollars(m.amount_off_cents ?? 0)} off`} {m.applies_to === "both" ? "plan and setup fee" : m.applies_to === "setup" ? "setup fee" : "plan price"}, {m.duration === "repeating" ? `${m.duration_months} months` : m.duration}</span>
+                  <span className="text-slate-600">{m.redemptions}{m.max_redemptions ? ` of ${m.max_redemptions}` : ""} used{m.expires_at ? ` · ends ${platformWhen(m.expires_at)}` : ""}{m.plan_keys ? ` · ${m.plan_keys.join(", ")} only` : ""}{m.private_for ? ` · private for ${m.private_for}` : ""}</span>
+                  {m.status === "pending" && <form action={sendPromotionToStripeAction}><input type="hidden" name="id" value={m.id} /><SubmitButton pendingText="Sending…" className="btn btn-secondary">Send to Stripe</SubmitButton></form>}
+                  {m.status !== "disabled" && (
+                    <form action={disablePromotionAction} className="ml-auto flex flex-wrap items-end gap-2">
+                      <input type="hidden" name="id" value={m.id} />
+                      <label className="sr-only" htmlFor={`dp-${m.id}`}>Reason for disabling {m.code}</label>
+                      <input id={`dp-${m.id}`} name="reason" required minLength={5} maxLength={300} placeholder="Reason" className="field w-48" />
+                      <SubmitButton pendingText="Disabling…" className="btn btn-secondary">Disable</SubmitButton>
+                    </form>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+          <h3 className="mt-5 font-semibold">New promotion</h3>
+          <form action={createPromotionAction} className="mt-2 grid max-w-2xl gap-3 sm:grid-cols-2">
+            <div><label className="label" htmlFor="pc-code">Code</label><input id="pc-code" name="code" required minLength={3} maxLength={30} className="field" /></div>
+            <div><label className="label" htmlFor="pc-name">Name</label><input id="pc-name" name="name" required minLength={3} maxLength={80} className="field" /></div>
+            <div><label className="label" htmlFor="pc-kind">Type</label><select id="pc-kind" name="kind" className="field" defaultValue="percent"><option value="percent">Percentage off</option><option value="fixed">Fixed amount off</option></select></div>
+            <div><label className="label" htmlFor="pc-amount">Amount (percent, or dollars ex GST)</label><input id="pc-amount" name="amount" required inputMode="decimal" className="field" /></div>
+            <div><label className="label" htmlFor="pc-applies">Applies to</label><select id="pc-applies" name="applies_to" className="field" defaultValue="recurring"><option value="recurring">Plan price</option><option value="setup">Setup fee only</option><option value="both">Plan price and setup fee</option></select></div>
+            <div><label className="label" htmlFor="pc-duration">Lasts</label><select id="pc-duration" name="duration" className="field" defaultValue="once"><option value="once">Once (first payment)</option><option value="repeating">A number of months</option><option value="forever">Forever</option></select></div>
+            <div><label className="label" htmlFor="pc-months">Months (if a number of months)</label><input id="pc-months" name="months" inputMode="numeric" className="field" /></div>
+            <div><label className="label" htmlFor="pc-max">Total uses allowed (blank = no limit)</label><input id="pc-max" name="max" inputMode="numeric" className="field" /></div>
+            <div><label className="label" htmlFor="pc-expires">Last day it can be used (blank = none)</label><input id="pc-expires" name="expires" type="date" className="field" /></div>
+            <fieldset className="sm:col-span-1"><legend className="label">Only these plans (none ticked = all)</legend>
+              {["starter", "professional", "business"].map((k) => <label key={k} className="mr-3 inline-flex items-center gap-1 text-sm"><input type="checkbox" name="plans" value={k} />{k}</label>)}</fieldset>
+            <div className="sm:col-span-2"><label className="label" htmlFor="pc-org">Private offer for one customer (optional)</label>
+              <select id="pc-org" name="org" className="field" defaultValue=""><option value="">Everyone</option>{orgs.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select></div>
+            <div className="sm:col-span-2"><label className="label" htmlFor="pc-reason">Reason</label><input id="pc-reason" name="reason" required minLength={5} maxLength={300} className="field" /></div>
+            <div className="sm:col-span-2"><SubmitButton pendingText="Creating…">Create promotion</SubmitButton></div>
+          </form>
+        </Card>
         <Card title="Waive a setup fee">
           {waivable.length === 0 ? <p className="text-sm text-slate-700">No customer is waiting to pay a setup fee.</p> : (
             <form action={waiveSetupFeeAction} className="grid max-w-xl gap-3">
