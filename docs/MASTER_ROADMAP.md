@@ -196,3 +196,5 @@ Merging to `main` or any production deploy; production database migrations; chan
 - **Stage 6 part 2: service, calibration, warranty, quarantine alert** (7 Dec 2026): migration `20270106000200` (D-071). On staging, not production. Stage 6 is feature-complete pending owner review; next is Stage 7 (reporting).
 - **Stage 7 part 1: operations report** (7 Dec 2026): migration `20270107000100`, `/manage/reports/operations` with CSV (D-072). On staging, not production. Next: owner-wide aggregates and audited detail access, only with owner approval.
 - **Stage 7 part 2: organisation-wide totals** (7 Dec 2026): migration `20270107000200`, `/manage/reports/all-facilities` (D-073). On staging, not production. Stage 7 is feature-complete except audited detail access (needs owner design approval).
+
+- **Plan gating and Extra access (7 Dec 2026): built, on staging only** (D-074). Owner picks the plan split in the plan builder.

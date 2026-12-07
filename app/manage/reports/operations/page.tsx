@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Alert, Card, PageHeader } from "@/components/ui";
+import { UpgradeNotice } from "@/components/UpgradeNotice";
 import { getManagerContext } from "@/lib/auth";
 import { loadOperations, percent } from "@/lib/operations-report";
 import { parseReportRange } from "@/lib/utilisation";
@@ -13,9 +14,10 @@ function Stat({ label, value, note }: { label: string; value: string | number; n
 }
 
 export default async function OperationsReportPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  const { supabase, facility, facilities } = await getManagerContext();
+  const { supabase, facility, facilities, can } = await getManagerContext();
   const range = parseReportRange(await searchParams, facility.timezone);
   const { report: r, error } = await loadOperations(supabase, facility.id, range);
+  if (error && /is not included in your/i.test(error.message)) return (<><PageHeader title="Operations report" /><UpgradeNotice feature="Operations report" what="The operations report counts inspections, tasks, quarantine and repair jobs for a facility, with a CSV download." canUpgrade={can("manage_billing")} /></>);
   return (
     <>
       <PageHeader title="Operations report" intro={`Inspections, recurring tasks, quarantine and repair jobs at ${facility.name}. These are counts, not rankings of people. Days follow ${facility.timezone}.`} />

@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { SubmitButton } from "@/components/SubmitButton";
+import { UpgradeNotice } from "@/components/UpgradeNotice";
 import { Alert, Badge, Card, EmptyState, PageHeader, type Tone } from "@/components/ui";
 import { getJobsContext } from "@/lib/auth";
+import { featureAccess } from "@/lib/features";
 import { formatInTimeZone } from "@/lib/time";
 import { placeHoldAction, releaseHoldAction } from "./actions";
 
@@ -22,6 +24,7 @@ export default async function QuarantinePage({ searchParams }: { searchParams: P
   const { supabase, facility, can } = await getJobsContext();
   if (!can("view") && !can("manage_jobs")) redirect("/manage/jobs");
   const canEdit = can("manage_assets");
+  const { quarantine: hasQuarantine } = await featureAccess(supabase, facility.id, ["quarantine"]);
   const [holdsRes, assetsRes] = await Promise.all([
     supabase.from("asset_holds").select("id, asset_id, severity, reason, placed_at, status, released_at, release_note, release_evidence").eq("facility_id", facility.id).order("placed_at", { ascending: false }).limit(60),
     supabase.from("assets").select("id, name, status").eq("facility_id", facility.id).neq("status", "retired").order("name").limit(500),
@@ -40,7 +43,8 @@ export default async function QuarantinePage({ searchParams }: { searchParams: P
       {sp.error && <Alert tone="danger">{sp.error}</Alert>}
       {(holdsRes.error || assetsRes.error) && <Alert tone="danger">The quarantine list could not be loaded. Please refresh.</Alert>}
 
-      {canEdit && (
+      {canEdit && !hasQuarantine && <UpgradeNotice feature="Quarantine" what="Quarantine locks an item out of use until a manager approves its return. Items already in quarantine can still be approved back into service." canUpgrade={can("manage_billing")} />}
+      {canEdit && hasQuarantine && (
         <Card>
           <h2 className="text-lg font-semibold">Quarantine an item</h2>
           <form action={placeHoldAction} className="mt-3 grid gap-3 sm:grid-cols-2">

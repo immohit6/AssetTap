@@ -189,3 +189,8 @@ Applied to `assettap-staging` (migration 20270106000200, via the Supabase API, c
 - Real-Postgres suite, browser suite and a live-staging browser check of the Stage 5 to 7 manager pages all pass (see `docs/RELEASE_READINESS.md` section 6). Fixed: recurring-task form for facilities with no shifts, clearer form errors, dash instead of 0% in reports, test harness for no-argument functions.
 - Lessons: (1) Vercel builds `main` unless Branch Tracking is changed *and* the branch has a deployment; the first symptom was a redirect loop and "not found" on `/mfa`. (2) Every new organisation on staging waits for payment (no Stripe there): approve it as a pilot in the staging database (`org_billing`: plan `pilot`, status `active`, `pilot_approved_at`, and delete its `facility_entitlements`).
 - Staging test account for browser checks: a fictional owner (`stagecheck@example.test`, organisation "Stage Check Org", two facilities); its password is kept outside the repository.
+
+## Plan gating and Extra access (7 Dec 2026, branch dev/plan-gating, stacked on dev/stage8-scope)
+- Done: five new features registered and enforced per plan (D-074); upgrade notice screens; owner console page "Extra access" (`/platform/grants`); migration applied to **staging only**; tests: 13 new DB tests (Essential blocked even by direct call, grant unlocks, expiry, revoke, pilot unaffected, staff side) plus catalogue tests; full suite 1364 passed.
+- Not yet verified in a browser on staging; production untouched.
+- Owner actions: choose the plan split by unticking boxes at `/platform/plans`; production migration and merge need the owner's approval (in order after earlier PRs).
