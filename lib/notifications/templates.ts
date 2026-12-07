@@ -1,6 +1,6 @@
 import { formatInTimeZone } from "@/lib/time";
 
-export type NotificationKind = "overdue_manager" | "overdue_owner" | "fault" | "maintenance_due" | "missing_auto" | "guest_access_ended" | "handover_reminder" | "handover_escalation" | "task_reminder" | "task_missed" | "task_escalation";
+export type NotificationKind = "overdue_manager" | "overdue_owner" | "fault" | "maintenance_due" | "missing_auto" | "guest_access_ended" | "handover_reminder" | "handover_escalation" | "task_reminder" | "task_missed" | "task_escalation" | "asset_quarantined";
 export interface Message { to: string; subject: string; text: string }
 export interface QueuedNotification { id: string; kind: NotificationKind; recipient_email: string; payload: Record<string, unknown>; attempts: number }
 
@@ -104,6 +104,14 @@ export function renderNotification(n: QueuedNotification, appUrl: string, overri
       return { to: n.recipient_email, subject: `Task missed: ${title}`, text: `"${title}"${facility ? ` at ${facility}` : ""} was due at ${at} and has not been done (${hoursText(minutes)} ago).\n\nSee it here: ${here}${footer}` };
     }
     return { to: n.recipient_email, subject: `Task still not done: ${title}`, text: `"${title}"${facility ? ` at ${facility}` : ""} was due at ${at} and is still not done after ${hoursText(minutes)}. This is the escalation to owners.\n\nSee it here: ${here}${footer}` };
+  }
+  if (n.kind === "asset_quarantined") {
+    const sev = p.severity === "safety" ? "safety" : "major";
+    return {
+      to: n.recipient_email,
+      subject: `${sev === "safety" ? "Safety quarantine" : "Quarantine"}: ${asset}`,
+      text: `${asset}${facility ? ` at ${facility}` : ""} was put in ${sev} quarantine at ${when(p.placed_at, tz)}. It cannot be collected until a manager approves its return to service.\n\nSee it here: ${appUrl}/manage/quarantine\n\nYou get this because you manage equipment at this facility. To stop these emails, change your alert settings under Settings in AssetTap.`,
+    };
   }
   if (n.kind === "maintenance_due") {
     const plan = clean(p.plan_title, 80) || "An inspection";

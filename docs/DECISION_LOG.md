@@ -360,3 +360,10 @@ The plan-change preview and the recorded change history now price the "from" sid
 - **Records.** `asset_holds` is closed to every app role and can never be deleted; the only change allowed is open to released, once. New history events `quarantined` and `returned_to_service`; new audit actions `asset_hold_placed` / `asset_hold_released`. Placing a hold raises a repair job (urgent for major and safety) unless one is already open.
 - **Page.** `/manage/quarantine` (place, list, approve, recent approvals).
 - **Not done yet (part 2).** Service, calibration and warranty dates; severity on staff fault reports; a notification when something is quarantined; a quarantine count on the live board.
+
+## D-071 (7 Dec 2026): service and calibration plans, warranty dates, quarantine alert (Stage 6 part 2, migration 20270106000200)
+- **Service and calibration reuse inspection plans.** A plan now has a type (inspection, service, calibration). Due dates, alerts, the "blocks collection when overdue" option and the staff form all work as before, so nothing new to learn or break. Default is inspection, so existing plans are unchanged.
+- **Warranty** is an end date on the item, set by managers with the existing asset permission and shown on `/manage/maintenance` with an "ends within 90 days" badge. It is information only: no alert yet, and it never blocks anything.
+- **Quarantine alert.** A major or safety quarantine e-mails owners, administrators and facility managers once each, through the existing outbox and the facility's existing alerts switch. Minor ones stay quiet. No notes or names in the e-mail. Delivery has the same timing limit as every other alert (see D-069).
+- **Board.** The live board shows a banner with the number of quarantined items and a link.
+- **Not done.** Severity chosen by staff when they report a fault (staff fault categories from D-063 already show a kind of problem; the quarantine severity is set by a manager); warranty expiry e-mails; per-person on/off for the quarantine e-mail.

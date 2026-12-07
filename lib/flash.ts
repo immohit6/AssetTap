@@ -51,6 +51,8 @@ export const OK_MESSAGES = {
   photo_kept: "The photo will be kept beyond 12 months.",
   photo_unkept: "The photo will be deleted when it is 12 months old.",
   plan_template_removed: "The template was removed from this inspection. Staff can no longer do it from the label.",
+  plan_type_set: "Saved. The type is shown on the inspection list.",
+  warranty_saved: "Warranty date saved.",
   alerts_saved: "Alert settings saved.",
   prefs_saved: "Your email choices were saved.",
   rules_saved: "Saved. New collections use these rules; equipment already out keeps its due time.",
@@ -110,6 +112,8 @@ export const ERROR_MESSAGES = {
   run_review_invalid: "That could not be saved. If you are not accepting it, say why (at least 5 characters).",
   photo_unavailable: "That photo is no longer available.",
   plan_template_invalid: "That template can't be used here. Choose a published inspection template for this facility. Templates also need to be part of your plan.",
+  plan_type_invalid: "Choose inspection, service or calibration.",
+  warranty_invalid: "Choose a warranty end date between 2000 and 2100.",
   too_many_plans: "An item can have up to 10 active inspections.",
   deactivate_first: "Deactivate this person first, then remove their details.",
   badge_invalid: "That doesn't look like a badge number. Tap the badge on the reader, or type the number printed on it (letters A-F and digits only).",
@@ -157,6 +161,8 @@ export function errorCodeFromDb(message: string | undefined): ErrorCode {
   if (/short note \(5 to 300|Say why it was not accepted|Choose verified|up to 300 characters/i.test(message)) return "flag_note_invalid";
   if (/photo is no longer available/i.test(message)) return "photo_unavailable";
   if (/inspection template|no published version|Templates are not part/i.test(message)) return "plan_template_invalid";
+  if (/inspection, service or calibration/i.test(message)) return "plan_type_invalid";
+  if (/warranty end date/i.test(message)) return "warranty_invalid";
   if (/up to 10 active inspections/i.test(message)) return "too_many_plans";
   if (/Give the inspection a name|Repeat every|checklist can have|Checklist items|cannot have inspections/i.test(message)) return "plan_invalid";
   if (/no longer open|assigned to someone else|already finished/i.test(message)) return "job_unavailable";
