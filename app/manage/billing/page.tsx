@@ -5,7 +5,7 @@ import { Alert, Badge, Card, PageHeader } from "@/components/ui";
 import { getManagerContext } from "@/lib/auth";
 import { STATUS_WORDS, usagePercent, type BillingSummary } from "@/lib/billing/summary";
 import { ActivationCard } from "@/components/ActivationCard";
-import { errorMessage, type ApiCode } from "@/lib/billing/api";
+import { errorMessage, isApiCode } from "@/lib/billing/api";
 import { loadOwner } from "@/lib/billing/checkout";
 import { loadCatalogue } from "@/lib/billing/catalogue";
 import { currentBillingMode } from "@/lib/billing/pricing";
@@ -20,8 +20,6 @@ const ROWS: { key: keyof BillingSummary["usage"]; label: string }[] = [
   { key: "kiosks", label: "Tablets" },
 ];
 
-const PROBLEMS = new Set<string>(["unauthenticated", "forbidden", "bad_origin", "bad_request", "invalid_plan", "checkout_unavailable", "already_subscribed", "no_payment_account", "provider_error", "server_error"]);
-
 export default async function BillingPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const q = await searchParams;
   const { supabase, orgId, can } = await getManagerContext();
@@ -29,7 +27,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
   const who = await loadOwner(supabase);
   const mode = await currentBillingMode();
   const catalogue = mode === "enquiry" ? null : await loadCatalogue();
-  const problem = q.problem && PROBLEMS.has(q.problem) ? errorMessage(q.problem as ApiCode) : null;
+  const problem = isApiCode(q.problem) ? errorMessage(q.problem) : null;
   const [{ data }, historyRes] = await Promise.all([
     supabase.rpc("get_billing_summary", { p_org: orgId }),
     supabase.rpc("org_plan_changes", { p_org: orgId }),

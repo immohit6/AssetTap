@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { serverEnv } from "@/lib/env";
 import { logServerError } from "@/lib/log";
 import { adminClient } from "@/lib/supabase/admin";
-import { parseEnvelope, subscriptionPriceId, toBillingNotice, toBillingUpdate } from "@/lib/billing/events";
+import { parseEnvelope, subscriptionPriceId, toBillingNotice, toBillingUpdate, toPromotionRedemption } from "@/lib/billing/events";
 import { verifyStripeSignature } from "@/lib/billing/webhook";
 import { planForStripePrice } from "@/lib/billing/pricing";
 import { sendOwnerNoticesNow } from "@/lib/notifications/owner-notices";
@@ -36,6 +36,16 @@ export async function POST(request: NextRequest) {
     // Failed payments, refunds, disputes and completed checkouts are recorded for the operator; they never unlock anything.
     const notice = toBillingNotice(env.data);
     if (!notice) return NextResponse.json({ ok: true, ignored: true });
+    // A paid checkout that used one of our promotions counts as a use. Idempotent, so a retried event never counts twice; a failure makes Stripe retry.
+    const redemption = toPromotionRedemption(env.data);
+    if (redemption) {
+      const { error: redeemError } = await adminClient().rpc("record_promotion_redemption", { p_promotion: redemption.promotionId, p_org: redemption.orgId, p_session: redemption.sessionId });
+      if (redeemError) {
+        logServerError("stripe_webhook_redemption_failed", redeemError);
+        // A refusal written by the database itself (unknown promotion, another customer's offer) will never succeed on retry; anything else might.
+        if (redeemError.code !== "P0001") return NextResponse.json({ ok: false }, { status: 500 });
+      }
+    }
     const { data, error } = await adminClient().rpc("record_billing_notice", { p_event_id: notice.eventId, p_type: notice.type, p_org: notice.orgId });
     if (error) { logServerError("stripe_webhook_notice_failed", error); return NextResponse.json({ ok: false }, { status: 500 }); }
     return NextResponse.json({ ok: true, outcome: data });

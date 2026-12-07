@@ -77,6 +77,30 @@ describe("stripe webhook route", () => {
       expect(rpc.mock.calls.map((c) => c[0])).not.toContain("stamp_plan_version");
     });
   });
+  describe("promotion redemptions from a completed checkout", () => {
+    const PROMO = "99999999-2222-4333-8444-555555555555";
+    const session = (over: Record<string, unknown> = {}) => event({ type: "checkout.session.completed", data: { object: { id: "cs_test_abc123", payment_status: "paid", metadata: { org_id: ORG, promotion_id: PROMO }, client_reference_id: ORG, ...over } } });
+    it("records the use once the checkout is paid, then keeps the usual notice", async () => {
+      rpc.mockResolvedValue({ data: "recorded", error: null });
+      expect((await call(make(session()))).status).toBe(200);
+      expect(rpc).toHaveBeenCalledWith("record_promotion_redemption", { p_promotion: PROMO, p_org: ORG, p_session: "cs_test_abc123" });
+      expect(rpc).toHaveBeenCalledWith("record_billing_notice", expect.objectContaining({ p_type: "checkout.session.completed" }));
+    });
+    it("ignores an unpaid session, a session with no promotion, and ids that are not well-formed", async () => {
+      rpc.mockResolvedValue({ data: "recorded", error: null });
+      await call(make(session({ payment_status: "unpaid" })));
+      await call(make(session({ metadata: { org_id: ORG } })));
+      await call(make(session({ metadata: { org_id: ORG, promotion_id: "not-a-uuid" } })));
+      await call(make(session({ id: "sess_nope" })));
+      expect(rpc.mock.calls.map((c) => c[0])).not.toContain("record_promotion_redemption");
+    });
+    it("asks Stripe to retry when the database fails, but not when the database itself refuses the redemption", async () => {
+      rpc.mockImplementation(async (fn: string) => (fn === "record_promotion_redemption" ? { data: null, error: { message: "boom", code: "57P01" } } : { data: "recorded", error: null }));
+      expect((await call(make(session()))).status).toBe(500);
+      rpc.mockImplementation(async (fn: string) => (fn === "record_promotion_redemption" ? { data: null, error: { message: "Unknown promotion", code: "P0001" } } : { data: "recorded", error: null }));
+      expect((await call(make(session()))).status).toBe(200);
+    });
+  });
   it("returns 500 when the database fails so Stripe retries", async () => {
     rpc.mockResolvedValue({ data: null, error: { message: "boom" } });
     expect((await call(make(event()))).status).toBe(500);

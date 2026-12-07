@@ -1,0 +1,59 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const env: Record<string, unknown> = {};
+const rpc = vi.fn();
+vi.mock("@/lib/env", () => ({ serverEnv: () => env }));
+vi.mock("@/lib/supabase/admin", () => ({ adminClient: () => ({ rpc }) }));
+vi.mock("@/lib/log", () => ({ logServerError: vi.fn() }));
+vi.mock("server-only", () => ({}));
+vi.mock("react", async (orig) => ({ ...(await orig<typeof import("react")>()), cache: <T,>(f: T) => f }));
+
+import { startCheckout, type Owner } from "@/lib/billing/checkout";
+import { isApiCode } from "@/lib/billing/api";
+
+const ORG = "11111111-2222-4333-8444-555555555555";
+const PROMO = "99999999-2222-4333-8444-555555555555";
+const owner = { supabase: {} as never, userId: "u1", orgId: ORG, status: { state: "payment_required", setup_fee_due: false, facilities: [{ id: "f" }] } } as unknown as Owner;
+const sent: Record<string, string>[] = [];
+
+beforeEach(() => {
+  for (const k of Object.keys(env)) delete env[k];
+  Object.assign(env, { STRIPE_SECRET_KEY: "sk_test_x", STRIPE_WEBHOOK_SECRET: "whsec_x", APP_URL: "https://app.example.test", STRIPE_ALLOW_LIVE: false,
+    STRIPE_PRICE_STARTER_MONTHLY: "price_sm", STRIPE_PRICE_STARTER_ANNUAL: "price_sa", STRIPE_PRICE_PROFESSIONAL_MONTHLY: "price_pm", STRIPE_PRICE_PROFESSIONAL_ANNUAL: "price_pa",
+    STRIPE_PRICE_BUSINESS_MONTHLY: "price_bm", STRIPE_PRICE_BUSINESS_ANNUAL: "price_ba" });
+  rpc.mockReset(); sent.length = 0;
+  rpc.mockImplementation(async (fn: string) => (fn === "open_checkout_sessions" ? { data: [], error: null } : fn === "promotion_check" ? { data: { ok: true, promotion_id: PROMO, stripe_promotion_code_id: "promo_abc123", applies_to: "recurring" }, error: null } : { data: null, error: null }));
+  vi.stubGlobal("fetch", vi.fn(async (_u: string, init: { body: string }) => { sent.push(Object.fromEntries(new URLSearchParams(init.body))); return { ok: true, status: 200, json: async () => ({ id: "cs_test_1234", url: "https://checkout.stripe.test/c/1" }) }; }));
+});
+
+describe("checkout with a promotion code", () => {
+  it("applies a code the database approved, tags the session with it, and no longer opens Stripe's own code box", async () => {
+    expect(await startCheckout(owner, "starter", "monthly", " welcome10 ")).toMatchObject({ ok: true });
+    expect(rpc).toHaveBeenCalledWith("promotion_check", { p_org: ORG, p_code: "welcome10", p_plan: "starter" });
+    expect(sent[0]).toMatchObject({ "discounts[0][promotion_code]": "promo_abc123", "metadata[promotion_id]": PROMO, "subscription_data[metadata][promotion_id]": PROMO });
+    expect(sent[0]).not.toHaveProperty("allow_promotion_codes");
+  });
+  it("with no code, makes a plain checkout and never asks the database about a code", async () => {
+    for (const none of [undefined, null, "", "   "]) { rpc.mockClear(); sent.length = 0; expect(await startCheckout(owner, "starter", "monthly", none)).toMatchObject({ ok: true }); expect(rpc).not.toHaveBeenCalledWith("promotion_check", expect.anything()); expect(sent[0]).not.toHaveProperty("discounts[0][promotion_code]"); expect(sent[0]).not.toHaveProperty("allow_promotion_codes"); }
+  });
+  it("refuses with a plain reason and creates no Stripe session when the code is not allowed", async () => {
+    const why: [string, string][] = [["not_valid", "code_invalid"], ["expired", "code_expired"], ["used_up", "code_unavailable"], ["already_used", "code_unavailable"], ["wrong_plan", "code_wrong_plan"], ["something_new", "code_invalid"]];
+    for (const [reason, code] of why) {
+      rpc.mockImplementation(async (fn: string) => (fn === "promotion_check" ? { data: { ok: false, reason }, error: null } : { data: [], error: null }));
+      expect(await startCheckout(owner, "starter", "monthly", "SOMECODE")).toEqual({ ok: false, code });
+      expect(isApiCode(code)).toBe(true);
+    }
+    expect(sent).toHaveLength(0);
+  });
+  it("refuses an over-long code without asking the database, and a database failure is a server error, not a free pass", async () => {
+    expect(await startCheckout(owner, "starter", "monthly", "X".repeat(31))).toEqual({ ok: false, code: "code_invalid" });
+    expect(rpc).not.toHaveBeenCalledWith("promotion_check", expect.anything());
+    rpc.mockImplementation(async (fn: string) => (fn === "promotion_check" ? { data: null, error: { message: "down" } } : { data: [], error: null }));
+    expect(await startCheckout(owner, "starter", "monthly", "SOMECODE")).toEqual({ ok: false, code: "server_error" });
+    expect(sent).toHaveLength(0);
+  });
+  it("an approval without Stripe ids is treated as not valid", async () => {
+    rpc.mockImplementation(async (fn: string) => (fn === "promotion_check" ? { data: { ok: true, promotion_id: PROMO }, error: null } : { data: [], error: null }));
+    expect(await startCheckout(owner, "starter", "monthly", "SOMECODE")).toEqual({ ok: false, code: "code_invalid" });
+  });
+});

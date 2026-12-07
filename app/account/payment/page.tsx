@@ -5,7 +5,7 @@ import { ActivationCard } from "@/components/ActivationCard";
 import { AutoRefresh } from "@/components/AutoRefresh";
 import { Alert } from "@/components/ui";
 import { getAccount } from "@/lib/account";
-import { errorMessage, type ApiCode } from "@/lib/billing/api";
+import { errorMessage, isApiCode } from "@/lib/billing/api";
 import { loadOwner } from "@/lib/billing/checkout";
 import { loadCatalogue } from "@/lib/billing/catalogue";
 import { currentBillingMode } from "@/lib/billing/pricing";
@@ -14,8 +14,6 @@ import { logoutAction } from "../../auth-actions";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Complete payment", robots: { index: false, follow: false } };
-
-const PROBLEMS = new Set<string>(["unauthenticated", "forbidden", "bad_origin", "bad_request", "invalid_plan", "checkout_unavailable", "already_subscribed", "no_payment_account", "provider_error", "server_error"]);
 
 /**
  * The only screen an unpaid organisation can use. It shows the plan, the one-time setup fee (when the owner has set one) and a
@@ -27,7 +25,7 @@ export default async function PaymentPage({ searchParams }: { searchParams: Prom
   if (!user) redirect("/login");
   if (!state?.has_org) redirect(state?.platform_staff_listed ? "/platform" : "/onboarding");
   if (state.operational) redirect("/manage");
-  const problem = q.problem && PROBLEMS.has(q.problem) ? errorMessage(q.problem as ApiCode) : null;
+  const problem = isApiCode(q.problem) ? errorMessage(q.problem) : null;
 
   const shell = (body: React.ReactNode) => (
     <main id="main" className="mx-auto max-w-3xl px-4 py-10">

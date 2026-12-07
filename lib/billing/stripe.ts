@@ -75,6 +75,8 @@ export interface CheckoutInput {
   orgId: string; planKey: string; interval: string; priceId: string; quantity: number; customerId: string | null;
   /** One-time setup fee price, added only to a customer's first ever checkout (decided by the server and the database). */
   setupPriceId?: string | null;
+  /** A promotion the database has already approved for this organisation and plan. Our eligibility rules decide; Stripe only applies it. */
+  promotion?: { id: string; stripePromotionCodeId: string } | null;
   successUrl: string; cancelUrl: string; idempotencyKey: string;
 }
 
@@ -86,7 +88,6 @@ export async function createCheckoutSession(i: CheckoutInput): Promise<{ id: str
     client_reference_id: i.orgId,
     success_url: i.successUrl,
     cancel_url: i.cancelUrl,
-    allow_promotion_codes: "true",
     "metadata[org_id]": i.orgId,
     "subscription_data[metadata][org_id]": i.orgId,
     "subscription_data[metadata][plan_key]": i.planKey,
@@ -95,6 +96,12 @@ export async function createCheckoutSession(i: CheckoutInput): Promise<{ id: str
   if (i.setupPriceId) {
     body["line_items[1][price]"] = i.setupPriceId;
     body["line_items[1][quantity]"] = "1";
+  }
+  if (i.promotion) {
+    // No open code box at Stripe: it would let anyone use any code, bypassing the eligibility checks made in our database.
+    body["discounts[0][promotion_code]"] = i.promotion.stripePromotionCodeId;
+    body["metadata[promotion_id]"] = i.promotion.id;
+    body["subscription_data[metadata][promotion_id]"] = i.promotion.id;
   }
   if (i.customerId) body.customer = i.customerId;
   const r = await post("/v1/checkout/sessions", body, i.idempotencyKey);

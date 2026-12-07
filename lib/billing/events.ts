@@ -111,3 +111,20 @@ export function subscriptionPriceId(event: StripeEventEnvelope): string | null {
   const sub = subscriptionSchema.safeParse(event.data.object);
   return sub.success ? sub.data.items?.data[0]?.price?.id ?? null : null;
 }
+
+export interface PromotionRedemption { promotionId: string; orgId: string; sessionId: string }
+
+/**
+ * A completed, paid Checkout Session that used one of OUR promotions (we put its id in the session metadata). Anything else, including an
+ * unpaid session or ids that are not ours, is null. The database re-checks the promotion and the organisation.
+ */
+export function toPromotionRedemption(event: StripeEventEnvelope): PromotionRedemption | null {
+  if (event.type !== "checkout.session.completed") return null;
+  const o = event.data.object as Record<string, unknown>;
+  const meta = (o.metadata && typeof o.metadata === "object" ? o.metadata : {}) as Record<string, unknown>;
+  const promotionId = meta.promotion_id, orgId = meta.org_id, sessionId = o.id;
+  if (o.payment_status !== "paid" && o.payment_status !== "no_payment_required") return null;
+  if (typeof promotionId !== "string" || !UUID.test(promotionId) || typeof orgId !== "string" || !UUID.test(orgId)) return null;
+  if (typeof sessionId !== "string" || !/^cs_[A-Za-z0-9_]{4,200}$/.test(sessionId)) return null;
+  return { promotionId: promotionId.toLowerCase(), orgId: orgId.toLowerCase(), sessionId };
+}
