@@ -268,3 +268,11 @@ The plan-change preview and the recorded change history now price the "from" sid
 6. **Kill switch.** Disabled stops a feature for every customer at once and is always allowed (except core). Every state change is recorded in the append-only `feature_events` and the owner audit log, with a reason and a fresh authenticator code.
 7. **Recorded, not gated.** Shift handover, Shared tablet, Dock and Inspections are in the catalogue but no function checks them yet, because gating them would take away what paying customers use today. Turning enforcement on for any of them is a separate owner decision. The enforcement point (`_require_feature`) is the same one Bulk import and NFC sign-in already use.
 8. **Rollback:** forward-only. To undo on staging: set states back with the page; the new columns and tables are additive and harmless if unused.
+
+## D-060 (7 Dec 2026): plan builder (Stage 2 part 2, migration 20270102000200)
+1. **Owner builds private custom plans only.** A new plan is a copy of an existing one under the key `custom_<name>`. It is never public and never on the website. Public plans keep changing through plan versions (D-054), so existing customers keep their price.
+2. **Create, rename, duplicate, archive, restore, reorder, preview.** Duplicate is create-from-copy. Archive is refused while customers are on the plan; an archived plan cannot be given to anyone (database trigger). Reorder applies to public plans and must list every public plan once. Preview shows exactly the public catalogue entry before anything is published.
+3. **Features per plan** are set as a list. Core features stay on. What a feature needs must be ticked too. Features cannot be taken away while customers are on the plan. A public plan takes Available features only; a custom plan may also take Pilot ones (D-059).
+4. **Limits cannot be lowered** on a custom plan while customers are on it.
+5. **Known gaps:** a custom plan cannot be sold from the website, because the self-service plan keys are fixed in `lib/billing/plans.ts`; the owner gives it to a customer instead. Limits on public plans are still not grandfathered (D-054). New features are recorded, not gated (D-059 item 7).
+6. **Every change** needs a recent authenticator code and writes the owner audit log. Rollback is forward-only: archive the plan.
