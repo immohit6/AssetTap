@@ -300,3 +300,13 @@ The plan-change preview and the recorded change history now price the "from" sid
 3. **Never deleted, only switched off**, at most 12 on at a time, no links or e-mail addresses in names, key made once from the name.
 4. **Owner only**, fresh authenticator code, reason required, audited, every change in an append-only history.
 5. **Not built:** per-facility categories, reporting by category, other languages. Nothing is enforced; this is a convenience for staff.
+
+## D-064 (7 Dec 2026): Smart Inspections, part 1: staff inspections with QR proof (Stage 4, migration 20270104000100)
+1. **Built on what exists.** A maintenance plan (an inspection that repeats) can now be linked to a published inspection template. Nothing was replaced: manager-recorded inspections, due alerts and "block collection when overdue" work as before.
+2. **Staff do it from the item's own QR label.** The label tells the server which item it is; the person signs in with their Employee ID and PIN. Wrong PINs count against the same limits and lock-outs as collecting an item. Guests whose access has ended cannot inspect. The run records `qr_verified`, set only when the item was found by its own label token in the request that started the inspection.
+3. **Start and finish times come from the server clock.** Starting gives a one-time token (only its hash is stored) valid for 2 hours. Finishing twice records one run only. A newer template version published in between does not change a run already started: the run keeps the exact version it began with.
+4. **Answers are checked by the same rules as the template engine** (D-061), so the browser can't send anything the template doesn't allow. A pass is refused if any pass/fail answer is "fail".
+5. **Same effects as a manager's inspection.** Pass: the next due date moves on. Fail: the plan is due now and an available item becomes faulty, with the usual history entries (now showing which staff member). A `maintenance_records` row is written too, so existing pages keep working.
+6. **Finished runs are append-only** (privileges plus triggers). Open starts are in a table no app role can read.
+7. **Not in part 1:** photo evidence (part 2, needs private storage and a retention decision), integrity flags and supervisor verification (part 3), the pg_cron scheduler (Stage 5, when recurring tasks need it), badge sign-in for inspections.
+8. **Open owner decision for part 2: photo retention.** Recommendation: keep evidence photos 12 months, then delete automatically, with a manager able to flag one to keep. A short period limits risk if a photo accidentally shows a person; 12 months covers a yearly audit.
