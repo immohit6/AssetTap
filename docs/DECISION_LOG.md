@@ -210,3 +210,10 @@ Applied to **staging only**. Production is untouched.
 
 Applied to **staging only**. Production is untouched.
 
+
+## D-053 (7 Dec 2026): owner decisions for the platform expansion (Stage 0 answers)
+1. **Prices confirmed (AUD, excluding GST, shown as "+GST"):** Essential $29/month + $99 setup (10 active items), Standard $49 + $199 (30), Professional $89 + $299 (100). Stored as configurable new price versions, not hard-coded. The display name "Professional" maps to the plan with 100 items; internal plan keys stay stable (`starter`, `professional`, `business`) so history is preserved.
+2. **Existing customers keep their current price** (grandfathered) unless the owner chooses a controlled migration later.
+3. **Scheduler:** Supabase `pg_cron` inside the database (no paid Vercel plan).
+4. **NFC badges and smart docks** are labelled `pilot` in the feature catalogue, not `available`, and are not extended without separate approval.
+5. Preview safety: branch-scoped Vercel Preview variables point `dev/new-features` at staging (verified 7 Dec). Stripe test keys (secret and webhook signing secret) are saved for that branch only. The Stripe key for the agent's own environment will be added as a network secret before Stage 1 in a fresh session.

@@ -159,6 +159,9 @@ Each stage delivers:
 
 ## 7. Decisions needed before Stage 1
 
+**Answered 7 Dec 2026 (D-053):** 1 done for `dev/new-features` (branch-scoped variables, verified); 2 yes, ex-GST shown "+GST"; existing customers keep their price; 3 Stripe test keys saved in Vercel for the branch, agent key pending (network secret, next session); 4 Supabase `pg_cron`; NFC and docks = pilot. Still open: 5 (merge order of #13 and #14).
+
+
 1. Fix S-1 (preview database) in Vercel, or let me do it with a Vercel token through the secure form.
 2. Confirm Stage 1 prices, setup fees, AUD ex-GST and plan display names. Should existing plan keys keep their history?
 3. Stripe **test** secret key, and test webhook secret, through the secure form. No live keys.
