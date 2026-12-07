@@ -6,13 +6,14 @@ import { createClient } from "@/lib/supabase/server";
 import { adminClient } from "@/lib/supabase/admin";
 import { logServerError } from "@/lib/log";
 import { dollarsToCents } from "@/lib/billing/money";
-import { createCoupon, createPrice, createProduct, createPromotionCode, deactivatePromotionCode, StripeError } from "@/lib/billing/stripe";
+import { keyIsLive } from "@/lib/billing/pricing";
+import { createCoupon, createPrice, createProduct, createPromotionCode, deactivatePromotionCode, StripeError, updateSubscriptionPlan } from "@/lib/billing/stripe";
 
 const PATH = "/platform/pricing";
 
 /** The database writes these messages for people; anything else becomes a generic one (never raw errors). */
 const KNOWN = [/display name/, /whole cents/, /item limit/, /Unknown plan/, /already scheduled/, /already exist in Stripe/, /Give a reason/, /Create the Stripe prices/,
-  /Only a draft/, /Only an unpublished/, /item limit differs/, /no billing record/, /already been paid/, /already waived/, /not platform staff|Not authorised/];
+  /Only a draft/, /Only an unpublished/, /item limit differs/, /no billing record/, /already been paid/, /already waived/, /no active subscription/, /already on the newest/, /not platform staff|Not authorised/];
 
 function message(m: string | undefined): string {
   const text = m ?? "";
@@ -132,6 +133,43 @@ export async function waiveSetupFeeAction(formData: FormData) {
   const { error } = await supabase.rpc("platform_setup_fee_waive", { p_org: p.data.org, p_reason: p.data.reason });
   if (error) { if (message(error.message).startsWith("Something")) logServerError("setup_fee_waive_failed", error); back(message(error.message)); }
   back(undefined, "The setup fee is waived for that customer. This is recorded in the audit log.");
+}
+
+// ------------------------------------------------------------------ moving a grandfathered customer to the newest price
+
+const migrateSchema = z.object({ org: z.string().uuid(), reason: z.string().trim().min(5).max(300) });
+
+/**
+ * One customer at a time. The database checks and audits first; then Stripe (test mode unless the owner approved live) moves the
+ * subscription to the newest version's price with proration; then the version is stamped here. If the server stops after Stripe
+ * has changed, Stripe's own confirmation stamps the version, so the result is the same.
+ */
+export async function migratePlanVersionAction(formData: FormData) {
+  const p = migrateSchema.safeParse(Object.fromEntries(formData));
+  if (!p.success) back("Choose a customer and give a reason (5 to 300 characters).");
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("platform_version_migrate_prepare", { p_org: p.data.org, p_reason: p.data.reason });
+  if (error || !data) { if (message(error?.message).startsWith("Something")) logServerError("version_migrate_prepare_failed", error); back(message(error?.message)); }
+  const i = data as { org_id: string; plan: "starter" | "professional" | "business"; interval: "monthly" | "annual"; subscription: string; to_version: number; quantity: number };
+  const admin = adminClient();
+  const live = keyIsLive();
+  // The price must be the target version's own Stripe price from the database. Never the settings fallback, which is the OLD price.
+  const { data: ids, error: idsError } = await admin.rpc("stripe_price_ids", { p_plan: i.plan, p_livemode: live });
+  const target = ids as { version: number; monthly: string | null; annual: string | null } | null;
+  const priceId = target && target.version === i.to_version ? (i.interval === "annual" ? target.annual : target.monthly) : null;
+  if (idsError || !priceId) back("The newest version has no Stripe price in this mode yet. Create its Stripe prices first.");
+  try {
+    await updateSubscriptionPlan({
+      subscriptionId: i.subscription, priceId, planKey: i.plan, interval: i.interval, quantity: Math.max(1, i.quantity), orgId: i.org_id,
+      idempotencyKey: createHash("sha256").update(`version-migration|${i.org_id}|${i.plan}|${i.to_version}`).digest("hex").slice(0, 48),
+    });
+  } catch (e) {
+    logServerError("version_migrate_provider_failed", e instanceof StripeError ? { code: e.code, message: `stripe ${e.status}` } : e);
+    back("Stripe did not accept the change, so nothing was moved. Try again in a minute.");
+  }
+  const { error: stampError } = await admin.rpc("stamp_plan_version", { p_org: i.org_id, p_price_id: priceId });
+  if (stampError) logServerError("version_migrate_stamp_failed", stampError);   // Stripe's confirmation stamps it too
+  back(undefined, "That customer is moving to the newest price. Stripe charges or credits the difference for the rest of the billing period.");
 }
 
 // ------------------------------------------------------------------ promotions

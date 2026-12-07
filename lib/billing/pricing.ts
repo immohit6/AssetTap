@@ -12,7 +12,7 @@ import { billingModeWith, planForPrice, priceIdFor, setupFeePriceId, type Billin
  */
 interface PublishedPrices { version: number; setup_fee_cents: number; monthly: string | null; annual: string | null; setup: string | null }
 
-const keyIsLive = (): boolean => serverEnv().STRIPE_SECRET_KEY?.startsWith("sk_live_") === true;
+export const keyIsLive = (): boolean => serverEnv().STRIPE_SECRET_KEY?.startsWith("sk_live_") === true;
 
 const loadPublished = cache(async (): Promise<Partial<Record<PlanKey, PublishedPrices>>> => {
   const live = keyIsLive();

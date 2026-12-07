@@ -4,7 +4,7 @@ import { Alert, Badge, Card, PageHeader } from "@/components/ui";
 import { centsToDollars } from "@/lib/billing/money";
 import { platformWhen, requirePlatform } from "@/lib/platform";
 import { Notice } from "../Notice";
-import { createPromotionAction, createStripePricesAction, disablePromotionAction, discardPlanVersionAction, publishPlanVersionAction, savePlanVersionAction, sendPromotionToStripeAction, waiveSetupFeeAction } from "./actions";
+import { createPromotionAction, createStripePricesAction, disablePromotionAction, discardPlanVersionAction, publishPlanVersionAction, migratePlanVersionAction, savePlanVersionAction, sendPromotionToStripeAction, waiveSetupFeeAction } from "./actions";
 
 export const metadata: Metadata = { title: "Billing and pricing", robots: { index: false, follow: false } };
 
@@ -26,14 +26,17 @@ const cents = (c: number) => (c / 100).toFixed(2);
 export default async function PricingPage({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string }> }) {
   const sp = await searchParams;
   const { supabase } = await requirePlatform("owner");
-  const [overview, candidates, promoRes, orgRes] = await Promise.all([
+  const [overview, candidates, promoRes, orgRes, migRes] = await Promise.all([
     supabase.rpc("platform_pricing_overview"), supabase.rpc("platform_setup_fee_candidates"), supabase.rpc("platform_promotions_list"), supabase.rpc("platform_org_choices"),
+    supabase.rpc("platform_version_migration_list"),
   ]);
   if (overview.error) return <Alert tone="danger">Could not load pricing. Please try again.</Alert>;
   const plans = ((overview.data as { plans?: PlanRow[] } | null)?.plans ?? []);
   const promos = ((promoRes.data ?? []) as Promo[]);
   const orgs = (orgRes.data ?? []) as { id: string; name: string }[];
-  const waivable = (candidates.data ?? []) as { org_id: string; org_name: string; plan_key: string }[];
+  const movable = (migRes.data ?? []) as { org_id: string; org_name: string; plan_key: string; interval: string; from_version: number; to_version: number; from_cents: number; to_cents: number }[];
+  const money = (c: number) => `$${(c / 100).toFixed(2)}`;
+  const waivable =(candidates.data ?? []) as { org_id: string; org_name: string; plan_key: string }[];
   return (
     <>
       <PageHeader title="Billing and pricing" intro="Prices are AUD and exclude GST (shown to customers as + GST). A new version never changes what an existing customer pays: they stay on the version they signed up on. Every change needs a fresh authenticator code and is logged. Stripe prices are created in test mode only." />
@@ -137,6 +140,20 @@ export default async function PricingPage({ searchParams }: { searchParams: Prom
             <div className="sm:col-span-2"><label className="label" htmlFor="pc-reason">Reason</label><input id="pc-reason" name="reason" required minLength={5} maxLength={300} className="field" /></div>
             <div className="sm:col-span-2"><SubmitButton pendingText="Creating…">Create promotion</SubmitButton></div>
           </form>
+        </Card>
+        <Card title="Move a customer to the newest price">
+          {movable.length === 0 ? <p className="text-sm text-slate-700">Every paying customer is on the newest price for their plan.</p> : (
+            <form action={migratePlanVersionAction} className="grid max-w-xl gap-3">
+              <p className="text-sm text-slate-700">This changes what the customer pays. Stripe charges or credits the difference for the rest of the current period. Tell the customer first.</p>
+              <div><label className="label" htmlFor="mig-org">Customer</label>
+                <select id="mig-org" name="org" required className="field" defaultValue="">
+                  <option value="" disabled>Choose a customer</option>
+                  {movable.map((c) => <option key={c.org_id} value={c.org_id}>{c.org_name}: {c.plan_key} {c.interval}, {money(c.from_cents)} to {money(c.to_cents)} (+ GST)</option>)}
+                </select></div>
+              <div><label className="label" htmlFor="mig-reason">Reason</label><input id="mig-reason" name="reason" required minLength={5} maxLength={300} className="field" /></div>
+              <SubmitButton pendingText="Moving…">Move to the newest price</SubmitButton>
+            </form>
+          )}
         </Card>
         <Card title="Waive a setup fee">
           {waivable.length === 0 ? <p className="text-sm text-slate-700">No customer is waiting to pay a setup fee.</p> : (

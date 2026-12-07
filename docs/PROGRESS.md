@@ -118,4 +118,4 @@ Wave A, in this order: **M1.3** database integrity patch (migration 0005, failin
 - The Sentry CLI installer needs `NODE_USE_ENV_PROXY=1` to reach Sentry through the sandbox proxy.
 
 ## Stage 1 (platform expansion), part 1 (7 Dec 2026, branch dev/platform-expansion)
-Plan versions, Stripe product and price records, per-plan setup fees and waivers, scheduled publishing, version stamping from the webhook, and the `/platform/pricing` page. Details and known gaps: D-054. Not applied to staging or production. Not yet done in Stage 1: promotions, customer migration, revenue view, refund and invoice webhooks.
+Plan versions, Stripe product and price records, per-plan setup fees and waivers, scheduled publishing, version stamping from the webhook, and the `/platform/pricing` page. Details and known gaps: D-054. Not applied to staging or production. Part 2 (D-056, D-057): promotions and private offers enforced at checkout, and one-at-a-time migration of customers to the newest price. Not yet done in Stage 1: revenue view, refund and invoice webhooks, limit grandfathering, browser tests of /platform/pricing.
