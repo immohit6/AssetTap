@@ -85,3 +85,18 @@ describe("toBillingUpdate", () => {
     expect(parseEnvelope({ id: "e", type: "t" }).success).toBe(false);
   });
 });
+
+describe("plan changed in the payment provider's portal (regression)", () => {
+  // The portal changes the subscription's price, not the metadata we set at checkout, so the price decides the plan.
+  const byPrice = (id: string) => ({ price_plus_m: "business", price_ess_m: "starter" } as Record<string, string>)[id] ?? null;
+  it("uses our configured price to find the plan, over the (stale) checkout metadata", () => {
+    const e = ev("customer.subscription.updated", sub({ items: { data: [{ price: { id: "price_plus_m" }, plan: { interval: "month" } }] } }));
+    if (!e.success) throw new Error("bad");
+    expect(toBillingUpdate(e.data, byPrice)!.planKey).toBe("business");
+  });
+  it("falls back to the metadata when the price is not one of ours", () => {
+    const e = ev("customer.subscription.updated", sub({ items: { data: [{ price: { id: "price_unknown" }, plan: { interval: "month" } }] } }));
+    if (!e.success) throw new Error("bad");
+    expect(toBillingUpdate(e.data, byPrice)!.planKey).toBe("starter");
+  });
+});

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import Link from "next/link";
 import { Alert, Badge, Card, PageHeader } from "@/components/ui";
 import { getManagerContext } from "@/lib/auth";
 import { STATUS_WORDS, usagePercent, type BillingSummary } from "@/lib/billing/summary";
@@ -29,7 +30,11 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
   const mode = billingMode();
   const catalogue = mode === "enquiry" ? null : await loadCatalogue();
   const problem = q.problem && PROBLEMS.has(q.problem) ? errorMessage(q.problem as ApiCode) : null;
-  const { data } = await supabase.rpc("get_billing_summary", { p_org: orgId });
+  const [{ data }, historyRes] = await Promise.all([
+    supabase.rpc("get_billing_summary", { p_org: orgId }),
+    supabase.rpc("org_plan_changes", { p_org: orgId }),
+  ]);
+  const history = (historyRes.data ?? []) as { id: string; old_plan: string; new_plan: string; new_interval: string | null; direction: string; effective_at: string; source: string; reason: string | null; paused: number; reactivated: number }[];
   const s = data as BillingSummary | null;
   if (!s) return <Alert tone="danger">Could not load billing details. Please try again.</Alert>;
   const words = STATUS_WORDS[s.status];
@@ -38,6 +43,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
     <>
       <PageHeader title="Plan and billing" intro="Only owners can see this page. Collecting and returning equipment is never blocked by billing." />
       {problem && <Alert tone="warning" className="mb-4">{problem}</Alert>}
+      {q.changed === "1" && <Alert tone="success" className="mb-4">Your plan has been changed. Your allowance applies straight away.</Alert>}
       {q.checkout === "cancelled" && <Alert tone="info" className="mb-4">Checkout was cancelled. Nothing was charged and your plan has not changed.</Alert>}
       {who.ok && <ActivationCard act={who.owner.status} mode={mode} catalogue={catalogue} justReturned={q.checkout === "return"} />}
       <Card title="Your plan">
@@ -72,7 +78,24 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
         </ul>
       </Card>
       <Card title="Changing your plan" className="mt-6">
-        <p className="text-slate-700">{mode === "enquiry" ? "Online plan changes are not switched on yet; contact AssetTap support." : "Change or cancel your plan from the payment details page above."} Moving to a smaller plan never deletes anything: you simply cannot add more until you are under the limit.</p>
+        <p className="text-slate-700">{mode === "enquiry" ? "Online plan changes are not switched on yet; contact AssetTap support. You can still compare plans." : "Compare plans and see exactly what changes before you confirm. Payment details and cancelling are in the billing portal."}</p>
+        <p className="mt-2 text-slate-700">Moving to a smaller plan never deletes anything. Items above the new allowance are paused (you choose which stay active); paused items can still be returned, and an upgrade switches them back on with the same labels.</p>
+        <div className="mt-3 flex flex-wrap gap-3">
+          <Link className="btn btn-primary" href="/manage/billing/change">Compare and change plan</Link>
+          <Link className="btn btn-secondary" href="/manage/plan-items">Active and paused items</Link>
+        </div>
+      </Card>
+      <Card title="Plan change history" className="mt-6">
+        {history.length === 0 ? <p className="text-slate-700">No plan changes yet.</p> : (
+          <ul className="divide-y divide-slate-200">
+            {history.map((h) => (
+              <li key={h.id} className="py-2">
+                <p className="font-medium">{h.old_plan} to {h.new_plan}{h.new_interval ? ` (${h.new_interval})` : ""} <Badge tone={h.direction === "downgrade" ? "warning" : "success"}>{h.direction}</Badge></p>
+                <p className="text-sm text-slate-700">{date(h.effective_at)}{h.source === "provider" ? ", changed in the billing portal" : h.source === "operator" ? ", changed by AssetTap" : ""}{h.paused ? `, ${h.paused} paused` : ""}{h.reactivated ? `, ${h.reactivated} switched back on` : ""}{h.reason ? `. Reason: ${h.reason}` : ""}</p>
+              </li>
+            ))}
+          </ul>
+        )}
       </Card>
     </>
   );

@@ -19,7 +19,10 @@ const subscriptionSchema = z.object({
   status: z.string(),
   current_period_end: z.number().int().nonnegative().nullish(),
   metadata: z.record(z.string(), z.string()).nullish(),
-  items: z.object({ data: z.array(z.object({ plan: z.object({ interval: z.string().nullish() }).nullish() })).max(10) }).nullish(),
+  items: z.object({ data: z.array(z.object({
+    price: z.object({ id: z.string().max(200).nullish() }).nullish(),
+    plan: z.object({ interval: z.string().nullish() }).nullish(),
+  })).max(10) }).nullish(),
 });
 
 /**
@@ -79,14 +82,17 @@ export function toBillingNotice(event: StripeEventEnvelope): BillingNotice | nul
 
 /**
  * Turns a Stripe event into the update we apply, or null when it is not one we act on (or lacks our own metadata).
- * The organisation and plan come from metadata WE attached when creating the subscription, never from a price id guess.
+ * The organisation comes from metadata WE attached when creating the subscription. The plan comes from the subscription's price
+ * when that price is one of OUR configured prices (`planForPrice`), because a change made in Stripe's customer portal changes the
+ * price but not our metadata; otherwise from our metadata. An unknown price is never guessed at.
  */
-export function toBillingUpdate(event: StripeEventEnvelope): BillingUpdate | null {
+export function toBillingUpdate(event: StripeEventEnvelope, planForPrice?: (priceId: string) => string | null): BillingUpdate | null {
   if (!HANDLED.has(event.type)) return null;
   const sub = subscriptionSchema.safeParse(event.data.object);
   if (!sub.success) return null;
   const orgId = sub.data.metadata?.org_id;
-  const planKey = sub.data.metadata?.plan_key;
+  const priceId = sub.data.items?.data[0]?.price?.id;
+  const planKey = (priceId && planForPrice?.(priceId)) || sub.data.metadata?.plan_key;
   if (!orgId || !UUID.test(orgId) || !planKey || !PLAN.test(planKey)) return null;
   const status = event.type === "customer.subscription.deleted" ? "cancelled" : mapStatus(sub.data.status);
   if (!status) return null;
