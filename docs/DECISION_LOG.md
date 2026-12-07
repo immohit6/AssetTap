@@ -367,3 +367,9 @@ The plan-change preview and the recorded change history now price the "from" sid
 - **Quarantine alert.** A major or safety quarantine e-mails owners, administrators and facility managers once each, through the existing outbox and the facility's existing alerts switch. Minor ones stay quiet. No notes or names in the e-mail. Delivery has the same timing limit as every other alert (see D-069).
 - **Board.** The live board shows a banner with the number of quarantined items and a link.
 - **Not done.** Severity chosen by staff when they report a fault (staff fault categories from D-063 already show a kind of problem; the quarantine severity is set by a manager); warranty expiry e-mails; per-person on/off for the quarantine e-mail.
+
+## D-072 (7 Dec 2026): operations report (Stage 7 part 1, migration 20270107000100)
+- **One read-only report per facility and date range** at `/manage/reports/operations` (link from `/manage/reports`), with a CSV download. It covers staff inspections and manager records, recurring tasks (on-time share, missed, skipped, per schedule), quarantine (placed, released, in quarantine now, average hours held) and repair jobs.
+- **Safe by design.** One database function (`operations_report`), view permission only, the facility's own data only, range limited to 400 days. It counts things; it shows no staff or manager names and does not rank people. No new permission and no new table.
+- **Not built (needs owner approval, it changes who can see what):** organisation-wide aggregates for owners across facilities, and the audited "break-glass" detail access described in the audit. Recommended as a separate part.
+- **Not done.** Charts, filters by item or plan, scheduled e-mailed reports, PDF export.

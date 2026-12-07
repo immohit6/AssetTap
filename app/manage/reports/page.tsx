@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Alert, Card, PageHeader } from "@/components/ui";
 import { getManagerContext } from "@/lib/auth";
 import { byCategory, idleItems, loadUtilisation, parseReportRange } from "@/lib/utilisation";
@@ -22,6 +23,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   return (
     <>
       <PageHeader title="Reports" intro={`How equipment was used at ${facility.name}. Days and shifts follow ${facility.timezone}.`} />
+      <p className="mb-3"><Link className="underline" href="/manage/reports/operations">Operations report: inspections, tasks, quarantine and repairs</Link></p>
       <form method="get" className="card mb-4 flex flex-wrap items-end gap-3">
         <div><label htmlFor="from" className="label">From</label><input id="from" name="from" type="date" defaultValue={range.from} className="field" /></div>
         <div><label htmlFor="to" className="label">To (included)</label><input id="to" name="to" type="date" defaultValue={range.to} className="field" /></div>
