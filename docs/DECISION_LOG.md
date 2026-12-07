@@ -276,3 +276,13 @@ The plan-change preview and the recorded change history now price the "from" sid
 4. **Limits cannot be lowered** on a custom plan while customers are on it.
 5. **Known gaps:** a custom plan cannot be sold from the website, because the self-service plan keys are fixed in `lib/billing/plans.ts`; the owner gives it to a customer instead. Limits on public plans are still not grandfathered (D-054). New features are recorded, not gated (D-059 item 7).
 6. **Every change** needs a recent authenticator code and writes the owner audit log. Rollback is forward-only: archive the plan.
+
+## D-061 (7 Dec 2026): no-code templates, part 1 (Stage 3, migration 20270103000100)
+1. **Forms are data, not code.** A template is a list of up to 40 fields of nine fixed types (short answer, long answer, number, yes/no, pass/fail, pick one, pick any, date, rating). Anything outside those rules is refused by the database, with a plain sentence.
+2. **Conditional fields** ("show only if an earlier answer is X") can only look at a field ABOVE them and of a matching kind, so rules cannot loop. When answers are checked, a hidden field may not be answered and a shown required field must be.
+3. **Versions.** One editable draft at a time; publishing freezes it and retires the one before. A published or retired version cannot be changed or deleted, even by a direct database write, so whatever uses a template later can store the exact version and history is never rewritten.
+4. **Who.** Starter (global) templates: platform owner only, fresh authenticator code, audited. Facility templates: needs the new `manage_templates` permission (owner, org admin, facility manager) AND the `form_templates` feature for that facility. Viewers and other customers see nothing they should not; drafts are visible only to people who can edit.
+5. **Feature state: Pilot.** `form_templates` is Pilot, so no public plan includes it; it is on the pilot plan and can be given to a custom plan or one facility. Putting it on Professional or Business is the owner's pricing decision (open).
+6. **Starter set** (generic, never clinical): Equipment daily check, Radio check, Phone or tablet check, Key count, End of shift equipment check, Report a fault. Facilities copy one to adjust it.
+7. **Not built yet in Stage 3:** fault categories and notification templates (part 2). Nothing reads templates yet; inspections and tasks (Stages 4 and 5) will.
+8. **Rollback:** forward-only. Archive a template; the tables are additive.
