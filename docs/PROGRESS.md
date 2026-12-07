@@ -194,3 +194,4 @@ Applied to `assettap-staging` (migration 20270106000200, via the Supabase API, c
 - Done: five new features registered and enforced per plan (D-074); upgrade notice screens; owner console page "Extra access" (`/platform/grants`); migration applied to **staging only**; tests: 13 new DB tests (Essential blocked even by direct call, grant unlocks, expiry, revoke, pilot unaffected, staff side) plus catalogue tests; full suite 1364 passed.
 - Not yet verified in a browser on staging; production untouched.
 - Owner actions: choose the plan split by unticking boxes at `/platform/plans`; production migration and merge need the owner's approval (in order after earlier PRs).
+- Browser-checked locally against the staging database (e2e/staging-gating.mjs): an Essential facility sees the upgrade notice on quarantine and the operations report and axe finds no problems; tasks still work; a temporary grant unlocked quarantine. Staging data restored afterwards.
