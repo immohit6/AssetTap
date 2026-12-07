@@ -1,7 +1,7 @@
 import "server-only";
 import { adminClient } from "@/lib/supabase/admin";
 import type { Outbox } from "./drain";
-import type { QueuedNotification } from "./templates";
+import type { Overrides, QueuedNotification } from "./templates";
 
 /** The real queue: the two worker functions and the alert sweep, called with the server-only service role. */
 export const dbOutbox: Outbox = {
@@ -13,6 +13,11 @@ export const dbOutbox: Outbox = {
   async complete(id, ok, err, now) {
     const { error } = await adminClient().rpc("complete_notification", { p_id: id, p_ok: ok, p_error: err, p_now: now.toISOString() });
     if (error) throw new Error("complete_notification failed");
+  },
+  async overrides() {
+    const { data, error } = await adminClient().rpc("notification_template_overrides");
+    if (error) throw new Error("notification_template_overrides failed");
+    return (data ?? {}) as Overrides;
   },
 };
 

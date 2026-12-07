@@ -9,8 +9,38 @@ const clean = (v: unknown, max = 120) => String(v ?? "").replace(/[\u0000-\u001f
 const when = (iso: unknown, tz: string) => { try { return formatInTimeZone(String(iso), tz); } catch { return clean(iso); } };
 const hoursText = (min: number) => (min >= 120 ? `${Math.floor(min / 60)} hours` : `${Math.max(min, 0)} minutes`);
 
+/** Wording the owner has chosen for a kind (subject and opening text, with {asset} {facility} {when} {duration}). */
+export type Overrides = Partial<Record<string, { subject: string; intro: string }>>;
+/** The kinds whose wording the owner can change, and the placeholders every one of them understands. */
+export const EDITABLE_KINDS = ["overdue_manager", "overdue_owner", "fault", "maintenance_due", "missing_auto"] as const;
+export const PLACEHOLDERS = ["asset", "facility", "when", "duration"] as const;
+
+/**
+ * An e-mail built from the owner's wording. The facts (item, place, time, how long) come from the system and are cleaned; the single link and the
+ * footer are always added here, so no template can drop them or send people somewhere else. An unknown {word} is left out rather than shown.
+ */
+function renderOverride(n: QueuedNotification, appUrl: string, ov: { subject: string; intro: string }): Message {
+  const p = n.payload;
+  const tz = clean(p.timezone, 60) || "UTC";
+  const minutes = Number(p.minutes_overdue ?? 0);
+  const days = Number(p.days ?? 0);
+  const values: Record<string, string> = {
+    asset: clean(p.asset_name, 120) || "An item",
+    facility: clean(p.facility_name, 120) || "your facility",
+    when: when(n.kind === "fault" ? p.reported_at : p.due_at, tz),
+    duration: n.kind === "missing_auto" ? `${days} ${days === 1 ? "day" : "days"}` : hoursText(minutes),
+  };
+  const fill = (t: string) => t.replace(/\{([a-z]+)\}/g, (_m, k: string) => values[k] ?? "");
+  const link = n.kind === "maintenance_due" ? `${appUrl}/manage/maintenance`
+    : typeof p.asset_id === "string" && /^[0-9a-f-]{36}$/.test(p.asset_id) ? `${appUrl}/manage/assets/${p.asset_id}` : `${appUrl}/manage`;
+  const footer = "\n\nYou get this because you manage equipment at this facility. To stop these emails, change your alert settings under Settings in AssetTap.";
+  return { to: n.recipient_email, subject: clean(fill(ov.subject), 150), text: `${fill(ov.intro).replace(/\u0000/g, "").slice(0, 700)}\n\nSee it here: ${link}${footer}` };
+}
+
 /** The e-mail for one queued notification. No notes or PINs are ever in the payload. The one staff name is a guest's, in guest_access_ended, so the manager can act on it. */
-export function renderNotification(n: QueuedNotification, appUrl: string): Message {
+export function renderNotification(n: QueuedNotification, appUrl: string, overrides?: Overrides): Message {
+  const custom = (EDITABLE_KINDS as readonly string[]).includes(n.kind) ? overrides?.[n.kind] : undefined;
+  if (custom) return renderOverride(n, appUrl, custom);
   const p = n.payload;
   const tz = clean(p.timezone, 60) || "UTC";
   const asset = clean(p.asset_name, 120) || "An item";

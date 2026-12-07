@@ -286,3 +286,10 @@ The plan-change preview and the recorded change history now price the "from" sid
 6. **Starter set** (generic, never clinical): Equipment daily check, Radio check, Phone or tablet check, Key count, End of shift equipment check, Report a fault. Facilities copy one to adjust it.
 7. **Not built yet in Stage 3:** fault categories and notification templates (part 2). Nothing reads templates yet; inspections and tasks (Stages 4 and 5) will.
 8. **Rollback:** forward-only. Archive a template; the tables are additive.
+
+## D-062 (7 Dec 2026): editable alert e-mail wording (Stage 3 part 2a, migration 20270103000200)
+1. **Scope: five alert kinds** (overdue, overdue to owners, fault, inspection due, marked missing). Guest, handover and billing e-mails stay fixed in code. The platform owner edits the subject and opening text; there is no per-facility wording yet.
+2. **Safe by construction.** Only {asset}, {facility}, {when} and {duration} may be used. Web links and e-mail addresses cannot be typed in, and the sender always adds the one real link and the footer itself, so wording cannot remove them or point people elsewhere. Facts come from the system and are cleaned of control characters.
+3. **No override = identical e-mail to before** (checked by a test). If the wording cannot be read when the worker runs, e-mails still go out with the built-in text.
+4. **Owner only**, fresh authenticator code, reason required, audited, every version kept in an append-only history. Reset goes back to the built-in wording.
+5. **Not built:** fault categories (part 2b), per-facility wording, other languages.
