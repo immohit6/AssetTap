@@ -93,7 +93,7 @@ async function rpc(fn, body) {
   if (!/^[a-z_][a-z0-9_]*$/.test(fn)) return [404, { message: "not found" }];
   const sig = await signature(fn);
   if (!sig) return [404, { message: "not found" }];
-  const args = sig.names.map((name, i) => {
+  const args = (sig.names ?? []).map((name, i) => {
     const t = sig.types[i];
     return `${name} => ${t === "jsonb" ? `($1::jsonb->'${name}')` : `($1::jsonb->>'${name}')::${t}`}`;
   }).join(", ");
@@ -101,7 +101,7 @@ async function rpc(fn, body) {
   try {
     await c.query("begin");
     await c.query("set local role service_role");
-    const r = await c.query(`select to_jsonb(public.${fn}(${args})) as r`, [JSON.stringify(body)]);
+    const r = await c.query(`select to_jsonb(public.${fn}(${args})) as r`, args ? [JSON.stringify(body)] : []);
     await c.query("commit");
     return [200, r.rows[0].r];
   } catch (e) {
