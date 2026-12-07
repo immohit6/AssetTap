@@ -3,7 +3,7 @@ import { serverEnv } from "@/lib/env";
 import { verifyBearer } from "@/lib/job-auth";
 import { logServerError } from "@/lib/log";
 import { drainOutbox } from "@/lib/notifications/drain";
-import { autoFlagMissing, dbOutbox, purgeOldNotifications, purgeOldPinAttempts, sweepAlerts, sweepJobs, sweepReservations } from "@/lib/notifications/db-outbox";
+import { autoFlagMissing, dbOutbox, purgeOldNotifications, purgeOldPinAttempts, sweepAlerts, sweepHandovers, sweepJobs, sweepReservations } from "@/lib/notifications/db-outbox";
 import { configuredSender } from "@/lib/notifications/sender";
 import { drainAccountNotices } from "@/lib/notifications/account-notices";
 import { SUPPORT_EMAIL } from "@/lib/site";
@@ -21,7 +21,7 @@ async function run(request: NextRequest) {
   try {
     const now = new Date();
     const missing = await autoFlagMissing(now);   // first, so items it flags are not also reported as overdue
-    const queued = { ...(await sweepAlerts(now)), missing_flagged: missing.flagged };
+    const queued = { ...(await sweepAlerts(now)), missing_flagged: missing.flagged, handovers: await sweepHandovers(now) };
     const jobsRaised = await sweepJobs(now);
     const purged = await purgeOldNotifications(now); // keeps e-mail addresses from piling up in finished queue rows
     const purgedAttempts = await purgeOldPinAttempts(now);

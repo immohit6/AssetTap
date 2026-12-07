@@ -61,6 +61,24 @@ export async function kioskAct(raw: unknown): Promise<StaffActionResult> {
   });
 }
 
+const handoverSchema = z.object({
+  ...whoFields, pin: pinSchema, side: z.enum(["outgoing", "incoming"]),
+  note: z.string().max(500).optional(),
+}).refine(exactlyOneWho);
+
+/** One side of the shift handover, confirmed on the shared tablet with the person's ID (or badge) and PIN. */
+export async function kioskHandover(raw: unknown): Promise<StaffActionResult> {
+  const p = handoverSchema.safeParse(raw);
+  if (!p.success) return BAD;
+  const kiosk = await currentKiosk();
+  if (!kiosk.ok || !kiosk.kiosk_id || !kiosk.org_id || !kiosk.facility_id) return { ok: false, code: "kiosk_invalid", message: kiosk.message };
+  return performAssetAction({
+    action: "handover_confirm", employeeRef: p.data.employeeRef, badge: p.data.badge, facilityId: kiosk.facility_id,
+    pin: p.data.pin, orgId: kiosk.org_id, kioskId: kiosk.kiosk_id, idempotencyKey: "handover-no-key",
+    note: p.data.note?.trim() || undefined, shiftChoice: p.data.side,
+  });
+}
+
 const dockSchema = z.object({
   ...whoFields, pin: pinSchema, idempotencyKey: idempotencyKeySchema,
   action: z.enum(["reserve_phone", "cancel_reservation", "smart_exit"]),

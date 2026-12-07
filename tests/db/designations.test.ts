@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { PGlite } from "@electric-sql/pglite";
-import { act, addStaffWithPin, buildFixtures, createDb, withRole, type Fixtures, type Org } from "./helpers";
+import { act, addStaffWithPin, buildFixtures, createDb, withRole, type Fixtures } from "./helpers";
 
 // Feature 2: staff designations from the import drive phone allocation, and many phones can be allocated in one step.
 let db: PGlite;

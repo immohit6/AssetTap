@@ -251,6 +251,38 @@ export async function extendDueAction(formData: FormData) {
   backOk(back, "due_extended");
 }
 
+// ----------------------------------------------------------- shift handover
+
+/** One side of the current shift handover, confirmed by the signed-in person (anyone who can view the facility). */
+export async function confirmHandoverAction(formData: FormData) {
+  const back = "/manage/handover";
+  const side = String(formData.get("side") ?? "");
+  const shift = String(formData.get("shift") ?? "").slice(0, 40);
+  const ret = shift ? `${back}?shift=${encodeURIComponent(shift)}&` : `${back}?`;
+  if (side !== "outgoing" && side !== "incoming") redirect(`${ret}error=handover_invalid`);
+  const note = String(formData.get("note") ?? "").trim().slice(0, 500) || null;
+  const { supabase, facility } = await getManagerContext();
+  const { error } = await supabase.rpc("handover_confirm", { p_facility: facility.id, p_side: side, p_note: note });
+  if (error) {
+    const code: ErrorCode = /already been confirmed/i.test(error.message) ? "handover_done" : /no shift handover/i.test(error.message) ? "handover_none" : errorCodeFromDb(error.message);
+    redirect(`${ret}error=${code}`);
+  }
+  revalidatePath(back);
+  redirect(`${ret}ok=handover_confirmed`);
+}
+
+export async function handoverSettingsAction(formData: FormData) {
+  const back = "/manage/handover";
+  const reminder = Number(formData.get("reminder"));
+  const escalate = Number(formData.get("escalate"));
+  if (!Number.isInteger(reminder) || reminder < 0 || reminder > 240 || !Number.isInteger(escalate) || escalate < 5 || escalate > 480) backError(back, "handover_settings_invalid");
+  const { supabase, facility } = await getManagerContext();
+  const { error } = await supabase.rpc("set_handover_settings", { p_facility: facility.id, p_reminder_minutes: reminder, p_escalate_minutes: escalate });
+  if (error) backError(back, /must be between/i.test(error.message) ? "handover_settings_invalid" : errorCodeFromDb(error.message));
+  revalidatePath(back);
+  backOk(back, "handover_settings_saved");
+}
+
 // ----------------------------------------------------------- hand-overs
 
 /** A manager moves an item to someone directly (for example when the holder has gone home). Audited. */

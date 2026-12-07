@@ -13,7 +13,7 @@ const DONE_LABEL: Record<string, string> = {
   collect: "Collected", return: "Returned", offer_transfer: "Hand-over offered", accept_transfer: "Handed over to you",
   decline_transfer: "Hand-over declined", cancel_transfer: "Hand-over cancelled",
 };
-import { kioskAct, kioskDock, kioskLookup, kioskSetup } from "@/app/kiosk/actions";
+import { kioskAct, kioskDock, kioskHandover, kioskLookup, kioskSetup } from "@/app/kiosk/actions";
 import { DOCK_CODE_MESSAGE, POLICY_LABEL, minutesPhrase, type DockReservation } from "@/lib/dock";
 
 const IDLE_MS = 30_000;
@@ -32,6 +32,7 @@ export function KioskFlow({ facilityName, timezone, badgeSignin }: { facilityNam
   const [colleague, setColleague] = useState("");
   const [setupDone, setSetupDone] = useState(false);
   const [exitInfo, setExitInfo] = useState<StaffActionResult | null>(null);
+  const [handoverNote, setHandoverNote] = useState("");
   const [now, setNow] = useState(() => Date.now());
   const keys = useRef(new Map<string, string>());
   const session = useRef(0);   // bumped on every clear: late responses for an earlier person are dropped
@@ -41,7 +42,7 @@ export function KioskFlow({ facilityName, timezone, badgeSignin }: { facilityNam
   const clear = useCallback(() => {
     session.current += 1;
     pinRef.current = ""; whoRef.current = null; keys.current.clear();
-    setData(null); setDone(null); setShift({ name: "", double: false }); setBusy(false); setSettingUp(false); setSetupDone(false); setHandoverFor(null); setColleague(""); setExitInfo(null);
+    setData(null); setDone(null); setShift({ name: "", double: false }); setBusy(false); setSettingUp(false); setSetupDone(false); setHandoverFor(null); setColleague(""); setExitInfo(null); setHandoverNote("");
   }, []);
 
   const signedIn = data !== null || done !== null;
@@ -83,6 +84,22 @@ export function KioskFlow({ facilityName, timezone, badgeSignin }: { facilityNam
       else if (action === "cancel_reservation") { keys.current.delete("reserve_phone"); keys.current.delete(action); setData((d) => (d ? { ...d, reservation: null } : d)); }
       else { keys.current.delete(action); setExitInfo(r); }
     } catch { if (s === session.current) setError("No connection. Tap again to retry. It won't be counted twice."); }
+    finally { if (s === session.current) setBusy(false); }
+  }
+
+  /** Confirm one side of the shift handover. Signing in already checked the PIN; it is checked again here. */
+  async function confirmHandover(side: "outgoing" | "incoming") {
+    if (busy) return;
+    const s = session.current;
+    setBusy(true); setError(null);
+    try {
+      const r = await kioskHandover({ ...whoRef.current, pin: pinRef.current, side, note: handoverNote.trim() || undefined });
+      if (s !== session.current) return;
+      if (r.code === "rate_limited" || r.code === "kiosk_invalid") { clear(); setError(r.message ?? null); return; }
+      if (!r.ok) { setError(r.message ?? "That didn't work."); return; }
+      setHandoverNote("");
+      setData((d) => (d && d.handover ? { ...d, handover: { ...d.handover, confirmed: [...d.handover.confirmed, side] } } : d));
+    } catch { if (s === session.current) setError("No connection. Please try again."); }
     finally { if (s === session.current) setBusy(false); }
   }
 
@@ -192,6 +209,30 @@ export function KioskFlow({ facilityName, timezone, badgeSignin }: { facilityNam
                 </ul>
               )}
               <button className="btn btn-primary" onClick={clear}>{exitInfo.holding_count ? "I'll return it now" : "Finish"}</button>
+            </section>
+          )}
+
+          {data.handover && (
+            <section aria-labelledby="shift-handover" className="card space-y-3 border-2 border-brand-600">
+              <h3 id="shift-handover" className="text-lg font-bold">Shift handover: {data.handover.outgoing_shift} to {data.handover.incoming_shift}</h3>
+              {data.handover.confirmed.length >= 2 ? (
+                <p role="status">Both sides have confirmed this handover. Thank you.</p>
+              ) : (
+                <>
+                  <p>Confirm the handover once you have checked the equipment with your colleague.</p>
+                  <label className="label" htmlFor="handover-note">Handover note (optional, no resident details)</label>
+                  <textarea id="handover-note" className="field" rows={2} maxLength={500} value={handoverNote} onChange={(e) => setHandoverNote(e.target.value)} />
+                  <div className="flex flex-wrap gap-2">
+                    {!data.handover.confirmed.includes("outgoing") && (
+                      <button className="btn btn-primary" disabled={busy} onClick={() => confirmHandover("outgoing")}>I&apos;m finishing ({data.handover.outgoing_shift}): handing over</button>
+                    )}
+                    {!data.handover.confirmed.includes("incoming") && (
+                      <button className="btn btn-primary" disabled={busy} onClick={() => confirmHandover("incoming")}>I&apos;m starting ({data.handover.incoming_shift}): taking over</button>
+                    )}
+                  </div>
+                  {data.handover.confirmed.length === 1 && <p className="text-sm text-slate-700">The {data.handover.confirmed[0]} side is already confirmed.</p>}
+                </>
+              )}
             </section>
           )}
 
