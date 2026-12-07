@@ -183,3 +183,9 @@ Applied to `assettap-staging` (migration 20270106000200, via the Supabase API, c
 
 ## Stage 7 part 2: organisation-wide totals (7 Dec 2026, branch dev/stage7-owner-totals, stacked on dev/stage7-reporting)
 - Migration `20270107000200` (staging only, verified). Page `/manage/reports/all-facilities` + CSV. 5 database tests, 1 unit test; full suite 1349 passed, 28 skipped; typecheck, lint, build, migration check clean. Not viewed in a browser. Break-glass detail access not built.
+
+## Staging site and overnight verification (7 Dec 2026)
+- **Vercel staging site live:** `https://assettap-staging.vercel.app` (project `assettap-staging`, staging database, production branch set to `dev/stage7-owner-totals`). Setup guide: `docs/STAGING_SITE_SETUP.md`.
+- Real-Postgres suite, browser suite and a live-staging browser check of the Stage 5 to 7 manager pages all pass (see `docs/RELEASE_READINESS.md` section 6). Fixed: recurring-task form for facilities with no shifts, clearer form errors, dash instead of 0% in reports, test harness for no-argument functions.
+- Lessons: (1) Vercel builds `main` unless Branch Tracking is changed *and* the branch has a deployment; the first symptom was a redirect loop and "not found" on `/mfa`. (2) Every new organisation on staging waits for payment (no Stripe there): approve it as a pilot in the staging database (`org_billing`: plan `pilot`, status `active`, `pilot_approved_at`, and delete its `facility_entitlements`).
+- Staging test account for browser checks: a fictional owner (`stagecheck@example.test`, organisation "Stage Check Org", two facilities); its password is kept outside the repository.
