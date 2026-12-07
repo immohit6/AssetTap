@@ -175,3 +175,8 @@ Checked afterwards (structure only): all 13 new tables have RLS on; 37 dock/gues
 - NOT done: a behavioural run on staging (the tests ran locally on PGlite and real Postgres), Stripe test-mode run, email delivery.
 - **Production order (needs owner approval):** after the critical fixes (900, 1000) are live, deploy the app from the merged branch, then apply 1100 to 1500 in order. 1100 renames the old staff action function, so the app and the database should be updated together.
 
+
+## Open issue: Vercel preview deployments use the PRODUCTION database (found 7 Dec 2026)
+- Seen in production's Supabase logs: the `dev/new-features` preview called production, and every new function returned 404, so organisation creation failed. Checked afterwards: no organisation was created (production still has 1).
+- Risk: any preview link can talk to real data. Do not use preview links until this is fixed.
+- Fix (owner, in Vercel → Settings → Environment Variables, **Preview only**): `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` set to the staging project, `SUPABASE_SERVICE_ROLE_KEY` set to staging's secret key, a separate `PIN_PEPPER`, `APP_URL` set to the preview URL, Stripe empty or test keys only. Then redeploy the preview. Deferred by the owner ("later").
