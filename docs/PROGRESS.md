@@ -176,3 +176,7 @@ Applied to `assettap-staging` (migration 20270106000100, via the Supabase API, c
 D-071: each inspection can be marked as an inspection, a service or a calibration; items can have a warranty end date (with an "ends within 90 days" badge); a major or safety quarantine e-mails managers; the live board shows how many items are in quarantine.
 Verified locally: 10 new tests (8 DB, 2 e-mail wording); full suite 1332 passed / 28 skipped; typecheck, lint, migration check and build clean. Not run: real-Postgres and browser suites.
 Applied to `assettap-staging` (migration 20270106000200, via the Supabase API, comments left out). Checked on staging: new functions pin `search_path`; signed-out users cannot run them; the trigger function is not callable by any app role; signed-in managers still cannot write the assets table directly. No e-mail sent. Production untouched.
+
+## Stage 7 part 1: operations report (7 Dec 2026, branch dev/stage7-reporting, stacked on dev/stage6-lifecycle)
+- Migration `20270107000100` (applied to staging only, verified: security definer, pinned search_path, anon cannot run it). Page `/manage/reports/operations` and CSV export. 9 database tests and 2 unit tests. Full suite 1343 passed, 28 skipped; typecheck, lint, build and migration check clean.
+- Not done: owner-wide aggregates and audited detail access (needs owner approval), charts, scheduled reports. Page never viewed in a browser (no staging site yet).
