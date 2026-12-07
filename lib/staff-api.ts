@@ -217,3 +217,37 @@ export async function finishInspection(input: { runToken: string; answers: Recor
     return GENERIC;
   }
 }
+
+export interface TaskInfo { id: string; title: string; starts_at: string; due_at: string; overdue: boolean; claimed: boolean; definition: unknown }
+export interface TaskActResult { ok: boolean; code?: string; message?: string; claimed?: boolean; released?: boolean; completed?: boolean; late?: boolean; already?: boolean }
+/** Where the person is: a kiosk tablet the server has already checked, or an item's QR label. Exactly one. */
+export type TaskPlace = { kioskId: string; qrToken?: undefined } | { qrToken: string; kioskId?: undefined };
+
+/** Before any sign-in: the facility's started tasks (titles, times and forms only). Empty on any error. */
+export async function listOpenTasks(place: TaskPlace): Promise<TaskInfo[]> {
+  try {
+    const { data, error } = await adminClient().rpc("task_list_open", { p_qr_token: place.qrToken ?? null, p_kiosk_id: place.kioskId ?? null });
+    const r = data as { ok?: boolean; tasks?: TaskInfo[] } | null;
+    if (error || !r?.ok || !Array.isArray(r.tasks)) return [];
+    return r.tasks;
+  } catch (e) {
+    logServerError("task_list_threw", e);
+    return [];
+  }
+}
+
+/** Claim, release or complete a task, signing in with Employee ID + PIN in the same call. The PIN is hashed here with the server-only pepper. */
+export async function actOnTask(input: { place: TaskPlace; orgId: string; employeeRef: string; pin: string; occurrenceId: string; action: "claim" | "release" | "complete"; answers?: Record<string, unknown>; note?: string }): Promise<TaskActResult> {
+  try {
+    const { data, error } = await adminClient().rpc("task_act", {
+      p_qr_token: input.place.qrToken ?? null, p_kiosk_id: input.place.kioskId ?? null, p_employee_ref: input.employeeRef,
+      p_pin_hash: hashSignIn(serverEnv().PIN_PEPPER, input.orgId, input.employeeRef, input.pin),
+      p_source_key: await requestSourceKey(), p_occurrence_id: input.occurrenceId, p_action: input.action, p_answers: input.answers ?? {}, p_note: input.note ?? null,
+    });
+    if (error || !data) { logServerError("task_act_failed", error); return GENERIC; }
+    return data as TaskActResult;
+  } catch (e) {
+    logServerError("task_act_threw", e);
+    return GENERIC;
+  }
+}

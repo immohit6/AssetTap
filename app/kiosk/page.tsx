@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { KioskFlow } from "@/components/KioskFlow";
 import { currentKiosk } from "./actions";
+import { kioskTasksList } from "./tasks/actions";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Shared tablet", robots: { index: false, follow: false } };
@@ -15,9 +17,11 @@ export default async function KioskPage() {
       </main>
     );
   }
+  const openTasks = await kioskTasksList().catch(() => []);
   return (
     <main id="main">
       <KioskFlow facilityName={kiosk.facility_name} timezone={kiosk.timezone ?? "Australia/Melbourne"} badgeSignin={kiosk.badge_signin === true} />
+      {openTasks.length > 0 && <p className="mt-6 text-center"><Link className="underline" href="/kiosk/tasks">Tasks to do ({openTasks.length})</Link></p>}
     </main>
   );
 }

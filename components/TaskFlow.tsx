@@ -1,0 +1,64 @@
+"use client";
+import { useState } from "react";
+import { FieldInput, type Answers } from "@/components/InspectionFlow";
+import { visibleFields, type Definition } from "@/lib/forms";
+import type { TaskActResult, TaskInfo } from "@/lib/staff-api";
+
+type Act = (raw: { employeeRef: string; pin: string; occurrenceId: string; action: "claim" | "release" | "complete"; answers?: Answers; note?: string }) => Promise<TaskActResult>;
+const time = (iso: string, tz: string) => new Intl.DateTimeFormat("en-AU", { timeZone: tz, hour: "numeric", minute: "2-digit", weekday: "short" }).format(new Date(iso));
+
+/** The staff task list. One screen: pick a task, enter Employee ID and PIN, claim or finish it. The place (tablet or label) is decided by the server. */
+export function TaskFlow({ initial, timezone, act, reload }: { initial: TaskInfo[]; timezone: string; act: Act; reload: () => Promise<TaskInfo[]> }) {
+  const [tasks, setTasks] = useState(initial);
+  const [open, setOpen] = useState<string | null>(null);
+  const [ref, setRef] = useState(""); const [pin, setPin] = useState("");
+  const [answers, setAnswers] = useState<Answers>({}); const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false); const [error, setError] = useState<string | null>(null); const [message, setMessage] = useState<string | null>(null);
+  const task = tasks.find((t) => t.id === open) ?? null;
+  const def = task?.definition as Definition | null | undefined;
+  const shown = def ? visibleFields(def, answers) : [];
+
+  async function run(action: "claim" | "release" | "complete") {
+    if (!task || busy) return;
+    setBusy(true); setError(null); setMessage(null);
+    const payload: Answers = {};
+    if (action === "complete") for (const f of shown) { const v = answers[f.key]; if (v !== undefined && v !== "" && !(Array.isArray(v) && v.length === 0)) payload[f.key] = v; }
+    const r = await act({ employeeRef: ref, pin, occurrenceId: task.id, action, answers: action === "complete" ? payload : undefined, note: action === "complete" ? note.trim() || undefined : undefined });
+    setBusy(false); setPin("");
+    if (!r.ok) { setError(r.message ?? "Something went wrong. Please try again."); if (r.code === "task_claimed" || r.code === "task_closed") setTasks(await reload()); return; }
+    setMessage(r.completed || r.already ? (r.late ? "Done. Recorded as late. Thank you." : "Done. Thank you.") : r.claimed ? "You have this task. Finish it within 2 hours." : "Released.");
+    setTasks(await reload());
+    if (action !== "claim") { setOpen(null); setAnswers({}); setNote(""); }
+  }
+
+  return (
+    <div className="mt-6 space-y-4">
+      {message && <p role="status" className="rounded-lg border border-green-300 bg-green-50 p-3 font-semibold">{message}</p>}
+      {tasks.length === 0 && <p className="rounded-lg border border-slate-300 p-5 text-center">No tasks to do right now.</p>}
+      <ul className="space-y-3">
+        {tasks.map((t) => (
+          <li key={t.id} className="rounded-lg border border-slate-300 p-4">
+            <button type="button" onClick={() => { setOpen(open === t.id ? null : t.id); setError(null); setMessage(null); setAnswers({}); }} aria-expanded={open === t.id} className="w-full text-left">
+              <span className="block text-lg font-semibold">{t.title}</span>
+              <span className="block text-sm text-slate-700">Due {time(t.due_at, timezone)}{t.overdue ? " (overdue)" : ""}{t.claimed ? " · someone is doing this" : ""}</span>
+            </button>
+            {open === t.id && (
+              <form className="mt-4 space-y-3" onSubmit={(e) => { e.preventDefault(); void run("complete"); }}>
+                {shown.map((f) => <FieldInput key={f.key} f={f} value={answers[f.key]} onChange={(v) => setAnswers((a) => ({ ...a, [f.key]: v }))} />)}
+                <div><label htmlFor={`note-${t.id}`} className="label">Note (optional)</label><input id={`note-${t.id}`} value={note} onChange={(e) => setNote(e.target.value)} maxLength={200} className="field" /></div>
+                <div><label htmlFor={`ref-${t.id}`} className="label">Employee ID</label><input id={`ref-${t.id}`} value={ref} onChange={(e) => setRef(e.target.value)} autoComplete="off" autoCapitalize="none" className="field" /></div>
+                <div><label htmlFor={`pin-${t.id}`} className="label">PIN</label><input id={`pin-${t.id}`} value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 6))} inputMode="numeric" type="password" autoComplete="off" className="field" /></div>
+                {error && <p role="alert" className="font-semibold text-red-700">{error}</p>}
+                <div className="flex flex-wrap gap-2">
+                  <button type="submit" disabled={busy} className="btn btn-primary">{busy ? "Saving…" : "Mark done"}</button>
+                  <button type="button" disabled={busy} onClick={() => void run("claim")} className="btn btn-secondary">I&apos;m doing this</button>
+                  <button type="button" disabled={busy} onClick={() => void run("release")} className="btn btn-secondary">Release</button>
+                </div>
+              </form>
+            )}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}

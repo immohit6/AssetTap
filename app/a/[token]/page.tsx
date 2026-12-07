@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { AssetFlow } from "@/components/AssetFlow";
 import { loadFaultCategories } from "@/lib/fault-categories";
-import { inspectionPlansForAsset } from "@/lib/staff-api";
+import { inspectionPlansForAsset, listOpenTasks } from "@/lib/staff-api";
 import { getAssetInfo } from "./actions";
 
 export const dynamic = "force-dynamic";
@@ -21,11 +21,14 @@ export default async function AssetPage({ params }: { params: Promise<{ token: s
       </main>
     );
   }
-  const [faultCategories, inspections] = await Promise.all([loadFaultCategories(), inspectionPlansForAsset(token)]);
+  const [faultCategories, inspections, openTasks] = await Promise.all([loadFaultCategories(), inspectionPlansForAsset(token), listOpenTasks({ qrToken: token })]);
   // Only the asset name and facility are shown before a PIN. Never status or holder.
   return (
     <main id="main">
       <AssetFlow token={token} assetName={info.asset_name} facilityName={info.facility_name} timezone={info.timezone ?? "Australia/Melbourne"} badgeSignin={info.badge_signin === true} faultCategories={faultCategories} />
+      {openTasks.length > 0 && (
+        <p className="mx-auto mt-4 max-w-md px-4 text-center"><Link className="underline" href={`/a/${token}/tasks`}>Tasks to do ({openTasks.length})</Link></p>
+      )}
       {inspections.length > 0 && (
         <p className="mx-auto mt-6 max-w-md px-4 text-center"><Link className="underline" href={`/a/${token}/inspect`}>Do an inspection on this item</Link>{inspections.some((i) => i.overdue) ? " (one is due now)" : ""}</p>
       )}

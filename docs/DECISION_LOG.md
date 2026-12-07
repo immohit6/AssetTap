@@ -337,3 +337,11 @@ The plan-change preview and the recorded change history now price the "from" sid
 - **Permissions.** Reuses `manage_assets` / `manage_jobs`, same as inspections. No new permission (access-control change needs owner approval). Audit reuses `maintenance_plan_changed` with a clear detail line.
 - **Not gated.** Schedules are not tied to a plan feature yet; attaching a template needs the existing `form_templates` feature.
 - **Still to do.** Part 2: staff see, claim and complete tasks (ID + PIN, row lock). Part 3: reminders and escalation through the existing outbox.
+
+## D-068 (7 Dec 2026): staff see, claim and complete recurring tasks (Stage 5 part 2, migration 20270105000300)
+- **Who and where.** No accounts. The place is a kiosk tablet (device cookie, checked by the server) or any item's QR label in the facility; the person signs in with Employee ID + PIN in the same call, using the same sign-in counters and lock-out as collecting an item. Pages: `/kiosk/tasks` and `/a/<label>/tasks`; a "Tasks to do" link appears on the tablet and label pages only when something is open.
+- **Claiming.** Row lock plus status check, so two people never both take a task. A claim lapses after 2 hours so a forgotten claim never blocks the work. Only the holder can release. Claiming is optional: anyone can complete an unclaimed task.
+- **Completing.** One transaction, repeatable (a double tap returns the same answer, records nothing more). A task just marked missed can still be completed and is recorded as late, because the scheduler runs every 15 minutes. If the task has a form, answers are checked against the published version and stored; if not, none are stored. Skipped tasks cannot be completed.
+- **Records.** `task_completions` (append-only, one per task) and new `task_events` kinds: claimed, released, completed (with the person). Managers read them through row-level security; no app role can write them.
+- **Not done.** Badge/NFC sign-in for tasks; photos on tasks; a manager screen listing who completed what (the data is recorded); notifications (part 3).
+- **Testing limit.** Real two-connection concurrency could not be run here (no local Postgres server). The lock is the same pattern as collecting an item.
