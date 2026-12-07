@@ -1,0 +1,124 @@
+import type { Metadata } from "next";
+import { redirect } from "next/navigation";
+import { SubmitButton } from "@/components/SubmitButton";
+import { Alert, Badge, Card, EmptyState, PageHeader, type Tone } from "@/components/ui";
+import { getJobsContext } from "@/lib/auth";
+import { formatInTimeZone } from "@/lib/time";
+import { createTaskScheduleAction, setTaskScheduleActiveAction, skipTaskOccurrenceAction } from "./actions";
+
+export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Recurring tasks" };
+
+const DAYS = [[1, "Mon"], [2, "Tue"], [3, "Wed"], [4, "Thu"], [5, "Fri"], [6, "Sat"], [7, "Sun"]] as const;
+const TONE: Record<string, Tone> = { open: "info", done: "success", skipped: "neutral", missed: "danger" };
+const LABEL: Record<string, string> = { open: "Open", done: "Done", skipped: "Skipped", missed: "Missed" };
+
+type Schedule = { id: string; title: string; mode: string; shift_name: string | null; start_time: string | null; due_time: string | null; days_of_week: number[]; active: boolean; template_id: string | null };
+type Occurrence = { id: string; schedule_id: string; starts_at: string; due_at: string; status: string };
+
+function when(s: Schedule) {
+  const days = s.days_of_week.length === 7 ? "every day" : s.days_of_week.map((d) => DAYS[d - 1]![1]).join(", ");
+  return s.mode === "shift" ? `Every ${s.shift_name} shift, ${days}` : `${(s.start_time ?? "").slice(0, 5)} to ${(s.due_time ?? "").slice(0, 5)}, ${days}`;
+}
+
+export default async function TasksPage({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string }> }) {
+  const sp = await searchParams;
+  const { supabase, facility, can } = await getJobsContext();
+  if (!can("view") && !can("manage_jobs")) redirect("/manage/jobs");
+  const canEdit = can("manage_assets") || can("manage_jobs");
+  const [schedRes, occRes, shiftRes, tplRes] = await Promise.all([
+    supabase.from("task_schedules").select("id, title, mode, shift_name, start_time, due_time, days_of_week, active, template_id").eq("facility_id", facility.id).order("title").limit(100),
+    supabase.from("task_occurrences").select("id, schedule_id, starts_at, due_at, status").eq("facility_id", facility.id).order("due_at", { ascending: false }).limit(60),
+    supabase.from("shifts").select("name").eq("facility_id", facility.id).order("starts_at"),
+    supabase.rpc("form_templates_list", { p_facility: facility.id }),
+  ]);
+  const schedules = (schedRes.data ?? []) as Schedule[];
+  const occurrences = (occRes.data ?? []) as Occurrence[];
+  const shifts = ((shiftRes.data ?? []) as { name: string }[]).map((s) => s.name);
+  const templates = ((tplRes.data ?? []) as { id: string; name: string; kind: string; published_version?: unknown; status?: string }[]).filter((t) => t.kind === "task");
+  const titleOf = new Map(schedules.map((s) => [s.id, s.title]));
+  const tz = facility.timezone;
+  return (
+    <>
+      <PageHeader title="Recurring tasks" intro={`Jobs that repeat, such as cleaning or checking, for ${facility.name}. Each one is created automatically on its schedule, using shift times and your facility's time zone. Staff doing and claiming tasks comes next.`} />
+      {sp.ok && <Alert tone="success">{sp.ok}</Alert>}
+      {sp.error && <Alert tone="danger">{sp.error}</Alert>}
+      {(schedRes.error || occRes.error) && <Alert tone="danger">The tasks could not be loaded. Please refresh.</Alert>}
+
+      {canEdit && (
+        <Card>
+          <h2 className="text-lg font-semibold">Add a recurring task</h2>
+          <form action={createTaskScheduleAction} className="mt-3 grid gap-3 sm:grid-cols-2">
+            <input type="hidden" name="facilityId" value={facility.id} />
+            <div className="sm:col-span-2"><label htmlFor="task-title" className="label">Task name (required)</label>
+              <input id="task-title" name="title" required minLength={3} maxLength={80} className="field" placeholder="Wipe down handsets" /></div>
+            <div><label htmlFor="task-mode" className="label">Repeats</label>
+              <select id="task-mode" name="mode" className="field" defaultValue="time">
+                <option value="time">At set times</option>
+                {shifts.length > 0 && <option value="shift">Every shift</option>}
+              </select></div>
+            {shifts.length > 0 && (
+              <div><label htmlFor="task-shift" className="label">Shift (for “Every shift”)</label>
+                <select id="task-shift" name="shiftName" className="field" defaultValue={shifts[0]}>{shifts.map((s) => <option key={s}>{s}</option>)}</select></div>
+            )}
+            <div><label htmlFor="task-start" className="label">Starts (for “At set times”)</label><input id="task-start" name="start" type="time" defaultValue="06:00" className="field" /></div>
+            <div><label htmlFor="task-due" className="label">Due by</label><input id="task-due" name="due" type="time" defaultValue="07:00" className="field" /></div>
+            <fieldset className="sm:col-span-2 flex flex-wrap gap-3">
+              <legend className="label">Days</legend>
+              {DAYS.map(([n, name]) => <label key={n} className="flex items-center gap-1"><input type="checkbox" name="day" value={n} defaultChecked className="h-4 w-4" /> {name}</label>)}
+            </fieldset>
+            {templates.length > 0 && (
+              <div className="sm:col-span-2"><label htmlFor="task-template" className="label">Form to fill in (optional)</label>
+                <select id="task-template" name="templateId" className="field" defaultValue=""><option value="">None</option>{templates.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></div>
+            )}
+            <div className="sm:col-span-2"><SubmitButton pendingText="Adding…">Add task</SubmitButton></div>
+          </form>
+          {templates.length === 0 && <p className="mt-2 text-sm text-slate-600">To attach a form, first publish a template of type “task” under Forms and templates.</p>}
+        </Card>
+      )}
+
+      <h2 className="mt-8 text-lg font-semibold">Schedules</h2>
+      {schedules.length === 0 ? <EmptyState title="No recurring tasks yet">Add one above and the tasks will be created for you.</EmptyState> : (
+        <div className="mt-3 space-y-3">
+          {schedules.map((s) => (
+            <Card key={s.id}>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div><p className="font-semibold">{s.title} {!s.active && <Badge tone="neutral">Paused</Badge>}</p><p className="text-sm text-slate-600">{when(s)}</p></div>
+                {canEdit && (
+                  <form action={setTaskScheduleActiveAction}>
+                    <input type="hidden" name="id" value={s.id} /><input type="hidden" name="active" value={s.active ? "false" : "true"} />
+                    <button className="btn btn-secondary">{s.active ? "Pause" : "Resume"}</button>
+                  </form>
+                )}
+              </div>
+            </Card>
+          ))}
+        </div>
+      )}
+
+      <h2 className="mt-8 text-lg font-semibold">Recent and upcoming tasks</h2>
+      {occurrences.length === 0 ? <p className="mt-2 text-slate-600">Nothing has been created yet. Tasks appear up to 12 hours before they start.</p> : (
+        <ul className="mt-3 divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white">
+          {occurrences.map((o) => (
+            <li key={o.id} className="flex flex-wrap items-center justify-between gap-3 p-3">
+              <div><p className="font-medium">{titleOf.get(o.schedule_id) ?? "Task"}</p>
+                <p className="text-sm text-slate-600">{formatInTimeZone(o.starts_at, tz)} to {formatInTimeZone(o.due_at, tz)}</p></div>
+              <div className="flex items-center gap-3">
+                <Badge tone={TONE[o.status] ?? "neutral"}>{LABEL[o.status] ?? o.status}</Badge>
+                {canEdit && o.status === "open" && (
+                  <details><summary className="cursor-pointer text-sm underline">Skip</summary>
+                    <form action={skipTaskOccurrenceAction} className="mt-2 flex items-end gap-2">
+                      <input type="hidden" name="id" value={o.id} />
+                      <div><label htmlFor={`skip-${o.id}`} className="label">Why?</label><input id={`skip-${o.id}`} name="reason" required minLength={3} maxLength={200} className="field" /></div>
+                      <SubmitButton pendingText="Saving…">Skip</SubmitButton>
+                    </form>
+                  </details>
+                )}
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  );
+}
