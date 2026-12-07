@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { logServerError } from "@/lib/log";
+import { createTaskSchema } from "@/lib/task-form";
 import { uuidSchema } from "@/lib/validators";
 
 const BACK = "/manage/tasks";
@@ -22,17 +23,10 @@ function fail(error: { message?: string }): never {
   return go("Something went wrong. Please try again.");
 }
 
-const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
 const days = (fd: FormData) => [...new Set(fd.getAll("day").map(Number).filter((n) => Number.isInteger(n) && n >= 1 && n <= 7))].sort();
-const optionalUuid = z.union([uuidSchema, z.literal("")]).transform((v) => (v === "" ? null : v));
-
-const createSchema = z.object({
-  facilityId: uuidSchema, title: z.string().trim().min(3).max(80), templateId: optionalUuid,
-  mode: z.enum(["shift", "time"]), shiftName: z.string().trim().max(40), start: z.union([time, z.literal("")]), due: z.union([time, z.literal("")]),
-});
 
 export async function createTaskScheduleAction(formData: FormData) {
-  const p = createSchema.safeParse(Object.fromEntries(formData));
+  const p = createTaskSchema.safeParse(Object.fromEntries(formData));
   if (!p.success) go("Give the task a name of 3 to 80 characters and choose when it repeats.");
   const d = days(formData);
   if (d.length === 0) go("Choose at least one day of the week.");
