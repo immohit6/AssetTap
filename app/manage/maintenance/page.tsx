@@ -5,6 +5,7 @@ import { Alert, Badge, Card, EmptyState, PageHeader, type Tone } from "@/compone
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getJobsContext } from "@/lib/auth";
+import { flagTitle } from "@/lib/inspection-flags";
 import { DUE_LABEL, dueStatus, sortPlans, type DueStatus, type PlanRow } from "@/lib/maintenance";
 import { formatInTimeZone } from "@/lib/time";
 import { createPlanAction, recordInspectionAction, redactNoteAction, setPlanActiveAction, setPlanPhotoRequiredAction, setPlanTemplateAction } from "../actions";
@@ -19,16 +20,18 @@ export default async function MaintenancePage({ searchParams }: { searchParams: 
   const { supabase, facility, can } = await getJobsContext();
   if (!can("view") && !can("manage_jobs")) redirect("/manage/jobs");
   const canEdit = can("manage_assets") || can("manage_jobs");
-  const [plansRes, assetsRes, recordsRes, templatesRes, runsRes] = await Promise.all([
+  const [plansRes, assetsRes, recordsRes, templatesRes, runsRes, flagsRes] = await Promise.all([
     supabase.from("maintenance_plans").select("id, asset_id, title, interval_days, checklist, block_collect, active, next_due_at, last_done_at, template_id, evidence_required").eq("facility_id", facility.id),
     supabase.from("assets").select("id, name, category, status").eq("facility_id", facility.id).neq("status", "retired").order("name").limit(500),
     supabase.from("maintenance_records").select("id, plan_id, asset_id, result, note, done_at").eq("facility_id", facility.id).order("done_at", { ascending: false }).limit(15),
     supabase.rpc("form_templates_list", { p_facility: facility.id }),
     supabase.rpc("inspection_runs_list", { p_facility: facility.id, p_limit: 15 }),
+    supabase.rpc("inspection_flags_list", { p_facility: facility.id, p_include_resolved: false }),
   ]);
+  const flags = (flagsRes.data ?? []) as { id: string; run_id: string; kind: string; detail: string; asset_name: string; plan_title: string; staff_name: string }[];
   const templates = ((templatesRes.data ?? []) as { id: string; name: string; kind: string; archived: boolean; published_version: number | null }[])
     .filter((t) => t.kind === "inspection" && !t.archived && t.published_version !== null);
-  const runs = (runsRes.data ?? []) as { id: string; finished_at: string; duration_seconds: number; outcome: string; plan_title: string; asset_name: string; staff_name: string; photos: number }[];
+  const runs = (runsRes.data ?? []) as { id: string; finished_at: string; duration_seconds: number; outcome: string; plan_title: string; asset_name: string; staff_name: string; photos: number; open_flags: number; verification: string | null }[];
   const assets = assetsRes.data ?? [];
   const nameOf = new Map(assets.map((a) => [a.id as string, String(a.name)]));
   const plans = sortPlans((plansRes.data ?? []) as PlanRow[]);
@@ -119,6 +122,20 @@ export default async function MaintenancePage({ searchParams }: { searchParams: 
         })}
       </div>
 
+      {flags.length > 0 && (
+        <Card title={`Needs a look (${flags.length})`} className="mt-6">
+          <p className="mb-3 text-sm text-slate-700">Staff inspections that looked unusual. These are prompts only: nothing was blocked and no one was marked down.</p>
+          <ul className="divide-y divide-slate-200">
+            {flags.map((fl) => (
+              <li key={fl.id} className="py-2 text-sm">
+                <Link className="underline" href={`/manage/maintenance/runs/${fl.run_id}`}><strong>{fl.asset_name}</strong>: {fl.plan_title}</Link>{" "}
+                · {fl.staff_name} · {flagTitle(fl.kind)}
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+
       {runs.length > 0 && (
         <Card title="Done by staff" className="mt-6">
           <p className="mb-3 text-sm text-slate-700">Inspections staff did from an item&apos;s QR label. Scanning the label is the proof they were at the item.</p>
@@ -126,7 +143,12 @@ export default async function MaintenancePage({ searchParams }: { searchParams: 
             {runs.map((r) => (
               <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
                 <span><Link className="underline" href={`/manage/maintenance/runs/${r.id}`}><strong>{r.asset_name}</strong></Link>: {r.plan_title} · {r.staff_name} · {formatInTimeZone(r.finished_at, facility.timezone)} · {r.duration_seconds < 60 ? `${r.duration_seconds}s` : `${Math.round(r.duration_seconds / 60)} min`}{r.photos > 0 ? ` · ${r.photos} ${r.photos === 1 ? "photo" : "photos"}` : ""}</span>
-                <Badge tone={r.outcome === "pass" ? "success" : "danger"}>{r.outcome === "pass" ? "Passed" : "Failed"}</Badge>
+                <span className="flex flex-wrap items-center gap-2">
+                  {r.open_flags > 0 && <Badge tone="warning">{r.open_flags} to review</Badge>}
+                  {r.verification === "verified" && <Badge tone="info">Verified</Badge>}
+                  {r.verification === "not_accepted" && <Badge tone="danger">Not accepted</Badge>}
+                  <Badge tone={r.outcome === "pass" ? "success" : "danger"}>{r.outcome === "pass" ? "Passed" : "Failed"}</Badge>
+                </span>
               </li>
             ))}
           </ul>

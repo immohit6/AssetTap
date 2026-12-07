@@ -45,6 +45,9 @@ export const OK_MESSAGES = {
   plan_template_set: "Staff can now do this inspection from the item's QR label, using the template.",
   plan_photo_on: "Staff must now add at least one photo to finish this inspection.",
   plan_photo_off: "Photos are now optional for this inspection.",
+  flag_resolved: "Review item resolved. Your note is kept with it.",
+  run_verified: "Inspection verified.",
+  run_not_accepted: "Recorded as not accepted. The item and the inspection are unchanged; raise a job if something needs fixing.",
   photo_kept: "The photo will be kept beyond 12 months.",
   photo_unkept: "The photo will be deleted when it is 12 months old.",
   plan_template_removed: "The template was removed from this inspection. Staff can no longer do it from the label.",
@@ -101,6 +104,10 @@ export const ERROR_MESSAGES = {
   plan_invalid: "That inspection could not be saved. Check the name, how often it repeats and the checklist (up to 20 items of up to 120 characters).",
   checklist_incomplete: "Tick every checklist item to pass, or record a fail.",
   plan_paused_error: "That inspection is paused. Resume it first.",
+  flag_note_invalid: "Write a short note (5 to 300 characters) saying what you found.",
+  flag_already_resolved: "That review item was already resolved.",
+  run_already_reviewed: "This inspection has already been reviewed.",
+  run_review_invalid: "That could not be saved. If you are not accepting it, say why (at least 5 characters).",
   photo_unavailable: "That photo is no longer available.",
   plan_template_invalid: "That template can't be used here. Choose a published inspection template for this facility. Templates also need to be part of your plan.",
   too_many_plans: "An item can have up to 10 active inspections.",
@@ -145,6 +152,9 @@ export function errorCodeFromDb(message: string | undefined): ErrorCode {
   if (/Invalid badge/i.test(message)) return "badge_invalid";
   if (/Tick every checklist item|Answer every checklist item|Choose pass or fail/i.test(message)) return "checklist_incomplete";
   if (/inspection is paused/i.test(message)) return "plan_paused_error";
+  if (/already resolved/i.test(message)) return "flag_already_resolved";
+  if (/already been reviewed/i.test(message)) return "run_already_reviewed";
+  if (/short note \(5 to 300|Say why it was not accepted|Choose verified|up to 300 characters/i.test(message)) return "flag_note_invalid";
   if (/photo is no longer available/i.test(message)) return "photo_unavailable";
   if (/inspection template|no published version|Templates are not part/i.test(message)) return "plan_template_invalid";
   if (/up to 10 active inspections/i.test(message)) return "too_many_plans";

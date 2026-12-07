@@ -463,6 +463,36 @@ export async function keepPhotoAction(formData: FormData) {
   backOk(back, keep ? "photo_kept" : "photo_unkept");
 }
 
+/** Resolve a review item (an inspection that looked unusual) with a note saying what the manager found. */
+export async function resolveFlagAction(formData: FormData) {
+  const flag = uuidSchema.safeParse(formData.get("flagId"));
+  const run = uuidSchema.safeParse(formData.get("runId"));
+  const note = z.string().trim().min(5).max(300).safeParse(formData.get("note"));
+  if (!flag.success || !run.success) backError("/manage/maintenance", "run_review_invalid");
+  const back = `/manage/maintenance/runs/${run.data!}`;
+  if (!note.success) backError(back, "flag_note_invalid");
+  const { supabase } = await getManagerContext();
+  const { error } = await supabase.rpc("inspection_flag_resolve", { p_flag: flag.data!, p_note: note.data! });
+  if (error) backError(back, errorCodeFromDb(error.message));
+  revalidatePath("/manage", "layout");
+  backOk(back, "flag_resolved");
+}
+
+/** A supervisor verifies a finished staff inspection, or records that it was not accepted (with a reason). Changes nothing else. */
+export async function verifyRunAction(formData: FormData) {
+  const run = uuidSchema.safeParse(formData.get("runId"));
+  const decision = z.enum(["verified", "not_accepted"]).safeParse(formData.get("decision"));
+  if (!run.success || !decision.success) backError("/manage/maintenance", "run_review_invalid");
+  const back = `/manage/maintenance/runs/${run.data!}`;
+  const note = String(formData.get("note") ?? "").trim().slice(0, 300) || null;
+  if (decision.data === "not_accepted" && (note ?? "").length < 5) backError(back, "run_review_invalid");
+  const { supabase } = await getManagerContext();
+  const { error } = await supabase.rpc("inspection_verify", { p_run: run.data!, p_decision: decision.data, p_note: note });
+  if (error) backError(back, errorCodeFromDb(error.message));
+  revalidatePath("/manage", "layout");
+  backOk(back, decision.data === "verified" ? "run_verified" : "run_not_accepted");
+}
+
 // -------------------------------------------------------------- facilities
 
 /** Chooses the facility to work in. The id is checked against what row level security lets this person see before it is remembered. */
