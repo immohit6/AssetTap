@@ -121,3 +121,19 @@ export function asDefinition(v: unknown): Definition {
   if (v && typeof v === "object" && Array.isArray((v as { fields?: unknown }).fields)) return v as Definition;
   return { fields: [] };
 }
+
+/** Which fields are showing for the answers so far (the same rule as the database: a field shows only if an earlier answer matches). */
+export function visibleFields(def: Definition, answers: Record<string, string | boolean | number | string[]>): Field[] {
+  const shown = new Set<string>();
+  const out: Field[] = [];
+  for (const f of def.fields) {
+    if (f.show_if) {
+      const v = answers[f.show_if.field];
+      const ok = shown.has(f.show_if.field) && v !== undefined && (v === f.show_if.equals || (Array.isArray(v) && v.includes(f.show_if.equals as string)));
+      if (!ok) continue;
+    }
+    shown.add(f.key);
+    out.push(f);
+  }
+  return out;
+}

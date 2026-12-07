@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 import { getJobsContext } from "@/lib/auth";
 import { DUE_LABEL, dueStatus, sortPlans, type DueStatus, type PlanRow } from "@/lib/maintenance";
 import { formatInTimeZone } from "@/lib/time";
-import { createPlanAction, recordInspectionAction, redactNoteAction, setPlanActiveAction } from "../actions";
+import { createPlanAction, recordInspectionAction, redactNoteAction, setPlanActiveAction, setPlanTemplateAction } from "../actions";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Inspections" };
@@ -18,11 +18,16 @@ export default async function MaintenancePage({ searchParams }: { searchParams: 
   const { supabase, facility, can } = await getJobsContext();
   if (!can("view") && !can("manage_jobs")) redirect("/manage/jobs");
   const canEdit = can("manage_assets") || can("manage_jobs");
-  const [plansRes, assetsRes, recordsRes] = await Promise.all([
-    supabase.from("maintenance_plans").select("id, asset_id, title, interval_days, checklist, block_collect, active, next_due_at, last_done_at").eq("facility_id", facility.id),
+  const [plansRes, assetsRes, recordsRes, templatesRes, runsRes] = await Promise.all([
+    supabase.from("maintenance_plans").select("id, asset_id, title, interval_days, checklist, block_collect, active, next_due_at, last_done_at, template_id").eq("facility_id", facility.id),
     supabase.from("assets").select("id, name, category, status").eq("facility_id", facility.id).neq("status", "retired").order("name").limit(500),
     supabase.from("maintenance_records").select("id, plan_id, asset_id, result, note, done_at").eq("facility_id", facility.id).order("done_at", { ascending: false }).limit(15),
+    supabase.rpc("form_templates_list", { p_facility: facility.id }),
+    supabase.rpc("inspection_runs_list", { p_facility: facility.id, p_limit: 15 }),
   ]);
+  const templates = ((templatesRes.data ?? []) as { id: string; name: string; kind: string; archived: boolean; published_version: number | null }[])
+    .filter((t) => t.kind === "inspection" && !t.archived && t.published_version !== null);
+  const runs = (runsRes.data ?? []) as { id: string; finished_at: string; duration_seconds: number; outcome: string; plan_title: string; asset_name: string; staff_name: string }[];
   const assets = assetsRes.data ?? [];
   const nameOf = new Map(assets.map((a) => [a.id as string, String(a.name)]));
   const plans = sortPlans((plansRes.data ?? []) as PlanRow[]);
@@ -88,12 +93,37 @@ export default async function MaintenancePage({ searchParams }: { searchParams: 
                     <input type="hidden" name="active" value={p.active ? "false" : "true"} />
                     <button className="btn btn-secondary">{p.active ? "Pause" : "Resume"}</button>
                   </form>
+                  {templates.length > 0 && (
+                    <form action={setPlanTemplateAction} className="flex flex-wrap items-end gap-2">
+                      <input type="hidden" name="planId" value={p.id} />
+                      <div><label htmlFor={`tpl-${p.id}`} className="label">Staff form (template)</label>
+                        <select id={`tpl-${p.id}`} name="templateId" defaultValue={p.template_id ?? ""} className="field">
+                          <option value="">None: managers record it</option>
+                          {templates.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+                        </select></div>
+                      <SubmitButton pendingText="Saving…">Save</SubmitButton>
+                    </form>
+                  )}
                 </div>
               )}
             </Card>
           );
         })}
       </div>
+
+      {runs.length > 0 && (
+        <Card title="Done by staff" className="mt-6">
+          <p className="mb-3 text-sm text-slate-700">Inspections staff did from an item&apos;s QR label. Scanning the label is the proof they were at the item.</p>
+          <ul className="divide-y divide-slate-200">
+            {runs.map((r) => (
+              <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
+                <span><strong>{r.asset_name}</strong>: {r.plan_title} · {r.staff_name} · {formatInTimeZone(r.finished_at, facility.timezone)} · {r.duration_seconds < 60 ? `${r.duration_seconds}s` : `${Math.round(r.duration_seconds / 60)} min`}</span>
+                <Badge tone={r.outcome === "pass" ? "success" : "danger"}>{r.outcome === "pass" ? "Passed" : "Failed"}</Badge>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
 
       {canEdit && (
         <Card title="Add an inspection" className="mt-6">

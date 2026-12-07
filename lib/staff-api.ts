@@ -172,3 +172,48 @@ export async function completePinSetup(input: { facilityId: string; orgId: strin
     return GENERIC;
   }
 }
+
+export interface InspectionPlanInfo { plan_id: string; title: string; due_at: string; overdue: boolean }
+
+/** Before any sign-in: the inspections with a template for this item (titles and due dates only). Empty on any error. */
+export async function inspectionPlansForAsset(qrToken: string): Promise<InspectionPlanInfo[]> {
+  try {
+    const { data, error } = await adminClient().rpc("inspection_plans_for_asset", { p_qr_token: qrToken });
+    if (error || !Array.isArray(data)) return [];
+    return data as InspectionPlanInfo[];
+  } catch (e) {
+    logServerError("inspection_plans_failed", e);
+    return [];
+  }
+}
+
+export interface InspectionStartResult { ok: boolean; code?: string; message?: string; run_token?: string; plan_title?: string; asset_name?: string; staff_name?: string; definition?: unknown; expires_at?: string }
+
+/** Staff start an inspection: label + Employee ID + PIN, the same sign-in counters as collecting. The PIN is hashed here with the server-only pepper. */
+export async function startInspection(input: { orgId: string; qrToken: string; employeeRef: string; pin: string; planId: string }): Promise<InspectionStartResult> {
+  try {
+    const { data, error } = await adminClient().rpc("inspection_start", {
+      p_qr_token: input.qrToken, p_employee_ref: input.employeeRef,
+      p_pin_hash: hashSignIn(serverEnv().PIN_PEPPER, input.orgId, input.employeeRef, input.pin),
+      p_source_key: await requestSourceKey(), p_plan_id: input.planId,
+    });
+    if (error || !data) { logServerError("inspection_start_failed", error); return GENERIC; }
+    return data as InspectionStartResult;
+  } catch (e) {
+    logServerError("inspection_start_threw", e);
+    return GENERIC;
+  }
+}
+
+export interface InspectionFinishResult { ok: boolean; code?: string; message?: string; outcome?: "pass" | "fail"; already?: boolean }
+
+export async function finishInspection(input: { runToken: string; answers: Record<string, unknown>; outcome: "pass" | "fail"; note?: string }): Promise<InspectionFinishResult> {
+  try {
+    const { data, error } = await adminClient().rpc("inspection_finish", { p_run_token: input.runToken, p_answers: input.answers, p_outcome: input.outcome, p_note: input.note ?? null });
+    if (error || !data) { logServerError("inspection_finish_failed", error); return GENERIC; }
+    return data as InspectionFinishResult;
+  } catch (e) {
+    logServerError("inspection_finish_threw", e);
+    return GENERIC;
+  }
+}

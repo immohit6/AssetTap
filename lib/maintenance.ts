@@ -24,7 +24,7 @@ export const DUE_LABEL: Record<DueStatus, string> = { overdue: "Overdue", soon: 
 
 export interface PlanRow {
   id: string; asset_id: string; title: string; interval_days: number; checklist: string[]; block_collect: boolean;
-  active: boolean; next_due_at: string; last_done_at: string | null;
+  active: boolean; next_due_at: string; last_done_at: string | null; template_id?: string | null;
 }
 
 /** Most urgent first: overdue (oldest due first), then due soon, then on schedule, then paused. */

@@ -423,6 +423,20 @@ export async function setPlanActiveAction(formData: FormData) {
   backOk("/manage/maintenance", active ? "plan_resumed" : "plan_paused");
 }
 
+/** Link an inspection to a published inspection template (or remove the link). The database checks the template, the plan and the facility's plan. */
+export async function setPlanTemplateAction(formData: FormData) {
+  const plan = uuidSchema.safeParse(formData.get("planId"));
+  if (!plan.success) backError("/manage/maintenance", "plan_invalid");
+  const raw = String(formData.get("templateId") ?? "");
+  const template = raw === "" ? null : uuidSchema.safeParse(raw);
+  if (template && !template.success) backError("/manage/maintenance", "plan_template_invalid");
+  const { supabase } = await getManagerContext();
+  const { error } = await supabase.rpc("set_maintenance_plan_template", { p_plan_id: plan.data!, p_template: template ? template.data! : null });
+  if (error) backError("/manage/maintenance", errorCodeFromDb(error.message));
+  revalidatePath("/manage", "layout");
+  backOk("/manage/maintenance", template ? "plan_template_set" : "plan_template_removed");
+}
+
 // -------------------------------------------------------------- facilities
 
 /** Chooses the facility to work in. The id is checked against what row level security lets this person see before it is remembered. */

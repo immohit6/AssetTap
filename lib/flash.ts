@@ -42,6 +42,8 @@ export const OK_MESSAGES = {
   note_removed: "The note was removed. The record of what happened stays.",
   plan_paused: "Inspection plan paused. It will not be due or send alerts until you resume it.",
   plan_resumed: "Inspection plan resumed.",
+  plan_template_set: "Staff can now do this inspection from the item's QR label, using the template.",
+  plan_template_removed: "The template was removed from this inspection. Staff can no longer do it from the label.",
   alerts_saved: "Alert settings saved.",
   prefs_saved: "Your email choices were saved.",
   rules_saved: "Saved. New collections use these rules; equipment already out keeps its due time.",
@@ -95,6 +97,7 @@ export const ERROR_MESSAGES = {
   plan_invalid: "That inspection could not be saved. Check the name, how often it repeats and the checklist (up to 20 items of up to 120 characters).",
   checklist_incomplete: "Tick every checklist item to pass, or record a fail.",
   plan_paused_error: "That inspection is paused. Resume it first.",
+  plan_template_invalid: "That template can't be used here. Choose a published inspection template for this facility. Templates also need to be part of your plan.",
   too_many_plans: "An item can have up to 10 active inspections.",
   deactivate_first: "Deactivate this person first, then remove their details.",
   badge_invalid: "That doesn't look like a badge number. Tap the badge on the reader, or type the number printed on it (letters A-F and digits only).",
@@ -137,6 +140,7 @@ export function errorCodeFromDb(message: string | undefined): ErrorCode {
   if (/Invalid badge/i.test(message)) return "badge_invalid";
   if (/Tick every checklist item|Answer every checklist item|Choose pass or fail/i.test(message)) return "checklist_incomplete";
   if (/inspection is paused/i.test(message)) return "plan_paused_error";
+  if (/inspection template|no published version|Templates are not part/i.test(message)) return "plan_template_invalid";
   if (/up to 10 active inspections/i.test(message)) return "too_many_plans";
   if (/Give the inspection a name|Repeat every|checklist can have|Checklist items|cannot have inspections/i.test(message)) return "plan_invalid";
   if (/no longer open|assigned to someone else|already finished/i.test(message)) return "job_unavailable";
