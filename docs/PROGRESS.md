@@ -195,3 +195,5 @@ Applied to `assettap-staging` (migration 20270106000200, via the Supabase API, c
 - Not yet verified in a browser on staging; production untouched.
 - Owner actions: choose the plan split by unticking boxes at `/platform/plans`; production migration and merge need the owner's approval (in order after earlier PRs).
 - Browser-checked locally against the staging database (e2e/staging-gating.mjs): an Essential facility sees the upgrade notice on quarantine and the operations report and axe finds no problems; tasks still work; a temporary grant unlocked quarantine. Staging data restored afterwards.
+
+- 8 Dec: starting split corrected so the website no longer shows every feature on every plan; "Included in every plan" bar added to /platform/plans (D-075, migration 20270108000200, staging only). Tests: 1369 passed.

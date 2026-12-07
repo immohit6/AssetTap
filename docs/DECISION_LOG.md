@@ -386,3 +386,10 @@ The plan-change preview and the recorded change history now price the "from" sid
 - Never gated: collecting and returning, releasing from quarantine, pausing a schedule, clearing a warranty date, setting a plan back to "inspection". People can always get out of a locked state.
 - New owner page `/platform/grants` ("Extra access"): give one facility a feature or extra items until a date, with a reason (5 to 300 characters), end early, list of active grants. Needs a fresh authenticator code; every grant is recorded; it switches itself off at the end date (up to 400 days).
 - Not gated (already live, owner decision): inspections, form templates, dock. The public plan catalogue lists the five new features on every plan until the owner unticks them.
+
+## D-075 (8 Dec 2026): honest starting split and an "Included in every plan" bar (migration 20270108000200)
+- **Owner request:** the website must not promise everything on every plan; the owner wants one place to set what every plan gets, shown on the website, with a self-subscriber getting what they were shown, and the owner free to change things when setting up a customer.
+- **Corrects D-074:** the five new features no longer start on every plan. Starting split: Essential = recurring tasks only; Professional = + quarantine and operations report; Business and Enterprise = all five; pilot keeps everything. (That migration had only run on staging.) The owner can change any of it.
+- New bar at the top of `/platform/plans`: tick what every public plan gets. It writes the same plan lists the website reads, so website and entitlements cannot disagree. Needs a fresh authenticator code and a reason; unticking is refused while customers are on a plan that has the feature.
+- Existing rule kept: a feature cannot be taken off a plan customers are on, so a customer never loses what they were shown when they subscribed. Features added to a plan do reach existing customers on it.
+- Per-customer changes at setup stay as they were: give the customer a private custom plan, or a time-limited grant on `/platform/grants`.

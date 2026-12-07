@@ -31,6 +31,8 @@ beforeAll(async () => {
   await db.query(`insert into public.platform_admins (user_id) values ($1)`, [OP]);
   await db.query(`insert into auth.mfa_factors (user_id, status) values ($1, 'verified')`, [OP]);
   kiosk = await makeKiosk(db, f.a);
+  // These tests start from "every new feature on Essential" (the first migration's state); the shipped default split is tested in plan-defaults.test.ts.
+  await db.query(`insert into public.plan_features (plan_key, feature_key) select 'starter', key from public.features where key in ('recurring_tasks','quarantine','service_calibration','operations_report','all_facilities_report') on conflict do nothing`);
   await setPlan(f.a.facilityId, "starter");   // organisation A is now on Essential; B stays on the free pilot
 });
 afterAll(async () => { await db.close(); });

@@ -48,8 +48,8 @@ describe("what the migration sets up (nothing changes for customers)", () => {
   });
   it("keeps who has what: the three public plans gain only the two new available features, the pilot plan also gets the pilot ones", async () => {
     const on = async (plan: string) => (await db.query<Row>(`select feature_key from public.plan_features where plan_key = $1 order by feature_key`, [plan])).rows.map((r) => r.feature_key);
-    // the five Stage 5 to 8 features (migration 20270108000100) are on every plan until the owner unticks them
-    expect(await on("starter")).toEqual(["all_facilities_report", "equipment_exchange", "equipment_history", "fault_reporting", "kiosk_mode", "manager_dashboard", "operations_report", "qr_collect_return", "quarantine", "recurring_tasks", "service_calibration", "shift_handover", "standard_support"]);
+    // the five Stage 5 to 8 features start on every plan (20270108000100); 20270108000200 then narrows them: Essential keeps recurring tasks only
+    expect(await on("starter")).toEqual(["equipment_exchange", "equipment_history", "fault_reporting", "kiosk_mode", "manager_dashboard", "qr_collect_return", "recurring_tasks", "shift_handover", "standard_support"]);
     expect(await on("pilot")).toEqual(expect.arrayContaining(["dock_allocation", "inspections", "advanced_analytics"]));
     for (const plan of ["starter", "professional", "business"]) expect(await on(plan)).not.toContain("dock_allocation");
   });
