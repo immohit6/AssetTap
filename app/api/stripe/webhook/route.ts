@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { serverEnv } from "@/lib/env";
 import { logServerError } from "@/lib/log";
 import { adminClient } from "@/lib/supabase/admin";
-import { parseEnvelope, subscriptionPriceId, toBillingNotice, toBillingUpdate, toPromotionRedemption } from "@/lib/billing/events";
+import { parseEnvelope, subscriptionPriceId, toBillingNotice, toBillingPayment, toBillingUpdate, toPromotionRedemption } from "@/lib/billing/events";
 import { verifyStripeSignature } from "@/lib/billing/webhook";
 import { planForStripePrice } from "@/lib/billing/pricing";
 import { sendOwnerNoticesNow } from "@/lib/notifications/owner-notices";
@@ -44,6 +44,18 @@ export async function POST(request: NextRequest) {
         logServerError("stripe_webhook_redemption_failed", redeemError);
         // A refusal written by the database itself (unknown promotion, another customer's offer) will never succeed on retry; anything else might.
         if (redeemError.code !== "P0001") return NextResponse.json({ ok: false }, { status: 500 });
+      }
+    }
+    // A paid invoice, a failed payment or a refund goes in the money record for the revenue view. Idempotent; a database failure makes Stripe retry.
+    const payment = toBillingPayment(env.data);
+    if (payment) {
+      const { error: payError } = await adminClient().rpc("record_billing_payment", {
+        p_event_id: payment.eventId, p_kind: payment.kind, p_org: payment.orgId, p_customer: payment.customer, p_amount: payment.amountCents,
+        p_currency: payment.currency, p_ref: payment.ref, p_livemode: payment.livemode, p_occurred: payment.occurredAt.toISOString(),
+      });
+      if (payError) {
+        logServerError("stripe_webhook_payment_failed", payError);
+        if (payError.code !== "P0001") return NextResponse.json({ ok: false }, { status: 500 });
       }
     }
     const { data, error } = await adminClient().rpc("record_billing_notice", { p_event_id: notice.eventId, p_type: notice.type, p_org: notice.orgId });

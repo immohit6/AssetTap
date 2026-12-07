@@ -77,6 +77,35 @@ describe("stripe webhook route", () => {
       expect(rpc.mock.calls.map((c) => c[0])).not.toContain("stamp_plan_version");
     });
   });
+  describe("money events for the revenue view", () => {
+    const money = (type: string, object: Record<string, unknown>) => event({ id: "evt_m1", type, data: { object } });
+    const paid = { id: "in_abc123", amount_paid: 2189, amount_due: 2189, currency: "aud", customer: "cus_1", parent: { subscription_details: { metadata: { org_id: ORG } } } };
+    it("records a paid invoice, a failed payment and a refund, then keeps the usual notice", async () => {
+      rpc.mockResolvedValue({ data: "recorded", error: null });
+      await call(make(money("invoice.payment_succeeded", paid)));
+      await call(make(money("invoice.payment_failed", paid)));
+      await call(make(money("charge.refunded", { id: "ch_abc123", amount_refunded: 500, currency: "aud", customer: "cus_1" })));
+      const calls = rpc.mock.calls.filter((c) => c[0] === "record_billing_payment").map((c) => c[1]);
+      expect(calls).toHaveLength(3);
+      expect(calls[0]).toMatchObject({ p_kind: "payment", p_org: ORG, p_amount: 2189, p_ref: "in_abc123", p_currency: "aud", p_livemode: false });
+      expect(calls[1]).toMatchObject({ p_kind: "failed", p_amount: 2189 });
+      expect(calls[2]).toMatchObject({ p_kind: "refund", p_org: null, p_customer: "cus_1", p_amount: 500, p_ref: "ch_abc123" });
+      expect(rpc.mock.calls.filter((c) => c[0] === "record_billing_notice")).toHaveLength(3);
+    });
+    it("ignores events with a bad amount, currency or id", async () => {
+      rpc.mockResolvedValue({ data: "recorded", error: null });
+      for (const bad of [{ ...paid, amount_paid: -5 }, { ...paid, amount_paid: 1.5 }, { ...paid, amount_paid: "10" }, { ...paid, currency: "dollars" }, { ...paid, id: "x_1" }])
+        await call(make(money("invoice.payment_succeeded", bad)));
+      expect(rpc.mock.calls.map((c) => c[0])).not.toContain("record_billing_payment");
+    });
+    it("asks Stripe to retry when the database fails, but not on a refusal from the database itself", async () => {
+      rpc.mockImplementation(async (fn: string) => (fn === "record_billing_payment" ? { data: null, error: { message: "boom", code: "57P01" } } : { data: "recorded", error: null }));
+      expect((await call(make(money("invoice.payment_succeeded", paid)))).status).toBe(500);
+      rpc.mockImplementation(async (fn: string) => (fn === "record_billing_payment" ? { data: null, error: { message: "Bad amount", code: "P0001" } } : { data: "recorded", error: null }));
+      expect((await call(make(money("invoice.payment_succeeded", paid)))).status).toBe(200);
+    });
+  });
+
   describe("promotion redemptions from a completed checkout", () => {
     const PROMO = "99999999-2222-4333-8444-555555555555";
     const session = (over: Record<string, unknown> = {}) => event({ type: "checkout.session.completed", data: { object: { id: "cs_test_abc123", payment_status: "paid", metadata: { org_id: ORG, promotion_id: PROMO }, client_reference_id: ORG, ...over } } });

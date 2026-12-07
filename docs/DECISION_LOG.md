@@ -250,3 +250,11 @@ The plan-change preview and the recorded change history now price the "from" sid
 3. **Never the settings fallback.** The move uses the database price of the target version only. The settings fallback is the old version-1 price and would silently move nobody. If the target has no Stripe price in this mode the move is refused.
 4. **Known gap:** the audit entry says the move was requested; if Stripe then refuses, there is no separate "failed" entry (the server log has it, and the customer stays on the list).
 5. Allowances already follow the plan's published version for everyone (only price is grandfathered), so a move changes price only.
+
+## D-058 (7 Dec 2026): money record and revenue view (migration 20270101000500)
+1. **An append-only money record** (`billing_payments`) holds paid invoices, failed payments and refunds taken from Stripe's webhook. Never updated or deleted by any role (privileges plus triggers). No foreign key: the record outlives a deleted customer. Test and live money are stored side by side and never mixed in a view.
+2. **Only our own customers.** A paid or failed invoice needs our organisation id from the metadata we set. A refund names no organisation, so it is matched through the Stripe customer; anything else on the Stripe account is ignored (`not_ours`).
+3. **Refunds are totals.** Stripe reports the running total refunded on a charge. We store only the new part, so repeated, replayed or out-of-order events never double count.
+4. **Webhook behaviour:** idempotent on the event id; a database failure returns 500 so Stripe retries; a refusal written by the database itself (code P0001) does not.
+5. **Revenue page** (`/platform/revenue`, platform owner only, each look audited): collected, refunded and failed this month (Sydney time) and over 30 days, and recent entries. Money includes GST. Monthly recurring revenue is before GST, uses each customer's own price version times their facilities, and ignores promotions.
+6. **Known gaps:** disputes are noticed but not recorded as money; a refund of a one-off setup fee counts as a refund like any other; no per-customer invoice list or CSV export yet.

@@ -128,3 +128,27 @@ export function toPromotionRedemption(event: StripeEventEnvelope): PromotionRede
   if (typeof sessionId !== "string" || !/^cs_[A-Za-z0-9_]{4,200}$/.test(sessionId)) return null;
   return { promotionId: promotionId.toLowerCase(), orgId: orgId.toLowerCase(), sessionId };
 }
+
+export interface BillingPayment {
+  eventId: string; kind: "payment" | "failed" | "refund"; orgId: string | null; customer: string | null;
+  amountCents: number; currency: string; ref: string; livemode: boolean; occurredAt: Date;
+}
+
+/**
+ * Money events worth keeping for the revenue view: a paid invoice, a failed payment, a refund. Amounts and ids are checked here; the
+ * database decides whether the customer is ours (a refund names no organisation, so it is matched through the Stripe customer).
+ * For a refund the amount is the TOTAL refunded so far on the charge, which is what Stripe reports; the database stores the new part.
+ */
+export function toBillingPayment(event: StripeEventEnvelope): BillingPayment | null {
+  const o = event.data.object as Record<string, unknown>;
+  const kind = event.type === "invoice.payment_succeeded" ? "payment" : event.type === "invoice.payment_failed" ? "failed" : event.type === "charge.refunded" ? "refund" : null;
+  if (!kind) return null;
+  const amount = kind === "payment" ? o.amount_paid : kind === "failed" ? o.amount_due : o.amount_refunded;
+  const ref = o.id, currency = o.currency;
+  if (typeof amount !== "number" || !Number.isInteger(amount) || amount < 0 || amount > 100_000_000) return null;
+  if (typeof currency !== "string" || !/^[a-z]{3}$/i.test(currency)) return null;
+  if (typeof ref !== "string" || !/^(in|ch)_[A-Za-z0-9_]{4,200}$/.test(ref)) return null;
+  const customer = typeof o.customer === "string" && o.customer.length <= 200 ? o.customer : null;
+  const notice = toBillingNotice(event);
+  return { eventId: event.id, kind, orgId: notice?.orgId ?? null, customer, amountCents: amount, currency: currency.toLowerCase(), ref, livemode: event.livemode, occurredAt: new Date(event.created * 1000) };
+}
