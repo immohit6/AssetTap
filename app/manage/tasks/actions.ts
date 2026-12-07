@@ -9,7 +9,7 @@ import { uuidSchema } from "@/lib/validators";
 const BACK = "/manage/tasks";
 const KNOWN = [
   /Give the task a name/, /Choose one of this facility/, /A shift task takes/, /Give a start time/, /A timed task does not/, /Choose how often/,
-  /Choose at least one day/, /not part of this facility/, /Choose a task template/, /no published version/, /up to 50 active/, /Say why in/, /no longer open/,
+  /Choose at least one day/, /not part of this facility/, /Choose a task template/, /no published version/, /up to 50 active/, /Say why in/, /heads-up time/, /no longer open/,
 ];
 function go(error?: string, ok?: string): never {
   redirect(error ? `${BACK}?error=${encodeURIComponent(error)}` : ok ? `${BACK}?ok=${encodeURIComponent(ok)}` : BACK);
@@ -61,4 +61,13 @@ export async function skipTaskOccurrenceAction(formData: FormData) {
   const { error } = await supabase.rpc("skip_task_occurrence", { p_occurrence_id: p.data.id, p_reason: p.data.reason });
   if (error) fail(error);
   go(undefined, "That task is skipped and the reason is recorded.");
+}
+
+export async function setTaskAlertsAction(formData: FormData) {
+  const p = z.object({ id: uuidSchema, remind: z.union([z.literal(""), z.coerce.number().int().min(5).max(480)]), missed: z.string().optional() }).safeParse(Object.fromEntries(formData));
+  if (!p.success) go("The heads-up time must be between 5 minutes and 8 hours.");
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_task_schedule_alerts", { p_id: p.data.id, p_remind_minutes: p.data.remind === "" ? null : p.data.remind, p_alert_missed: p.data.missed === "on" });
+  if (error) fail(error);
+  go(undefined, "Alert settings saved.");
 }

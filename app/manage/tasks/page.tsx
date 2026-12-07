@@ -4,7 +4,7 @@ import { SubmitButton } from "@/components/SubmitButton";
 import { Alert, Badge, Card, EmptyState, PageHeader, type Tone } from "@/components/ui";
 import { getJobsContext } from "@/lib/auth";
 import { formatInTimeZone } from "@/lib/time";
-import { createTaskScheduleAction, setTaskScheduleActiveAction, skipTaskOccurrenceAction } from "./actions";
+import { createTaskScheduleAction, setTaskAlertsAction, setTaskScheduleActiveAction, skipTaskOccurrenceAction } from "./actions";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Recurring tasks" };
@@ -13,7 +13,8 @@ const DAYS = [[1, "Mon"], [2, "Tue"], [3, "Wed"], [4, "Thu"], [5, "Fri"], [6, "S
 const TONE: Record<string, Tone> = { open: "info", done: "success", skipped: "neutral", missed: "danger" };
 const LABEL: Record<string, string> = { open: "Open", done: "Done", skipped: "Skipped", missed: "Missed" };
 
-type Schedule = { id: string; title: string; mode: string; shift_name: string | null; start_time: string | null; due_time: string | null; days_of_week: number[]; active: boolean; template_id: string | null };
+type Schedule = { id: string; title: string; mode: string; shift_name: string | null; start_time: string | null; due_time: string | null; days_of_week: number[]; active: boolean; template_id: string | null; remind_minutes: number | null; alert_missed: boolean };
+type Completion = { occurrence_id: string; staff_id: string; late: boolean; completed_at: string };
 type Occurrence = { id: string; schedule_id: string; starts_at: string; due_at: string; status: string };
 
 function when(s: Schedule) {
@@ -26,12 +27,16 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
   const { supabase, facility, can } = await getJobsContext();
   if (!can("view") && !can("manage_jobs")) redirect("/manage/jobs");
   const canEdit = can("manage_assets") || can("manage_jobs");
-  const [schedRes, occRes, shiftRes, tplRes] = await Promise.all([
-    supabase.from("task_schedules").select("id, title, mode, shift_name, start_time, due_time, days_of_week, active, template_id").eq("facility_id", facility.id).order("title").limit(100),
+  const [schedRes, occRes, shiftRes, tplRes, compRes, staffRes] = await Promise.all([
+    supabase.from("task_schedules").select("id, title, mode, shift_name, start_time, due_time, days_of_week, active, template_id, remind_minutes, alert_missed").eq("facility_id", facility.id).order("title").limit(100),
     supabase.from("task_occurrences").select("id, schedule_id, starts_at, due_at, status").eq("facility_id", facility.id).order("due_at", { ascending: false }).limit(60),
     supabase.from("shifts").select("name").eq("facility_id", facility.id).order("starts_at"),
     supabase.rpc("form_templates_list", { p_facility: facility.id }),
+    supabase.from("task_completions").select("occurrence_id, staff_id, late, completed_at").eq("facility_id", facility.id).order("completed_at", { ascending: false }).limit(60),
+    supabase.from("staff").select("id, display_name").eq("facility_id", facility.id).limit(1000),
   ]);
+  const doneBy = new Map(((compRes.data ?? []) as Completion[]).map((c) => [c.occurrence_id, c]));
+  const names = new Map(((staffRes.data ?? []) as { id: string; display_name: string }[]).map((x) => [x.id, x.display_name]));
   const schedules = (schedRes.data ?? []) as Schedule[];
   const occurrences = (occRes.data ?? []) as Occurrence[];
   const shifts = ((shiftRes.data ?? []) as { name: string }[]).map((s) => s.name);
@@ -40,7 +45,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
   const tz = facility.timezone;
   return (
     <>
-      <PageHeader title="Recurring tasks" intro={`Jobs that repeat, such as cleaning or checking, for ${facility.name}. Each one is created automatically on its schedule, using shift times and your facility's time zone. Staff doing and claiming tasks comes next.`} />
+      <PageHeader title="Recurring tasks" intro={`Jobs that repeat, such as cleaning or checking, for ${facility.name}. Each one is created automatically on its schedule, using shift times and your facility's time zone. Staff do them from the shared tablet or an item's QR label. Alerts go to managers by e-mail, only for tasks where you switch them on.`} />
       {sp.ok && <Alert tone="success">{sp.ok}</Alert>}
       {sp.error && <Alert tone="danger">{sp.error}</Alert>}
       {(schedRes.error || occRes.error) && <Alert tone="danger">The tasks could not be loaded. Please refresh.</Alert>}
@@ -91,6 +96,15 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
                   </form>
                 )}
               </div>
+              {canEdit && (
+                <form action={setTaskAlertsAction} className="mt-3 flex flex-wrap items-end gap-3 border-t border-slate-200 pt-3">
+                  <input type="hidden" name="id" value={s.id} />
+                  <div><label htmlFor={`remind-${s.id}`} className="label">Heads-up if not started, minutes before due</label>
+                    <input id={`remind-${s.id}`} name="remind" type="number" min={5} max={480} defaultValue={s.remind_minutes ?? ""} placeholder="Off" className="field w-28" /></div>
+                  <label className="flex items-center gap-2"><input type="checkbox" name="missed" defaultChecked={s.alert_missed} className="h-4 w-4" /> E-mail me when it is missed</label>
+                  <SubmitButton pendingText="Saving…">Save alerts</SubmitButton>
+                </form>
+              )}
             </Card>
           ))}
         </div>
@@ -102,7 +116,8 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
           {occurrences.map((o) => (
             <li key={o.id} className="flex flex-wrap items-center justify-between gap-3 p-3">
               <div><p className="font-medium">{titleOf.get(o.schedule_id) ?? "Task"}</p>
-                <p className="text-sm text-slate-600">{formatInTimeZone(o.starts_at, tz)} to {formatInTimeZone(o.due_at, tz)}</p></div>
+                <p className="text-sm text-slate-600">{formatInTimeZone(o.starts_at, tz)} to {formatInTimeZone(o.due_at, tz)}</p>
+                {doneBy.get(o.id) && <p className="text-sm text-slate-600">Done by {names.get(doneBy.get(o.id)!.staff_id) ?? "a staff member"} at {formatInTimeZone(doneBy.get(o.id)!.completed_at, tz)}{doneBy.get(o.id)!.late ? " (late)" : ""}</p>}</div>
               <div className="flex items-center gap-3">
                 <Badge tone={TONE[o.status] ?? "neutral"}>{LABEL[o.status] ?? o.status}</Badge>
                 {canEdit && o.status === "open" && (

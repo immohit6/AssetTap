@@ -3,7 +3,7 @@ import { serverEnv } from "@/lib/env";
 import { verifyBearer } from "@/lib/job-auth";
 import { logServerError } from "@/lib/log";
 import { drainOutbox } from "@/lib/notifications/drain";
-import { autoFlagMissing, dbOutbox, purgeOldNotifications, purgeOldPinAttempts, sweepAlerts, sweepHandovers, sweepJobs, sweepReservations } from "@/lib/notifications/db-outbox";
+import { autoFlagMissing, dbOutbox, purgeOldNotifications, purgeOldPinAttempts, sweepAlerts, sweepHandovers, sweepJobs, sweepReservations, sweepTasks } from "@/lib/notifications/db-outbox";
 import { adminClient } from "@/lib/supabase/admin";
 import { purgeEvidence } from "@/lib/evidence-storage";
 import { configuredSender } from "@/lib/notifications/sender";
@@ -26,7 +26,7 @@ async function run(request: NextRequest) {
     const { data: versionsActivated, error: versionsError } = await adminClient().rpc("plan_versions_activate_due");   // scheduled price changes whose day has come
     if (versionsError) logServerError("plan_versions_activate_failed", versionsError);
     const missing = await autoFlagMissing(now);   // first, so items it flags are not also reported as overdue
-    const queued = { ...(await sweepAlerts(now)), missing_flagged: missing.flagged, handovers: await sweepHandovers(now) };
+    const queued = { ...(await sweepAlerts(now)), missing_flagged: missing.flagged, handovers: await sweepHandovers(now), tasks: await sweepTasks(now) };
     const jobsRaised = await sweepJobs(now);
     const purged = await purgeOldNotifications(now); // keeps e-mail addresses from piling up in finished queue rows
     const purgedAttempts = await purgeOldPinAttempts(now);
