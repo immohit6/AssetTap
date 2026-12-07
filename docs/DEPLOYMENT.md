@@ -7,7 +7,7 @@ Facts marked **[verified]** were checked directly on 2 Dec 2026 (headers, logs, 
 | | Production | Staging | Old test |
 | --- | --- | --- | --- |
 | Purpose | Live service (currently test data only) | Pre-release verification, e2e, Stripe test mode | Legacy scratch project |
-| App host | Vercel, `https://assettap.vercel.app`, built from `main` **[verified]** **Not yet created** (database only so far; no Vercel staging environment) | n/a |
+| App host | Vercel, `https://assettap.vercel.app`, built from `main` **[verified]** Vercel project `assettap-staging`, `https://assettap-staging.vercel.app`, created 7 Dec 2026, serving the staging database; production branch set to the newest `dev/stage*` branch while Stages 2 to 7 are reviewed (see `docs/STAGING_SITE_SETUP.md`) | n/a |
 | Function region | `syd1` via `vercel.json` **[verified]** (`x-vercel-id: iad1::syd1::…`) | `syd1` | n/a |
 | Database | Supabase `assettap-prod`, ap-southeast-2 (Sydney), Postgres 17.12, healthy **[verified]** | Supabase `assettap-staging` (`nzpdleornpwpovtthebb`), ap-southeast-2 (Sydney), created 2 Dec 2026 **[verified]** | Supabase "ASSET TAP", ap-northeast-1 (Tokyo), **paused** 2 Dec 2026 to free a slot on the free plan |
 | Contents | 1 organisation, 1 staff, 6 assets, 6 events, 5 audit rows (test) **[verified]** | all 13 migrations applied in order; fictional pilot data loaded (30 people, 20 items: 10 phones, 5 radios, 5 key sets) **[verified]** | test only; do not use for real data |

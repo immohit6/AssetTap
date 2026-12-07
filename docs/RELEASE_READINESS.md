@@ -140,3 +140,16 @@ Legend: ✅ done and verified, ⚠️ partial or unverified, ❌ not done.
 | Date | Environment | Result |
 | --- | --- | --- |
 | _none yet_ | | |
+
+## 6. Verification of Stages 2 to 7 (7 Dec 2026, branch `dev/stage7-owner-totals`)
+
+| Check | Result |
+| --- | --- |
+| `npm test` with a real Postgres 16 (`TEST_DATABASE_URL`) | 109 files, **1,379 passed, 0 skipped** (includes the concurrency suites) |
+| `npm run test:e2e` (browser + accessibility, real Postgres) | **128 passed, 4 skipped**; server log clean after fixing a test-harness flaw (functions with no arguments) |
+| `e2e/staging-stage7.mjs` against the live staging site (fictional owner, two facilities) | **All passed**: add a recurring task, quarantine an item, maintenance page, operations report and CSV, all-facilities report; axe (WCAG 2 A/AA) clean on every page |
+| Typecheck, lint, build, migration lint, secret scan, `npm audit --omit=dev` | Clean; 0 known vulnerabilities |
+| Staging database structure | No table without row-level security; no `SECURITY DEFINER` function without a pinned search path; no function executable by the anonymous role; no app role can write a ledger table. Security advisor shows only the known notes (closed tables with no policies, signed-in-callable manager functions, leaked-password protection off) |
+| Found by the staging click-through and fixed | The recurring-task form failed for a facility with no shifts (the shift field was required but not shown); the error message did not say which field was wrong; "0%" shown when no task was due |
+| Known, not fixed (pre-existing) | The orange "Fault reported" notice cards cover the top of a phone screen until dismissed (job notices component) |
+| Not covered | Staff and kiosk pages for tasks on staging (need the staging service key), real e-mail delivery, Stripe, a Vercel preview of the production site |

@@ -373,3 +373,8 @@ The plan-change preview and the recorded change history now price the "from" sid
 - **Safe by design.** One database function (`operations_report`), view permission only, the facility's own data only, range limited to 400 days. It counts things; it shows no staff or manager names and does not rank people. No new permission and no new table.
 - **Not built (needs owner approval, it changes who can see what):** organisation-wide aggregates for owners across facilities, and the audited "break-glass" detail access described in the audit. Recommended as a separate part.
 - **Not done.** Charts, filters by item or plan, scheduled e-mailed reports, PDF export.
+
+## D-073 (7 Dec 2026): organisation-wide operations totals (Stage 7 part 2, migration 20270107000200)
+- **Owner-approved.** `/manage/reports/all-facilities` (and CSV) shows the operations report for every active facility side by side, with a total. Each facility's days follow its own time zone.
+- **No access-control change.** Only owners and administrators can open it: the same people who already see every facility on "All facilities". Facility managers, viewers and other organisations are refused by the database. It reuses `operations_report` per facility, so it counts only and carries no names.
+- **Not built: audited "break-glass" detail access.** The audit's idea of an owner opening individual records across facilities is a separate access-control decision and stays unbuilt until the owner approves its design.
