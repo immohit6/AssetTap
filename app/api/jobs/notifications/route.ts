@@ -5,6 +5,8 @@ import { logServerError } from "@/lib/log";
 import { drainOutbox } from "@/lib/notifications/drain";
 import { autoFlagMissing, dbOutbox, purgeOldNotifications, purgeOldPinAttempts, sweepAlerts, sweepJobs, sweepReservations } from "@/lib/notifications/db-outbox";
 import { configuredSender } from "@/lib/notifications/sender";
+import { drainAccountNotices } from "@/lib/notifications/account-notices";
+import { SUPPORT_EMAIL } from "@/lib/site";
 
 export const dynamic = "force-dynamic";
 
@@ -27,7 +29,8 @@ async function run(request: NextRequest) {
     const sender = configuredSender();
     if (!sender) return NextResponse.json({ ok: true, queued, jobsRaised, purged, purgedAttempts, reservationsExpired, sent: 0, note: "No e-mail provider is connected, so nothing was sent." }, { status: 200 });
     const result = await drainOutbox({ outbox: dbOutbox, sender, appUrl: env.APP_URL });
-    return NextResponse.json({ ok: true, queued, jobsRaised, purged, purgedAttempts, reservationsExpired, ...result });
+    const accountNotices = await drainAccountNotices(sender, env.APP_URL, SUPPORT_EMAIL);
+    return NextResponse.json({ ok: true, queued, jobsRaised, purged, purgedAttempts, reservationsExpired, ...result, accountNotices });
   } catch (e) {
     logServerError("notification_job_failed", e);
     return NextResponse.json({ ok: false }, { status: 500 });

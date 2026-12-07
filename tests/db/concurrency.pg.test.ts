@@ -56,6 +56,7 @@ suite("real Postgres: concurrent staff actions", () => {
     const user = "eeeeeeee-0000-4000-8000-00000000000e";
     await pool.query(`insert into auth.users (id, email) values ($1, 'e@example.test')`, [user]);
     orgId = (await one(`insert into public.organizations (name) values ('Conc Org') returning id`)).id;
+    await pool.query(`insert into public.org_billing (org_id, plan_key, status, pilot_approved_at) values ($1, 'pilot', 'active', now()) on conflict (org_id) do nothing`, [orgId]); // approved pilot = paid-up access (D-051)
     facilityId = (await one(`insert into public.facilities (org_id, name) values ($1, 'Conc Facility') returning id`, [orgId])).id;
     for (let i = 0; i < 24; i++) {
       const pin = String(100000 + i);
@@ -295,6 +296,7 @@ suite("real Postgres: concurrent staff actions", () => {
   });
   it("plan limits hold under concurrent asset creation: 20 at once on an Essential facility with 8 of 10 used add exactly 2", async () => {
     const org = (await one(`insert into public.organizations (name) values ('Limit Org') returning id`)).id;
+    await pool.query(`insert into public.org_billing (org_id, plan_key, status, pilot_approved_at) values ($1, 'pilot', 'active', now()) on conflict (org_id) do nothing`, [org]); // approved pilot = paid-up access (D-051)
     const fac = (await one(`insert into public.facilities (org_id, name) values ($1, 'Limit Facility') returning id`, [org])).id;
     await pool.query(`insert into public.facility_entitlements (facility_id, org_id, plan_key) values ($1, $2, 'starter')`, [fac, org]);
     const add = (n: number) => pool.query(
@@ -352,6 +354,7 @@ suite("real Postgres: concurrent staff actions", () => {
     beforeAll(async () => {
       await pool.query(`insert into auth.users (id, email) values ($1, 'gowner@example.test')`, [owner]);
       gOrg = (await one(`insert into public.organizations (name) values ('Guest Race Org') returning id`)).id;
+      await pool.query(`insert into public.org_billing (org_id, plan_key, status, pilot_approved_at) values ($1, 'pilot', 'active', now()) on conflict (org_id) do nothing`, [gOrg]); // approved pilot = paid-up access (D-051)
       await pool.query(`insert into public.memberships (user_id, org_id, role) values ($1, $2, 'owner')`, [owner, gOrg]);
       gFac = (await one(`insert into public.facilities (org_id, name) values ($1, 'Guest Race Facility') returning id`, [gOrg])).id;
       for (let i = 0; i < 12; i++) {
@@ -459,6 +462,7 @@ suite("real Postgres: concurrent staff actions", () => {
     beforeAll(async () => {
       await pool.query(`insert into auth.users (id, email) values ($1, 'downer@example.test')`, [owner]);
       dOrg = (await one(`insert into public.organizations (name) values ('Dock Race Org') returning id`)).id;
+      await pool.query(`insert into public.org_billing (org_id, plan_key, status, pilot_approved_at) values ($1, 'pilot', 'active', now()) on conflict (org_id) do nothing`, [dOrg]); // approved pilot = paid-up access (D-051)
       await pool.query(`insert into public.memberships (user_id, org_id, role) values ($1, $2, 'owner')`, [owner, dOrg]);
       dFac = (await one(`insert into public.facilities (org_id, name) values ($1, 'Dock Race Facility') returning id`, [dOrg])).id;
       dKiosk = (await one(`insert into public.kiosks (org_id, facility_id, name, token_hash, enrolled_at) values ($1, $2, 'Race tablet', $3, now()) returning id`, [dOrg, dFac, randomBytes(32).toString("hex")])).id;

@@ -28,12 +28,14 @@ export default async function ManageLayout({ children }: { children: React.React
     ...(can("manage_guests") ? [{ href: "/manage/guests", label: "Guests" }] : []),
     ...(can("manage_allocation") ? [{ href: "/manage/equipment", label: "Equipment allocation" }] : []),
     { href: "/manage/readiness", label: "Shift readiness" },
-    ...(can("manage_members") ? [{ href: "/manage/team", label: "Team" }] : []),
+    ...(can("manage_members") || can("manage_facility_team") ? [{ href: "/manage/team", label: "Team" }] : []),
+    { href: "/manage/welcome", label: "Getting started" },
+    { href: "/manage/account/security", label: "Account security" },
     ...(can("manage_billing") ? [{ href: "/manage/billing", label: "Plan" }] : []),
   ];
   const JOBS = { href: "/manage/jobs", label: "Jobs" };
   const nav = jobsOnly
-    ? [JOBS, ...(can("manage_jobs") ? [NAV[3]!] : [])]
+    ? [JOBS, ...(can("manage_jobs") ? [NAV[3]!] : []), { href: "/manage/account/security", label: "Account security" }]
     : [NAV[0]!, JOBS, ...NAV.slice(1, 8), ...extra, NAV[8]!];
   return (
     <div className="min-h-screen">
@@ -62,6 +64,7 @@ export default async function ManageLayout({ children }: { children: React.React
       {/* Streams in on its own so a slow lookup never holds up the page */}
       <Suspense fallback={null}><PinLockBanner /></Suspense>
       <Suspense fallback={null}><GrowthBanner /></Suspense>
+      <Suspense fallback={null}><MfaReminder /></Suspense>
       <main id="main" className="mx-auto max-w-6xl px-4 py-6">{children}</main>
     </div>
   );
@@ -89,6 +92,22 @@ async function GrowthBanner() {
     <div role="status" className="no-print border-b-2 border-amber-600 bg-amber-50">
       <p className="mx-auto max-w-6xl px-4 py-3 font-medium text-amber-900">
         {data}{can("manage_billing") && <>{" "}<Link className="underline" href="/manage/billing">See plan details</Link></>}
+      </p>
+    </div>
+  );
+}
+
+/** Gentle reminder for managers who chose "Set up later". Optional for customers, so it never blocks anything. */
+async function MfaReminder() {
+  const { account } = await getJobsContext();
+  if (!account || account.has_factor) return null;
+  const snoozed = account.snoozed_until && new Date(account.snoozed_until) > new Date();
+  if (snoozed) return null;
+  return (
+    <div role="status" className="no-print border-b border-brand-200 bg-brand-50">
+      <p className="mx-auto max-w-6xl px-4 py-2 text-brand-900">
+        Protect your account with two-step sign-in. It takes about a minute.{" "}
+        <Link className="font-medium underline" href="/manage/account/security">Set it up</Link>
       </p>
     </div>
   );

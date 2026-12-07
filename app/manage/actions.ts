@@ -457,7 +457,7 @@ export async function archiveFacilityAction(formData: FormData) {
   backOk("/manage", "facility_archived");
 }
 
-const ROLES = ["owner", "org_admin", "facility_manager", "viewer", "maintenance_technician", "maintenance_coordinator", "auditor", "shift_coordinator"] as const;
+const ROLES = ["owner", "org_admin", "regional_manager", "facility_manager", "viewer", "maintenance_technician", "maintenance_coordinator", "auditor", "shift_coordinator"] as const;
 
 export async function setMemberRoleAction(formData: FormData) {
   const user = uuidSchema.safeParse(formData.get("userId"));

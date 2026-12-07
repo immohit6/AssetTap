@@ -1,10 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound, redirect } from "next/navigation";
 import { Flash } from "@/components/Flash";
 import { SubmitButton } from "@/components/SubmitButton";
 import { Alert, Card, PageHeader } from "@/components/ui";
-import { createClient } from "@/lib/supabase/server";
+import { requirePlatform } from "@/lib/platform";
 import { createClientAction } from "../../actions";
 
 export const dynamic = "force-dynamic";
@@ -14,17 +13,13 @@ const ZONES = ["Australia/Sydney", "Australia/Melbourne", "Australia/Brisbane", 
 
 export default async function NewClientPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   const sp = await searchParams;
-  const supabase = await createClient();
-  const { data: auth } = await supabase.auth.getUser();
-  if (!auth.user) redirect("/login");
-  const { data: ok } = await supabase.rpc("is_platform_admin");
-  if (ok !== true) notFound();
+  await requirePlatform("owner");
   return (
     <>
       <p className="mb-2"><Link className="underline" href="/platform">← Organisations</Link></p>
-      <PageHeader title="Set up a client" intro="Creates the organisation and its first facility. You stay the owner (billing, and the only person who can create administrators). The person you name becomes the administrator and runs everything else, including setting up their own staff and roles." />
+      <PageHeader title="Set up a client" intro="Creates the organisation and its first facility. The person you name becomes the client's Organisation owner. You do not become a member of the client's organisation and cannot see its data from the customer area. The organisation waits for payment unless you approve a pilot or complimentary plan." />
       <Flash error={sp.error} />
-      <Alert tone="info" className="mb-4">The administrator must <strong>sign up first</strong> at the sign-up page with their own e-mail. They should stop at the &quot;set up your organisation&quot; screen and not complete it. Then enter the same e-mail here. As owner you can see and change this client&apos;s data, and the client&apos;s Team page shows you as owner. Tell the client this in your agreement.</Alert>
+      <Alert tone="info" className="mb-4">The administrator must <strong>sign up first</strong> at the sign-up page with their own e-mail. They should stop at the &quot;set up your organisation&quot; screen and not complete it. Then enter the same e-mail here.</Alert>
       <Card>
         <form action={createClientAction} className="grid max-w-xl gap-4">
           <div><label htmlFor="orgName" className="label">Client (organisation) name</label><input id="orgName" name="orgName" required maxLength={120} className="field" placeholder="Sunny Gardens Aged Care" /></div>

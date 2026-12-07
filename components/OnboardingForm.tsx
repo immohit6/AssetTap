@@ -30,7 +30,7 @@ export function OnboardingForm() {
         <p className="mt-1 text-sm text-slate-600">An item checked out for longer than this shows as overdue. 12 hours suits most shifts.</p>
       </div>
       <p role="alert" aria-live="polite" className="min-h-5 font-medium text-red-700">{state.error ?? ""}</p>
-      <SubmitButton pendingText="Setting up…">Create my facility</SubmitButton>
+      <SubmitButton pendingText="Saving…">Continue to payment</SubmitButton>
     </form>
   );
 }

@@ -46,3 +46,25 @@ Limits: everything here is simulated hardware. No real controller exists, so rep
 ## 4. Support access (least privilege) - design notes, not implemented
 - Customer provisioning today: the owner is created by the customer's own signup; AssetTap operators use a separate MFA-required console that shows counts only (migration 18/25). I read the design notes but have not re-audited every operator function in this programme.
 - Production database access by AssetTap staff through the Supabase dashboard is unaudited by the application. Recommendation: no standing access; time-limited, customer-approved, logged support sessions via a dedicated audited function; record the business reason. Needs owner decision (LAUNCH_READINESS B-10).
+
+
+## 5. Critical fixes review (6 Dec 2026, D-051)
+- **Operator held customer ownership (fixed).** `platform_create_client` used to make the operator an `owner` member of each client organisation. It no longer does.
+  - Existing cases are listed by `platform_operator_memberships()`: one on staging, none on production. They are **not** removed automatically.
+  - Remediation: the platform owner confirms the client's own owner exists, then removes the operator's membership with an audited SQL change.
+  - Customer login now refuses platform-staff accounts, so that leftover membership can't be used through the customer area.
+- **Platform portal.** Separate sign-in (`/platform/login`). Non-staff are signed out with a generic message and the attempt is logged.
+  - The database requires listed + verified authenticator + aal2 for every platform function.
+  - The service administrator role is least-privilege.
+  - A fresh code (amr totp within 10 minutes) is required for staff changes and MFA decisions in the database. It is required for client set-up in the app.
+  - Robots.txt no longer names `/platform`.
+- **Unpaid access.** Enforced in the database helpers (`my_orgs`, `orgs_with_permission`, `facilities_with_permission`, `_require_permission`, `_require_member`, `my_permissions`), so row security and every manager function refuse an unpaid organisation. Only `manage_billing` is allowed.
+- **Sign-up account enumeration (accepted trade-off).** The sign-up form says when an email is already registered, as the owner asked. Mitigations:
+  - throttling per IP (10 / 15 min) and per email (5 / hour) through hashed keys;
+  - the lookup function is service-role only;
+  - forgot-password always gives the same answer.
+- **Optional customer MFA.** Lower assurance for customers who choose not to enrol, by owner decision.
+  - Anyone with an authenticator must use it.
+  - Platform staff always must.
+  - Recovery requires a human identity check, a fresh code and an audit entry (`docs/RUNBOOK_MFA_RECOVERY.md`).
+- **Supabase advisor (staging, after applying):** the same three known notes only (security-definer functions callable by signed-in users, by design; a table with RLS and no policies, by design; leaked-password protection off, an owner setting).

@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { errorCodeFromDb } from "@/lib/flash";
 import { createClient } from "@/lib/supabase/server";
+import { requireFreshCode } from "@/lib/platform";
 import { timezoneSchema } from "@/lib/validators";
 
 const clientSchema = z.object({
@@ -19,9 +20,10 @@ export async function createClientAction(formData: FormData) {
     timezone: formData.get("timezone"), adminEmail: formData.get("adminEmail"),
   });
   if (!parsed.success) redirect("/platform/clients/new?error=client_invalid");
+  await requireFreshCode("/platform/clients/new");
   const supabase = await createClient();
   const { data: auth } = await supabase.auth.getUser();
-  if (!auth.user) redirect("/login");
+  if (!auth.user) redirect("/platform/login");
   const { error } = await supabase.rpc("platform_create_client", {
     p_org_name: parsed.data.orgName, p_facility_name: parsed.data.facilityName,
     p_timezone: parsed.data.timezone, p_admin_email: parsed.data.adminEmail,

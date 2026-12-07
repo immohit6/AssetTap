@@ -144,3 +144,54 @@ Applied to **staging only**. Production is untouched.
 
 ## D-050 (6 Dec 2026): secured docks stay secured; random-phone rule follows working capacity
 **Context.** Launch security review found three real defects: revoking a controller made secured phones look unsecured (re-opening QR collection), an RN with a leftover PCA role could get random phones, and generic docks could hold mixed handset types. **Decision.** A dock's secured status belongs to the dock (`docks.secured_at`, set on first controller registration), cleared only by the audited `dock_unsecure`. Random eligibility: a current acting responsibility decides, otherwise every current designation must be PCA. A generic dock holds one handset type. **Why.** Revocation is the moment an attacker or fault is most likely; failing open there is the wrong default. **Open.** The "acting up" reading needs the owner's confirmation. Migration `20261231000800`.
+
+## D-051 (6 Dec 2026): critical fixes: roles, private operator portal, payment before access, optional customer MFA
+**Context.** The owner's brief "Critical Fixes, Security Improvements and Manager Experience" (8 issues). The audit found:
+- the operator who set up a client was made the client's `owner`, so AssetTap staff and customer owners were the same role;
+- there was no role for someone overseeing several facilities;
+- the platform console was reached through the customer login;
+- sign-up gave a 30-day free trial;
+- every manager with `manage_facilities` was forced to use an authenticator, with no way to recover a lost one.
+
+**Decisions.**
+1. **Platform and customer ownership are separate.** Platform staff live only in `platform_admins`, with role `owner` (everything) or `service_admin` (customer contacts and MFA recovery only).
+   - Setting up a client makes the client's administrator the organisation **owner**. The operator never becomes a member.
+   - Platform staff accounts cannot create customer organisations, and cannot sign in through the customer login.
+   - The UI label is now "Organisation owner".
+2. **Regional manager** role (`regional_manager`): sees only the facilities granted to them, reads reports and audit, and adds or removes facility managers and viewers at those facilities. No billing, no role changes, never platform access.
+3. **Private operator portal** at `/platform/login`, separate from `/login`:
+   - stricter throttling;
+   - accounts that are not platform staff are signed straight back out, with the same message as a wrong password, and the attempt is logged;
+   - the authenticator is mandatory;
+   - a fresh code (entered within the last 10 minutes) is required to change platform staff, decide MFA recovery and set up clients.
+
+   The URL is not the protection. The database checks every call (`is_platform_staff`: listed + verified authenticator + aal2).
+4. **No free trials, no unpaid access.** A new organisation is `incomplete` until Stripe confirms the first payment. Until then, every manager read and write is refused in the database except billing. The app sends the person to `/account/payment` with the required message.
+   - Approved pilots and complimentary plans set by the platform owner keep working. Every existing organisation without a billing row becomes an approved pilot.
+   - Old trial organisations (two on staging, none on production) now have to pay.
+   - The operator's "start trial" control is refused.
+   - Staff collect/return paths are untouched.
+5. **Payment hardening.**
+   - Earlier unfinished checkout links are expired before a new one is opened.
+   - An event for a different subscription can never overwrite a paid one. A second paid subscription is recorded as `duplicate_subscription` for the operator.
+   - Failed payments, refunds, disputes and completed checkouts are recorded.
+   - An optional one-time setup fee (`STRIPE_PRICE_SETUP_FEE`) is charged only before first activation. **No amount has been approved, so none is configured.**
+6. **Customer MFA is optional, recovery goes through a service administrator.**
+   - Customer managers choose "Set up now" or "Set up later" and get a gentle reminder. They can turn it on or off in Account security.
+   - Anyone who **has** an authenticator must still use it (database-enforced, unchanged).
+   - Lost authenticator: the person files a request. An authorised service administrator calls back the number on file, records how identity was verified, and resets with a fresh code. The reset removes the authenticators, ends every session, forces re-enrolment, emails the person and is audited.
+   - Platform staff authenticators are never reset this way (`docs/RUNBOOK_MFA_RECOVERY.md`).
+7. **Duplicate sign-up.**
+   - An email that is already confirmed gets the owner's exact message and links to log in or reset the password.
+   - An unconfirmed email gets a fresh confirmation link.
+   - Sign-up now asks for the full name, a phone number and the password twice. Name and phone are kept with the account so the owner can follow up from the operator portal's Customers page.
+   - **Trade-off:** this reveals whether an email is registered. Accepted for a business product, limited by per-address and per-email throttling.
+8. **Welcome page and seven-step checklist** at `/manage/welcome`, shown on the first visit after payment. Most steps tick themselves from real data.
+
+**Migrations:** `20261231000900_access_payment_security.sql`, `20261231001000_onboarding_welcome.sql`. **Applied to staging only (6 Dec 2026)**; production untouched.
+
+**Open:**
+- the setup-fee amount;
+- the email provider and DNS (`docs/EMAIL_SETUP.md`);
+- reviewing the one staging operator account that still holds an `owner` membership (`platform_operator_memberships()` lists it; nothing is removed automatically);
+- turning on Supabase "leaked password protection".

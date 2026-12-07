@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { serverEnv } from "@/lib/env";
 import { logServerError } from "@/lib/log";
 import { adminClient } from "@/lib/supabase/admin";
-import { parseEnvelope, toBillingUpdate } from "@/lib/billing/events";
+import { parseEnvelope, toBillingNotice, toBillingUpdate } from "@/lib/billing/events";
 import { verifyStripeSignature } from "@/lib/billing/webhook";
 
 export const dynamic = "force-dynamic";
@@ -27,7 +27,14 @@ export async function POST(request: NextRequest) {
   if (!env.success) return NextResponse.json({ ok: false }, { status: 400 });
   if (env.data.livemode && !serverEnv().STRIPE_ALLOW_LIVE) return NextResponse.json({ ok: false, note: "Live events are not enabled." }, { status: 400 });
   const update = toBillingUpdate(env.data);
-  if (!update) return NextResponse.json({ ok: true, ignored: true });
+  if (!update) {
+    // Failed payments, refunds, disputes and completed checkouts are recorded for the operator; they never unlock anything.
+    const notice = toBillingNotice(env.data);
+    if (!notice) return NextResponse.json({ ok: true, ignored: true });
+    const { data, error } = await adminClient().rpc("record_billing_notice", { p_event_id: notice.eventId, p_type: notice.type, p_org: notice.orgId });
+    if (error) { logServerError("stripe_webhook_notice_failed", error); return NextResponse.json({ ok: false }, { status: 500 }); }
+    return NextResponse.json({ ok: true, outcome: data });
+  }
   const { data, error } = await adminClient().rpc("apply_billing_event", {
     p_event_id: update.eventId, p_type: update.type, p_org: update.orgId, p_plan: update.planKey, p_status: update.status,
     p_interval: update.interval, p_customer: update.customer, p_subscription: update.subscription,

@@ -22,6 +22,6 @@ export async function onboardingAction(_prev: FormState, formData: FormData): Pr
     p_timezone: parsed.data.timezone, p_overdue_hours: parsed.data.overdueHours,
     p_plan: intent.plan, p_interval: intent.interval,
   });
-  if (error) return { error: friendlyDbError(error.message) };
-  redirect("/manage");
+  if (error) return { error: /already belong/i.test(error.message) ? "Your organisation is already set up. Log in again to continue." : friendlyDbError(error.message) };
+  redirect("/account/payment");   // nothing opens until the first payment is confirmed
 }

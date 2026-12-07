@@ -49,9 +49,19 @@ describe("validators", () => {
   });
 
   it("sign up / login", () => {
-    expect(signUpSchema.parse({ email: "  Boss@Example.COM ", password: "long-enough-pw" }).email).toBe("boss@example.com");
-    expect(signUpSchema.safeParse({ email: "nope", password: "long-enough-pw" }).success).toBe(false);
-    expect(signUpSchema.safeParse({ email: "a@b.co", password: "short" }).success).toBe(false);
+    const ok = { fullName: "Sarah Nguyen", phone: "0412 345 678", email: "  Boss@Example.COM ", password: "long-enough-pw", confirmPassword: "long-enough-pw" };
+    expect(signUpSchema.parse(ok).email).toBe("boss@example.com");
+    expect(signUpSchema.safeParse({ ...ok, email: "nope" }).success).toBe(false);
+    expect(signUpSchema.safeParse({ ...ok, password: "short", confirmPassword: "short" }).success).toBe(false);
+    // the password must be typed twice, the same both times
+    const mismatch = signUpSchema.safeParse({ ...ok, confirmPassword: "long-enough-pX" });
+    expect(mismatch.success).toBe(false);
+    expect(mismatch.error?.issues[0]?.path).toEqual(["confirmPassword"]);
+    // name and a phone number to call back on are required
+    expect(signUpSchema.safeParse({ ...ok, fullName: "" }).success).toBe(false);
+    expect(signUpSchema.safeParse({ ...ok, phone: "" }).success).toBe(false);
+    expect(signUpSchema.safeParse({ ...ok, phone: "call me maybe" }).success).toBe(false);
+    expect(signUpSchema.safeParse({ ...ok, phone: "+61 2 9876 5432" }).success).toBe(true);
     expect(loginSchema.safeParse({ email: "a@b.co", password: "" }).success).toBe(false);
   });
 

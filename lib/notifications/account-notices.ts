@@ -1,0 +1,45 @@
+import "server-only";
+import { adminClient } from "@/lib/supabase/admin";
+import type { Message } from "./templates";
+import { safeError, type Sender } from "./drain";
+
+interface AccountNotice { id: string; kind: "mfa_reset"; email: string }
+
+/** Plain-text security e-mail to one person. No codes, links that sign in, or secrets are ever included. */
+export function renderAccountNotice(n: AccountNotice, appUrl: string, supportEmail: string): Message {
+  return {
+    to: n.email,
+    subject: "AssetTap: your two-step sign-in was reset",
+    text: [
+      "Hello,",
+      "",
+      "An AssetTap service administrator has reset the two-step sign-in (authenticator app) on your AssetTap account, after confirming your identity by phone.",
+      "You have been signed out on every device. Next time you log in you will be asked to set up your authenticator app again.",
+      "",
+      `Log in: ${appUrl}/login`,
+      "",
+      `If you did not ask for this, contact AssetTap support straight away at ${supportEmail}.`,
+      "",
+      "AssetTap · Scan. Collect. Return.",
+    ].join("\n"),
+  };
+}
+
+/** Sends queued account security e-mails. Failures are retried by the queue; nothing here is shown to customers. */
+export async function drainAccountNotices(sender: Sender, appUrl: string, supportEmail: string) {
+  const db = adminClient();
+  const { data, error } = await db.rpc("claim_account_notices", { p_limit: 20 });
+  if (error) throw new Error("claim_account_notices failed");
+  let sent = 0, failed = 0;
+  for (const n of (data ?? []) as AccountNotice[]) {
+    try {
+      await sender.send(renderAccountNotice(n, appUrl, supportEmail));
+      await db.rpc("finish_account_notice", { p_id: n.id, p_sent: true, p_error: null });
+      sent++;
+    } catch (e) {
+      await db.rpc("finish_account_notice", { p_id: n.id, p_sent: false, p_error: safeError(e) });
+      failed++;
+    }
+  }
+  return { sent, failed };
+}

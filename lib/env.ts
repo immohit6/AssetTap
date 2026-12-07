@@ -19,6 +19,8 @@ const schema = z.object({
   STRIPE_PRICE_PROFESSIONAL_ANNUAL: z.string().min(3).optional(),
   STRIPE_PRICE_BUSINESS_MONTHLY: z.string().min(3).optional(),
   STRIPE_PRICE_BUSINESS_ANNUAL: z.string().min(3).optional(),
+  /** Optional one-time setup fee price (test mode). Charged once, on the first checkout only. Unset: no setup fee. */
+  STRIPE_PRICE_SETUP_FEE: z.string().min(3).optional(),
   /** Test only: points the Stripe client at a local stand-in server. Ignored unless the key is a test key. */
   STRIPE_API_BASE: z.string().url().optional(),
   /** Set to "1" only when live Stripe has been approved by the owner. Until then live events are refused. */

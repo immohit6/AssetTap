@@ -52,12 +52,13 @@ describe("toBillingUpdate", () => {
     expect(u).toMatchObject({ orgId: ORG, planKey: "starter", status: "active", interval: "monthly", customer: "cus_1", subscription: "sub_1" });
     expect(u.periodEnd?.toISOString()).toBe(new Date((NOW + 86400) * 1000).toISOString());
   });
-  it("maps statuses, with failed payment as past_due and incomplete as no change", () => {
+  it("maps statuses: failed payment is past_due, incomplete waits for payment (never paid access)", () => {
     expect(mapStatus("trialing")).toBe("trialing");
     expect(mapStatus("past_due")).toBe("past_due");
     expect(mapStatus("unpaid")).toBe("past_due");
     expect(mapStatus("canceled")).toBe("cancelled");
-    expect(mapStatus("incomplete")).toBeNull();
+    expect(mapStatus("incomplete")).toBe("incomplete");
+    expect(mapStatus("incomplete_expired")).toBe("incomplete");
     expect(mapStatus("something_new")).toBeNull();
   });
   it("treats a deleted subscription as cancelled and reads the yearly interval", () => {
@@ -72,7 +73,7 @@ describe("toBillingUpdate", () => {
       ["customer.subscription.updated", sub({ metadata: {} })],
       ["customer.subscription.updated", sub({ metadata: { org_id: "not-a-uuid", plan_key: "starter" } })],
       ["customer.subscription.updated", sub({ metadata: { org_id: ORG, plan_key: "Bad Plan!" } })],
-      ["customer.subscription.updated", sub({ status: "incomplete" })],
+      ["customer.subscription.updated", sub({ status: "something_new" })],
     ] as const) {
       const e = ev(type, obj as Record<string, unknown>);
       if (!e.success) throw new Error("bad");

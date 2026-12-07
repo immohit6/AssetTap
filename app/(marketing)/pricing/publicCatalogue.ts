@@ -25,7 +25,7 @@ const catalogueSchema = z.object({
   tax: taxSchema,
   mode: z.enum(["enquiry", "test", "live"]),
   catalogue_version: z.number().int().positive(),
-  trial_days: z.number().int().positive(),
+  trial_days: z.number().int().nonnegative(), // always 0: no free trials (D-051); kept for contract compatibility
   grace_days: z.number().int().nonnegative(),
   trial_requires_card: z.literal(false),
   plans: z.array(planSchema).length(3),

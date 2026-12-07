@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { AutoRefresh } from "@/components/AutoRefresh";
 import { Flash } from "@/components/Flash";
 import { StatusBadge, STATUS_LABELS } from "@/components/StatusBadge";
@@ -19,12 +20,17 @@ interface Row {
 
 export default async function Board({ searchParams }: { searchParams: Promise<{ status?: string; ok?: string; error?: string }> }) {
   const sp = await searchParams;
-  const { supabase, facility, can } = await getManagerContext();
-  const { data } = await supabase
-    .from("asset_board")
-    .select("id, name, category, short_code, status, display_status, holder_name, checked_out_at, checked_out_local, due_local")
-    .eq("facility_id", facility.id)
-    .order("name");
+  const { supabase, facility, can, orgId } = await getManagerContext();
+  const [{ data }, { data: onboarding }] = await Promise.all([
+    supabase
+      .from("asset_board")
+      .select("id, name, category, short_code, status, display_status, holder_name, checked_out_at, checked_out_local, due_local")
+      .eq("facility_id", facility.id)
+      .order("name"),
+    supabase.rpc("get_onboarding", { p_org: orgId, p_facility: facility.id }),
+  ]);
+  const ob = onboarding as { done: number; total: number; welcome_seen: boolean; completed: boolean } | null;
+  if (ob && !ob.welcome_seen) redirect("/manage/welcome"); // first visit after payment: the welcome page
   const rows = (data ?? []) as Row[];
   const filter = boardStatuses.find((s) => s === sp.status);
   const shown = filter ? rows.filter((r) => r.display_status === filter) : rows;
@@ -41,6 +47,12 @@ export default async function Board({ searchParams }: { searchParams: Promise<{ 
         {rows.length > 0 && can("view") && <Link href="/manage/labels?all=1" className="btn btn-secondary min-h-10">Print QR labels for all equipment</Link>}
       </div>
       <Flash ok={sp.ok} error={sp.error} />
+      {ob && !ob.completed && (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-brand-200 bg-brand-50 p-3">
+          <p className="font-medium text-brand-900">Setting up: {ob.done} of {ob.total} steps done.</p>
+          <Link href="/manage/welcome#checklist" className="btn btn-secondary min-h-10">Continue setup</Link>
+        </div>
+      )}
 
       <nav aria-label="Filter by status" className="mb-4 flex flex-wrap gap-2">
         <Link href="/manage" aria-current={!filter ? "page" : undefined} className={`btn min-h-10 ${!filter ? "btn-primary" : "btn-secondary"}`}>All ({rows.length})</Link>
