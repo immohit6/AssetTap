@@ -46,7 +46,7 @@ export default async function OperationsReportPage({ searchParams }: { searchPar
           <section aria-labelledby="h-task"><h2 id="h-task" className="mb-2 text-lg font-semibold">Recurring tasks</h2>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">
               <Stat label="Due in the period" value={r.tasks.total} note={`${r.tasks.open} still open`} />
-              <Stat label="Done on time" value={`${percent(r.tasks.done - r.tasks.done_late, r.tasks.total)}%`} note={`${r.tasks.done} done, ${r.tasks.done_late} late`} />
+              <Stat label="Done on time" value={r.tasks.total === 0 ? "–" : `${percent(r.tasks.done - r.tasks.done_late, r.tasks.total)}%`} note={`${r.tasks.done} done, ${r.tasks.done_late} late`} />
               <Stat label="Missed" value={r.tasks.missed} />
               <Stat label="Skipped by a manager" value={r.tasks.skipped} />
             </div>
