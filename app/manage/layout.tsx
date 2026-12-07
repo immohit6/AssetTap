@@ -14,6 +14,7 @@ const NAV = [
   { href: "/manage/staff", label: "Staff" },
   { href: "/manage/maintenance", label: "Inspections" },
   { href: "/manage/tasks", label: "Tasks" },
+  { href: "/manage/quarantine", label: "Quarantine" },
   { href: "/manage/history", label: "History" },
   { href: "/manage/kiosks", label: "Tablets" },
   { href: "/manage/reports", label: "Reports" },

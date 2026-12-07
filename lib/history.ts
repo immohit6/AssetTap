@@ -22,6 +22,7 @@ export const TYPE_LABEL: Record<string, string> = {
   transfer_requested: "Hand-over offered", transferred: "Handed over", transfer_declined: "Hand-over declined",
   transfer_cancelled: "Hand-over cancelled", transfer_expired: "Hand-over expired", missing: "Marked missing", recovered: "Found",
   inspection_passed: "Inspection passed", inspection_failed: "Inspection failed",
+  quarantined: "Quarantine", returned_to_service: "Returned to service",
 };
 
 export function parseHistoryFilters(raw: Record<string, string | string[] | undefined>) {
