@@ -231,3 +231,6 @@ Applied to **staging only**. Production is untouched.
 9. The stale `trial_days = 30` setting is now 0.
 
 Known gaps (next Stage 1 parts): the plan-change revenue preview and history still price a grandfathered customer's current plan from the plans table (wrong after a publish); promotions; controlled customer migration; invoice and revenue view; refund and invoice webhooks.
+
+## D-055 (7 Dec 2026): grandfathered price display (migration 20270101000200)
+The plan-change preview and the recorded change history now price the "from" side at the version the subscription is on (`org_billing.plan_version`; none recorded means version 1, the original settings-priced subscription). The "to" side is the plan's current published price. Closes the D-054 gap on revenue preview; item limits are still not grandfathered. Seen failing first (4900 shown for a customer paying 1990), then passing.
