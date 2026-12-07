@@ -5,7 +5,7 @@ import { visibleFields, type Definition, type Field } from "@/lib/forms";
 import { preparePhoto } from "@/lib/photo-client";
 
 interface Plan { plan_id: string; title: string; due_at: string; overdue: boolean }
-type Answers = Record<string, string | boolean | number | string[]>;
+export type Answers = Record<string, string | boolean | number | string[]>;
 
 export function InspectionFlow({ token, assetName, plans }: { token: string; assetName: string; plans: Plan[] }) {
   const [plan, setPlan] = useState<Plan | null>(plans.length === 1 ? plans[0]! : null);
@@ -102,7 +102,7 @@ export function InspectionFlow({ token, assetName, plans }: { token: string; ass
   );
 }
 
-function FieldInput({ f, value, onChange }: { f: Field; value: Answers[string] | undefined; onChange: (v: string | boolean | number | string[]) => void }) {
+export function FieldInput({ f, value, onChange }: { f: Field; value: Answers[string] | undefined; onChange: (v: string | boolean | number | string[]) => void }) {
   const id = `ins-${f.key}`;
   const label = <label className="label" htmlFor={id}>{f.label}{f.required ? " *" : ""}</label>;
   const help = f.help ? <p className="text-sm text-slate-600">{f.help}</p> : null;
