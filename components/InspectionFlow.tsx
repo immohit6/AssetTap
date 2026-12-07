@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { finishInspectionAction, startInspectionAction } from "@/app/a/[token]/inspect/actions";
 import { visibleFields, type Definition, type Field } from "@/lib/forms";
+import { preparePhoto } from "@/lib/photo-client";
 
 interface Plan { plan_id: string; title: string; due_at: string; overdue: boolean }
 type Answers = Record<string, string | boolean | number | string[]>;
@@ -10,7 +11,8 @@ export function InspectionFlow({ token, assetName, plans }: { token: string; ass
   const [plan, setPlan] = useState<Plan | null>(plans.length === 1 ? plans[0]! : null);
   const [ref, setRef] = useState(""); const [pin, setPin] = useState("");
   const [busy, setBusy] = useState(false); const [error, setError] = useState<string | null>(null);
-  const [run, setRun] = useState<{ token: string; def: Definition; who: string; title: string } | null>(null);
+  const [run, setRun] = useState<{ token: string; def: Definition; who: string; title: string; photoRequired: boolean } | null>(null);
+  const [photos, setPhotos] = useState(0); const [photoBusy, setPhotoBusy] = useState(false);
   const [answers, setAnswers] = useState<Answers>({});
   const [note, setNote] = useState("");
   const [done, setDone] = useState<"pass" | "fail" | null>(null);
@@ -21,7 +23,7 @@ export function InspectionFlow({ token, assetName, plans }: { token: string; ass
     const r = await startInspectionAction({ token, employeeRef: ref, pin, planId: plan.plan_id });
     setBusy(false); setPin("");
     if (!r.ok || !r.run_token) { setError(r.message ?? "Something went wrong. Please try again."); return; }
-    setRun({ token: r.run_token, def: r.definition as Definition, who: r.staff_name ?? "", title: r.plan_title ?? plan.title });
+    setRun({ token: r.run_token, def: r.definition as Definition, who: r.staff_name ?? "", title: r.plan_title ?? plan.title, photoRequired: r.evidence_required === true });
   }
   const shown = run ? visibleFields(run.def, answers) : [];
   const failed = shown.some((f) => f.type === "pass_fail" && answers[f.key] === "fail");
@@ -35,6 +37,21 @@ export function InspectionFlow({ token, assetName, plans }: { token: string; ass
     setBusy(false);
     if (!r.ok) { setError(r.message ?? "Something went wrong. Please try again."); return; }
     setDone(r.outcome ?? outcome);
+  }
+  async function addPhoto(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]; e.target.value = "";
+    if (!file || !run || photoBusy) return;
+    setPhotoBusy(true); setError(null);
+    const prepared = await preparePhoto(file);
+    if (!prepared) { setPhotoBusy(false); setError("That photo could not be used. Please take it again."); return; }
+    const body = new FormData();
+    body.set("runToken", run.token); body.set("dhash", prepared.dhash); body.set("photo", prepared.blob, "photo.jpg");
+    try {
+      const res = await fetch("/api/inspection-photo", { method: "POST", body });
+      const r = (await res.json()) as { ok: boolean; message?: string };
+      if (r.ok) setPhotos((n) => n + 1); else setError(r.message ?? "Something went wrong. Please try again.");
+    } catch { setError("Something went wrong. Please try again."); }
+    setPhotoBusy(false);
   }
   const set = (k: string, v: string | boolean | number | string[]) => setAnswers((a) => ({ ...a, [k]: v }));
 
@@ -71,10 +88,16 @@ export function InspectionFlow({ token, assetName, plans }: { token: string; ass
     <form onSubmit={finish} className="mt-6 grid gap-4">
       <p className="text-slate-700">{run.title} · {run.who}</p>
       {shown.map((f) => <FieldInput key={f.key} f={f} value={answers[f.key]} onChange={(v) => set(f.key, v)} />)}
+      <div>
+        <label className="label" htmlFor="ins-photo">Photos of the equipment{run.photoRequired ? " (at least one needed)" : " (optional)"}</label>
+        <p className="text-sm text-slate-700">Photograph the equipment only. Do not include residents, faces or name labels.</p>
+        <input id="ins-photo" className="field mt-1" type="file" accept="image/*" capture="environment" onChange={addPhoto} disabled={photoBusy || photos >= 5} />
+        <p className="mt-1 text-sm text-slate-700" role="status">{photoBusy ? "Adding the photo…" : photos === 0 ? "No photos added yet." : `${photos} ${photos === 1 ? "photo" : "photos"} added.`}</p>
+      </div>
       <div><label className="label" htmlFor="ins-note">Note (optional)</label><input id="ins-note" className="field" maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} /></div>
       {failed && <p className="text-amber-800">An item is marked as failed, so this inspection will be recorded as failed.</p>}
       {error && <p role="alert" className="text-red-700">{error}</p>}
-      <button className="btn" disabled={busy}>{busy ? "Saving…" : "Finish the inspection"}</button>
+      <button className="btn" disabled={busy || photoBusy || (run.photoRequired && photos === 0)}>{busy ? "Saving…" : "Finish the inspection"}</button>
     </form>
   );
 }

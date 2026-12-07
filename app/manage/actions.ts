@@ -437,6 +437,32 @@ export async function setPlanTemplateAction(formData: FormData) {
   backOk("/manage/maintenance", template ? "plan_template_set" : "plan_template_removed");
 }
 
+/** Say whether staff must add a photo to finish this inspection. */
+export async function setPlanPhotoRequiredAction(formData: FormData) {
+  const plan = uuidSchema.safeParse(formData.get("planId"));
+  if (!plan.success) backError("/manage/maintenance", "plan_invalid");
+  const required = formData.get("required") === "true";
+  const { supabase } = await getManagerContext();
+  const { error } = await supabase.rpc("set_maintenance_plan_evidence_required", { p_plan_id: plan.data!, p_required: required });
+  if (error) backError("/manage/maintenance", errorCodeFromDb(error.message));
+  revalidatePath("/manage", "layout");
+  backOk("/manage/maintenance", required ? "plan_photo_on" : "plan_photo_off");
+}
+
+/** Keep one evidence photo beyond the usual 12 months (or stop keeping it). */
+export async function keepPhotoAction(formData: FormData) {
+  const photo = uuidSchema.safeParse(formData.get("photoId"));
+  const run = uuidSchema.safeParse(formData.get("runId"));
+  if (!photo.success || !run.success) backError("/manage/maintenance", "photo_unavailable");
+  const keep = formData.get("keep") === "true";
+  const back = `/manage/maintenance/runs/${run.data!}`;
+  const { supabase } = await getManagerContext();
+  const { error } = await supabase.rpc("inspection_evidence_keep", { p_evidence: photo.data!, p_keep: keep });
+  if (error) backError(back, errorCodeFromDb(error.message));
+  revalidatePath("/manage", "layout");
+  backOk(back, keep ? "photo_kept" : "photo_unkept");
+}
+
 // -------------------------------------------------------------- facilities
 
 /** Chooses the facility to work in. The id is checked against what row level security lets this person see before it is remembered. */

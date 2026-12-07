@@ -5,6 +5,7 @@ import { logServerError } from "@/lib/log";
 import { drainOutbox } from "@/lib/notifications/drain";
 import { autoFlagMissing, dbOutbox, purgeOldNotifications, purgeOldPinAttempts, sweepAlerts, sweepHandovers, sweepJobs, sweepReservations } from "@/lib/notifications/db-outbox";
 import { adminClient } from "@/lib/supabase/admin";
+import { purgeEvidence } from "@/lib/evidence-storage";
 import { configuredSender } from "@/lib/notifications/sender";
 import { drainAccountNotices } from "@/lib/notifications/account-notices";
 import { drainOwnerNotices } from "@/lib/notifications/owner-notices";
@@ -30,12 +31,13 @@ async function run(request: NextRequest) {
     const purged = await purgeOldNotifications(now); // keeps e-mail addresses from piling up in finished queue rows
     const purgedAttempts = await purgeOldPinAttempts(now);
     const reservationsExpired = await sweepReservations(now);
+    const { purged: photosPurged } = await purgeEvidence(now);   // inspection photos past 12 months (unless kept)
     const sender = configuredSender();
-    if (!sender) return NextResponse.json({ ok: true, queued, jobsRaised, purged, purgedAttempts, reservationsExpired, versionsActivated, sent: 0, note: "No e-mail provider is connected, so nothing was sent." }, { status: 200 });
+    if (!sender) return NextResponse.json({ ok: true, queued, jobsRaised, purged, purgedAttempts, reservationsExpired, photosPurged, versionsActivated, sent: 0, note: "No e-mail provider is connected, so nothing was sent." }, { status: 200 });
     const result = await drainOutbox({ outbox: dbOutbox, sender, appUrl: env.APP_URL });
     const accountNotices = await drainAccountNotices(sender, env.APP_URL, SUPPORT_EMAIL);
     const ownerNotices = await drainOwnerNotices(sender, env.APP_URL);   // retries any plan-change e-mail that failed when sent straight away
-    return NextResponse.json({ ok: true, queued, jobsRaised, purged, purgedAttempts, reservationsExpired, versionsActivated, ...result, accountNotices, ownerNotices });
+    return NextResponse.json({ ok: true, queued, jobsRaised, purged, purgedAttempts, reservationsExpired, photosPurged, versionsActivated, ...result, accountNotices, ownerNotices });
   } catch (e) {
     logServerError("notification_job_failed", e);
     return NextResponse.json({ ok: false }, { status: 500 });
