@@ -276,3 +276,27 @@ The plan-change preview and the recorded change history now price the "from" sid
 4. **Limits cannot be lowered** on a custom plan while customers are on it.
 5. **Known gaps:** a custom plan cannot be sold from the website, because the self-service plan keys are fixed in `lib/billing/plans.ts`; the owner gives it to a customer instead. Limits on public plans are still not grandfathered (D-054). New features are recorded, not gated (D-059 item 7).
 6. **Every change** needs a recent authenticator code and writes the owner audit log. Rollback is forward-only: archive the plan.
+
+## D-061 (7 Dec 2026): no-code templates, part 1 (Stage 3, migration 20270103000100)
+1. **Forms are data, not code.** A template is a list of up to 40 fields of nine fixed types (short answer, long answer, number, yes/no, pass/fail, pick one, pick any, date, rating). Anything outside those rules is refused by the database, with a plain sentence.
+2. **Conditional fields** ("show only if an earlier answer is X") can only look at a field ABOVE them and of a matching kind, so rules cannot loop. When answers are checked, a hidden field may not be answered and a shown required field must be.
+3. **Versions.** One editable draft at a time; publishing freezes it and retires the one before. A published or retired version cannot be changed or deleted, even by a direct database write, so whatever uses a template later can store the exact version and history is never rewritten.
+4. **Who.** Starter (global) templates: platform owner only, fresh authenticator code, audited. Facility templates: needs the new `manage_templates` permission (owner, org admin, facility manager) AND the `form_templates` feature for that facility. Viewers and other customers see nothing they should not; drafts are visible only to people who can edit.
+5. **Feature state: Pilot.** `form_templates` is Pilot, so no public plan includes it; it is on the pilot plan and can be given to a custom plan or one facility. Putting it on Professional or Business is the owner's pricing decision (open).
+6. **Starter set** (generic, never clinical): Equipment daily check, Radio check, Phone or tablet check, Key count, End of shift equipment check, Report a fault. Facilities copy one to adjust it.
+7. **Not built yet in Stage 3:** fault categories and notification templates (part 2). Nothing reads templates yet; inspections and tasks (Stages 4 and 5) will.
+8. **Rollback:** forward-only. Archive a template; the tables are additive.
+
+## D-062 (7 Dec 2026): editable alert e-mail wording (Stage 3 part 2a, migration 20270103000200)
+1. **Scope: five alert kinds** (overdue, overdue to owners, fault, inspection due, marked missing). Guest, handover and billing e-mails stay fixed in code. The platform owner edits the subject and opening text; there is no per-facility wording yet.
+2. **Safe by construction.** Only {asset}, {facility}, {when} and {duration} may be used. Web links and e-mail addresses cannot be typed in, and the sender always adds the one real link and the footer itself, so wording cannot remove them or point people elsewhere. Facts come from the system and are cleaned of control characters.
+3. **No override = identical e-mail to before** (checked by a test). If the wording cannot be read when the worker runs, e-mails still go out with the built-in text.
+4. **Owner only**, fresh authenticator code, reason required, audited, every version kept in an append-only history. Reset goes back to the built-in wording.
+5. **Not built:** fault categories (part 2b), per-facility wording, other languages.
+
+## D-063 (7 Dec 2026): fault categories (Stage 3 part 2b, migration 20270103000300)
+1. **A short owner-managed list** of problem kinds (starting with six: will not turn on, damaged, battery, screen, missing part, something else). Staff can tap one when reporting a fault. Optional: reporting with no category works exactly as before.
+2. **Core staff action untouched.** The server writes the chosen category at the start of the note ("Battery problem: details", 200 characters at most). The label comes from the database, never from the browser; an unknown or switched-off category is dropped and the fault is still reported. If the list cannot be read, the fault is still reported.
+3. **Never deleted, only switched off**, at most 12 on at a time, no links or e-mail addresses in names, key made once from the name.
+4. **Owner only**, fresh authenticator code, reason required, audited, every change in an append-only history.
+5. **Not built:** per-facility categories, reporting by category, other languages. Nothing is enforced; this is a convenience for staff.

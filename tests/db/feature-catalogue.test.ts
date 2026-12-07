@@ -76,7 +76,7 @@ describe("only the platform owner, with the authenticator", () => {
   });
   it("the overview lists every feature with its state, requirements and plans", async () => {
     const rows = (await owner((q) => q(`select public.platform_features_overview() as r`)))[0]!.r as Row[];
-    expect(rows).toHaveLength(15);
+    expect(rows).toHaveLength(16);
     expect(rows.find((r) => r.key === "bulk_qr_print")).toMatchObject({ state: "available", requires: ["bulk_import"], core: false });
     expect(rows.find((r) => r.key === "bulk_import")).toMatchObject({ needed_by: ["bulk_qr_print"] });
   });

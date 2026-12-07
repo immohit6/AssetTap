@@ -8,6 +8,7 @@ import { useIdleReset } from "@/components/useIdle";
 import { formatInTimeZone, formatTimeOnly } from "@/lib/time";
 import type { StaffAction, StaffActionResult } from "@/lib/staff-api";
 import { assetAction, setupPinAction } from "@/app/a/[token]/actions";
+import type { FaultCategory } from "@/lib/fault-note";
 
 type Step = "pin" | "setup" | "choose" | "note" | "handover" | "done";
 const ACTION_LABEL = {
@@ -19,8 +20,8 @@ const ACTION_NOTE: Partial<Record<keyof typeof ACTION_LABEL, string>> = {
   accept_transfer: "This item is now yours. Return it when you are done.",
 };
 
-export function AssetFlow({ token, assetName, facilityName, timezone, badgeSignin }: {
-  token: string; assetName: string; facilityName: string; timezone: string; badgeSignin?: boolean;
+export function AssetFlow({ token, assetName, facilityName, timezone, badgeSignin, faultCategories = [] }: {
+  token: string; assetName: string; facilityName: string; timezone: string; badgeSignin?: boolean; faultCategories?: FaultCategory[];
 }) {
   const [step, setStep] = useState<Step>("pin");
   const [busy, setBusy] = useState(false);
@@ -28,6 +29,7 @@ export function AssetFlow({ token, assetName, facilityName, timezone, badgeSigni
   const [lookup, setLookup] = useState<StaffActionResult | null>(null);
   const [result, setResult] = useState<StaffActionResult | null>(null);
   const [note, setNote] = useState("");
+  const [category, setCategory] = useState("");
   const [toRef, setToRef] = useState("");
   const [shift, setShift] = useState<{ name: string; double: boolean }>({ name: "", double: false });
   const pinRef = useRef("");      // memory only: never stored, cleared on reset
@@ -43,7 +45,7 @@ export function AssetFlow({ token, assetName, facilityName, timezone, badgeSigni
   const reset = useCallback(() => {
     session.current += 1;
     pinRef.current = ""; whoRef.current = null; keys.current.clear();
-    setStep("pin"); setSetupDone(false); setShift({ name: "", double: false }); setLookup(null); setResult(null); setError(null); setNote(""); setToRef(""); setBusy(false);
+    setStep("pin"); setSetupDone(false); setShift({ name: "", double: false }); setLookup(null); setResult(null); setError(null); setNote(""); setCategory(""); setToRef(""); setBusy(false);
   }, []);
   const secondsLeft = useIdleReset(60_000, reset, step !== "pin", 10_000);
 
@@ -85,7 +87,7 @@ export function AssetFlow({ token, assetName, facilityName, timezone, badgeSigni
     keys.current.set(action, key);
     try {
       const shiftChoice = action === "collect" && shift.name ? shiftChoiceValue(shift.name, shift.double) : undefined;
-      const r = await assetAction({ token, ...whoRef.current, pin: pinRef.current, action, idempotencyKey: key, note: note || undefined, toRef: colleague, shiftChoice });
+      const r = await assetAction({ token, ...whoRef.current, pin: pinRef.current, action, idempotencyKey: key, note: note || undefined, faultCategory: action === "report_fault" && category ? category : undefined, toRef: colleague, shiftChoice });
       if (s !== session.current) return;
       keys.current.delete(action);
       if (r.ok) { setResult(r); setStep("done"); pinRef.current = ""; whoRef.current = null; }
@@ -155,7 +157,20 @@ export function AssetFlow({ token, assetName, facilityName, timezone, badgeSigni
       {step === "note" && (
         <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); void run("report_fault"); }}>
           <h2 ref={heading} tabIndex={-1} className="text-center text-xl font-semibold outline-none">Report a fault</h2>
-          <label className="label" htmlFor="note">What is wrong? (optional)</label>
+          {faultCategories.length > 0 && (
+            <fieldset>
+              <legend className="label">What kind of problem? (optional)</legend>
+              <div className="grid grid-cols-2 gap-2">
+                {faultCategories.map((c) => (
+                  <label key={c.key} className={`flex min-h-12 cursor-pointer items-center justify-center rounded border px-2 text-center ${category === c.key ? "border-brand-700 bg-brand-50 font-semibold" : "border-slate-300"}`}>
+                    <input type="radio" name="fault-category" className="sr-only" value={c.key} checked={category === c.key} onChange={() => setCategory(c.key)} />
+                    {c.label}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          )}
+          <label className="label" htmlFor="note">{faultCategories.length > 0 ? "Anything to add? (optional)" : "What is wrong? (optional)"}</label>
           <textarea id="note" className="field" rows={3} maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} />
           <p aria-live="assertive" className="min-h-6 font-medium text-red-700">{error ?? ""}</p>
           <button className="btn btn-danger h-14 w-full text-lg" disabled={busy}>{busy ? "Sending…" : "Report fault"}</button>

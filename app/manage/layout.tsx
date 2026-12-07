@@ -28,6 +28,7 @@ export default async function ManageLayout({ children }: { children: React.React
     ...(can("manage_facilities") || facilities.length > 1 ? [{ href: "/manage/facilities", label: "Facilities" }] : []),
     ...(can("manage_guests") ? [{ href: "/manage/guests", label: "Guests" }] : []),
     ...(can("manage_allocation") ? [{ href: "/manage/equipment", label: "Equipment allocation" }] : []),
+    { href: "/manage/templates", label: "Forms and templates" },
     { href: "/manage/readiness", label: "Shift readiness" },
     { href: "/manage/handover", label: "Shift handover" },
     ...(can("manage_members") || can("manage_facility_team") ? [{ href: "/manage/team", label: "Team" }] : []),
