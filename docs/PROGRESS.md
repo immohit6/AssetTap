@@ -133,3 +133,5 @@ D-062: owner page `/platform/email-wording` for five alert e-mails; placeholder 
 
 ## Stage 3 part 2b: fault categories (7 Dec 2026, branch dev/stage3-templates)
 D-063: owner page `/platform/fault-categories`; staff see optional "What kind of problem?" chips when reporting a fault; the choice is written at the start of the note. Verified locally: typecheck, lint, migration check, full test suite (1188 passed, 28 skipped), production build. New tests: 13 database tests, 10 unit tests. Not run: real-Postgres concurrency suite and browser suite; signed-in pages not viewed (no staging site yet).
+
+Stage 3 part 2b applied to `assettap-staging` on 7 Dec 2026 (migration 20270103000300, through the Supabase API, comments left out of the pasted SQL). Checked on staging: both new tables have row-level security; no new `security definer` function lacks a pinned `search_path`; signed-out users and signed-in app users cannot run the staff read (service role only) and the tables are closed to the service role; the six starting categories are on. A non-owner trying to add a category was refused (rolled back, still six rows). Production has NOT been touched.
