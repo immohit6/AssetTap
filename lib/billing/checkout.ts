@@ -6,7 +6,7 @@ import { logServerError } from "@/lib/log";
 import { adminClient } from "@/lib/supabase/admin";
 import type { ApiCode } from "@/lib/billing/api";
 import { INTERVALS, SELF_SERVICE_PLANS, type Interval, type PlanKey } from "@/lib/billing/plans";
-import { billingMode, priceIdFor, setupFeePriceId } from "@/lib/billing/readiness";
+import { currentBillingMode, resolvePriceId, resolveSetupPriceId } from "@/lib/billing/pricing";
 import { createCheckoutSession, createPortalSession, expireCheckoutSession, StripeError } from "@/lib/billing/stripe";
 
 export interface ActivationStatus {
@@ -39,16 +39,33 @@ export const isInterval = (v: unknown): v is Interval => typeof v === "string" &
 const bucket = () => Math.floor(Date.now() / 3_600_000);
 const key = (...parts: string[]) => createHash("sha256").update(parts.join("|")).digest("hex").slice(0, 48);
 
-export async function startCheckout(o: Owner, plan: unknown, interval: unknown): Promise<Result<{ url: string }>> {
+const CODE_PROBLEM: Record<string, ApiCode> = { expired: "code_expired", used_up: "code_unavailable", already_used: "code_unavailable", wrong_plan: "code_wrong_plan" };
+
+/** The customer's typed promotion code, checked by the database for this organisation and plan. Blank means no code. */
+async function approvePromotion(orgId: string, plan: PlanKey, code: unknown): Promise<Result<{ promotion: { id: string; stripePromotionCodeId: string } | null }>> {
+  const typed = typeof code === "string" ? code.trim() : "";
+  if (!typed) return { ok: true, promotion: null };
+  if (typed.length > 30) return { ok: false, code: "code_invalid" };
+  const { data, error } = await adminClient().rpc("promotion_check", { p_org: orgId, p_code: typed, p_plan: plan });
+  if (error) { logServerError("promotion_check_failed", error); return { ok: false, code: "server_error" }; }
+  const r = data as { ok?: boolean; reason?: string; promotion_id?: string; stripe_promotion_code_id?: string } | null;
+  if (!r?.ok) return { ok: false, code: CODE_PROBLEM[r?.reason ?? ""] ?? "code_invalid" };
+  if (!r.promotion_id || !r.stripe_promotion_code_id) return { ok: false, code: "code_invalid" };
+  return { ok: true, promotion: { id: r.promotion_id, stripePromotionCodeId: r.stripe_promotion_code_id } };
+}
+
+export async function startCheckout(o: Owner, plan: unknown, interval: unknown, promotionCode?: unknown): Promise<Result<{ url: string }>> {
   if (!isPlan(plan) || !isInterval(interval)) return { ok: false, code: "invalid_plan" };
-  if (billingMode() === "enquiry") return { ok: false, code: "checkout_unavailable" };
+  if ((await currentBillingMode()) === "enquiry") return { ok: false, code: "checkout_unavailable" };
   const s = o.status;
   // Paid, approved or suspended organisations change plan in the provider's portal; only never-paid (or ended) ones check out here.
   if (!["payment_required", "processing", "cancelled"].includes(s.state)) return { ok: false, code: "already_subscribed" };
-  const priceId = priceIdFor(plan, interval);
+  const priceId = await resolvePriceId(plan, interval);
   if (!priceId) return { ok: false, code: "checkout_unavailable" };
   // The setup fee is charged once: only while the database says this organisation has never been activated.
-  const setupPriceId = s.setup_fee_due ? setupFeePriceId() : null;
+  const setupPriceId = s.setup_fee_due ? await resolveSetupPriceId(plan) : null;
+  const approved = await approvePromotion(o.orgId, plan, promotionCode);
+  if (!approved.ok) return approved;
   const base = serverEnv().APP_URL;
   try {
     // Resuming: earlier, unfinished checkout links are expired first, so a customer cannot end up with two subscriptions.
@@ -58,11 +75,11 @@ export async function startCheckout(o: Owner, plan: unknown, interval: unknown):
     const { data: customer } = await adminClient().rpc("billing_customer_id", { p_org: o.orgId });
     const session = await createCheckoutSession({
       orgId: o.orgId, planKey: plan, interval, priceId, quantity: Math.max(1, s.facilities.length), customerId: typeof customer === "string" ? customer : null,
-      setupPriceId,
+      setupPriceId, promotion: approved.promotion,
       successUrl: `${base}/manage/billing?checkout=return`, cancelUrl: `${base}/manage/billing?checkout=cancelled`,
       // Two clicks at the same moment share one session; a later retry (after the old link was expired above) gets a fresh one,
       // because the expired sessions are part of the key. Reusing a key after expiring its session would hand back the dead link.
-      idempotencyKey: key("checkout", o.orgId, plan, interval, setupPriceId ?? "", ...open),
+      idempotencyKey: key("checkout", o.orgId, plan, interval, setupPriceId ?? "", approved.promotion?.id ?? "", ...open),
     });
     const { error } = await adminClient().rpc("record_billing_checkout", { p_org: o.orgId, p_session: session.id, p_plan: plan, p_interval: interval, p_user: o.userId, p_setup_fee: setupPriceId !== null });
     if (error) logServerError("record_billing_checkout_failed", error);   // the dashboard just won't say "processing"; activation is unaffected
@@ -74,7 +91,7 @@ export async function startCheckout(o: Owner, plan: unknown, interval: unknown):
 }
 
 export async function startPortal(o: Owner): Promise<Result<{ url: string }>> {
-  if (billingMode() === "enquiry") return { ok: false, code: "checkout_unavailable" };
+  if ((await currentBillingMode()) === "enquiry") return { ok: false, code: "checkout_unavailable" };
   const { data: customer } = await adminClient().rpc("billing_customer_id", { p_org: o.orgId });
   if (typeof customer !== "string" || !customer) return { ok: false, code: "no_payment_account" };
   try {

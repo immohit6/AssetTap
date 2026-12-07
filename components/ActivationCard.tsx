@@ -4,7 +4,7 @@ import { checkoutAction, portalAction } from "@/app/manage/billing/actions";
 import type { ActivationStatus } from "@/lib/billing/checkout";
 import type { BillingMode } from "@/lib/billing/readiness";
 
-interface CatalogueForCard { plans: { key: string; name: string; monthly_cents: number; annual_cents: number; active_assets_per_facility: number | null }[] }
+interface CatalogueForCard { plans: { key: string; name: string; monthly_cents: number; annual_cents: number; setup_fee_cents?: number; active_assets_per_facility: number | null }[] }
 
 const STATE_LINE: Record<string, string> = {
   payment_required: "Your AssetTap subscription is not active. Please complete your payment to access your account.",
@@ -39,15 +39,19 @@ export function ActivationCard({ act, mode, catalogue, justReturned, setupFeeNot
               <li key={p.key} className="rounded-lg border border-slate-200 p-3">
                 <p className="font-semibold">{p.name}</p>
                 <p className="text-sm text-slate-700">{p.active_assets_per_facility} active items per facility, unlimited staff</p>
-                {(["monthly", "annual"] as const).map((interval) => (
-                  <form key={interval} action={checkoutAction} className="mt-2">
-                    <input type="hidden" name="plan" value={p.key} />
-                    <input type="hidden" name="interval" value={interval} />
-                    <SubmitButton pendingText="Opening secure checkout…" className={`btn w-full ${act.plan_key === p.key && act.interval === interval ? "btn-primary" : "btn-secondary"}`}>
+                {act.setup_fee_due && (p.setup_fee_cents ?? 0) > 0 && <p className="text-sm text-slate-700">Plus a one-time setup fee of {dollars(p.setup_fee_cents ?? 0)} + GST on your first payment</p>}
+                <form action={checkoutAction} className="mt-2 grid gap-2">
+                  <input type="hidden" name="plan" value={p.key} />
+                  <div>
+                    <label htmlFor={`code-${p.key}`} className="label">Promotion code (optional)</label>
+                    <input id={`code-${p.key}`} name="promotion_code" maxLength={30} autoComplete="off" autoCapitalize="characters" className="field" />
+                  </div>
+                  {(["monthly", "annual"] as const).map((interval) => (
+                    <SubmitButton key={interval} name="interval" value={interval} pendingText="Opening secure checkout…" className={`btn w-full ${act.plan_key === p.key && act.interval === interval ? "btn-primary" : "btn-secondary"}`}>
                       {act.state === "payment_required" || act.state === "processing" ? "Complete payment: " : ""}{interval === "monthly" ? `${dollars(p.monthly_cents)} a month` : `${dollars(p.annual_cents)} a year`}
                     </SubmitButton>
-                  </form>
-                ))}
+                  ))}
+                </form>
               </li>
             ))}
           </ul>

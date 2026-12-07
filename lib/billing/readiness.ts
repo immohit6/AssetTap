@@ -23,11 +23,18 @@ export function setupFeePriceId(env: Record<string, unknown> = serverEnv() as un
   return typeof v === "string" && v.length > 0 ? v : null;
 }
 
-export function billingMode(env: Record<string, unknown> = serverEnv() as unknown as Record<string, unknown>): BillingMode {
+/** The mode, given whether every plan has a price for both intervals (from settings, or from the database; see pricing.ts). */
+export function billingModeWith(env: Record<string, unknown>, allPricesReady: boolean): BillingMode {
   const key = env.STRIPE_SECRET_KEY;
   if (typeof key !== "string" || !env.STRIPE_WEBHOOK_SECRET) return "enquiry";
-  for (const plan of SELF_SERVICE_PLANS) for (const interval of INTERVALS) if (!priceIdFor(plan, interval, env)) return "enquiry";
+  if (!allPricesReady) return "enquiry";
   if (key.startsWith("sk_test_")) return "test";
   if (key.startsWith("sk_live_") && env.STRIPE_ALLOW_LIVE === true) return "live";
   return "enquiry";   // a live key without the owner's approval, or an unrecognised key, never switches purchase on
+}
+
+/** Settings-only mode (the original rule). Pages use `currentBillingMode()` in pricing.ts, which also counts prices made in the portal. */
+export function billingMode(env: Record<string, unknown> = serverEnv() as unknown as Record<string, unknown>): BillingMode {
+  const allPrices = SELF_SERVICE_PLANS.every((plan) => INTERVALS.every((interval) => priceIdFor(plan, interval, env)));
+  return billingModeWith(env, allPrices);
 }

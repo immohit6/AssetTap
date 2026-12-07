@@ -210,3 +210,51 @@ Applied to **staging only**. Production is untouched.
 
 Applied to **staging only**. Production is untouched.
 
+
+## D-053 (7 Dec 2026): owner decisions for the platform expansion (Stage 0 answers)
+1. **Prices confirmed (AUD, excluding GST, shown as "+GST"):** Essential $29/month + $99 setup (10 active items), Standard $49 + $199 (30), Professional $89 + $299 (100). Stored as configurable new price versions, not hard-coded. The display name "Professional" maps to the plan with 100 items; internal plan keys stay stable (`starter`, `professional`, `business`) so history is preserved.
+2. **Existing customers keep their current price** (grandfathered) unless the owner chooses a controlled migration later.
+3. **Scheduler:** Supabase `pg_cron` inside the database (no paid Vercel plan).
+4. **NFC badges and smart docks** are labelled `pilot` in the feature catalogue, not `available`, and are not extended without separate approval.
+5. Preview safety: branch-scoped Vercel Preview variables point `dev/new-features` at staging (verified 7 Dec). Stripe test keys (secret and webhook signing secret) are saved for that branch only. The Stripe key for the agent's own environment will be added as a network secret before Stage 1 in a fresh session.
+
+
+## D-054 (7 Dec 2026): Stage 1 part 1, plan versions and Stripe prices (migration 20270101000100)
+1. **Plan versions.** `plan_versions` holds every version of a plan (draft, scheduled, published, retired). Amounts, name and limit are frozen once scheduled or published; only the lifecycle moves. The `plans` row stays the current published version, so everything that reads it keeps working. Existing prices became version 1.
+2. **D-053 prices are stored as DRAFTS.** Nothing changes for any customer until the owner creates the Stripe test prices and publishes from `/platform/pricing` (fresh authenticator code, reason, audited). Annual stays at 10 months of the monthly price (the old "2 months free" rule); the owner can edit it in the draft. Open question for the owner: the audit said annual would stay unpublished until switched on.
+3. **Grandfathering.** `org_billing.plan_version` records the version a subscription started on. The webhook maps the subscription's price to our plan and version (portal prices first, settings as fallback). Existing subscribers stay on their Stripe price, so they keep their price.
+4. **Limits are not yet grandfathered.** Item limits are read from the plans table for everyone, so publishing a version with a different limit is refused while customers pay on an older version. D-053 limits equal today's, so this does not block anything.
+5. **Stripe products are explicit.** A real test-mode call showed a price created with an inline product becomes that product's default price and cannot be archived. So each plan gets one persistent Product (`stripe_products`), and prices attach to it. The one smoke-test product made while checking (`prod_VlU0npxpbmJPFt`) was archived.
+6. **Test mode only.** Creating Stripe products and prices refuses any key that is not `sk_test_`, even if live billing were approved for checkout. Live prices need separate approval.
+7. **Setup fee is per plan** (from the published version), waivable by the owner with a reason (audited), and shown on the payment screen as "+ GST". If a version has a fee but its price is missing, nothing is charged rather than using an older amount.
+8. **Scheduled price changes** are published by the existing daily job (`plan_versions_activate_due`).
+9. The stale `trial_days = 30` setting is now 0.
+
+Known gaps (next Stage 1 parts): the plan-change revenue preview and history still price a grandfathered customer's current plan from the plans table (wrong after a publish); promotions; controlled customer migration; invoice and revenue view; refund and invoice webhooks.
+
+## D-055 (7 Dec 2026): grandfathered price display (migration 20270101000200)
+The plan-change preview and the recorded change history now price the "from" side at the version the subscription is on (`org_billing.plan_version`; none recorded means version 1, the original settings-priced subscription). The "to" side is the plan's current published price. Closes the D-054 gap on revenue preview; item limits are still not grandfathered. Seen failing first (4900 shown for a customer paying 1990), then passing.
+
+## D-056 (7 Dec 2026): promotions (migration 20270101000300)
+1. **Our database decides eligibility; Stripe applies the discount.** A promotion is created here (`pending`), mirrored to Stripe as a coupon plus promotion code by the server (test mode only), and becomes `active` only when both Stripe ids are recorded. Disabling is immediate here, then Stripe's code is switched off.
+2. **Rules are frozen at creation** (percent or fixed amount, applies to plan / setup fee / both, once / N months / forever, use limit, expiry, plan restriction, private customer). Fix = disable and create a new one. Never deleted.
+3. **Setup-fee-only and plan restrictions use Stripe `applies_to.products`**, which is why plans have persistent Stripe products (D-054). Creating a restricted promotion needs those products to exist first.
+4. **Private offers** are tied to one customer; any other customer gets the same answer as for an unknown code. Used once per customer.
+5. **Limits:** the use limit is also sent to Stripe, which is the hard stop for two customers using the last use at the same moment. Our own check is not atomic with the redemption, and a redemption Stripe already granted is always recorded.
+6. This account's Stripe API needs `promotion[type]=coupon&promotion[coupon]=...` (the old `coupon=` is rejected), found with a throwaway coupon that was deleted afterwards.
+7. **Checkout enforcement (done).** The customer enters a code on the payment form; the server asks `promotion_check` first and only an approved code is passed to Stripe (one specific promotion code, so Stripe's open code box is gone). Refusals use plain reasons (invalid, expired, unavailable, wrong plan). The paid checkout's webhook records the use through `record_promotion_redemption`; a transient failure makes Stripe retry, a refusal from the database itself does not.
+
+## D-057 (7 Dec 2026): controlled migration to the newest price version (migration 20270101000400)
+1. **Grandfathering ends only on purpose.** A customer stays on the version they signed up on until the platform owner moves them, one at a time, from `/platform/pricing`. No bulk move: each one needs a reason and a fresh authenticator code, and is audited (`plan_version_migration`, recorded when the move is requested).
+2. **Order of work:** the database checks and audits (`platform_version_migrate_prepare`), the server changes the Stripe subscription to the target version's own price with proration, then the version is stamped here (`stamp_plan_version`). If the server stops after Stripe changed, the webhook stamps it, so the end state is the same. The Stripe call is idempotent per customer, plan and version.
+3. **Never the settings fallback.** The move uses the database price of the target version only. The settings fallback is the old version-1 price and would silently move nobody. If the target has no Stripe price in this mode the move is refused.
+4. **Known gap:** the audit entry says the move was requested; if Stripe then refuses, there is no separate "failed" entry (the server log has it, and the customer stays on the list).
+5. Allowances already follow the plan's published version for everyone (only price is grandfathered), so a move changes price only.
+
+## D-058 (7 Dec 2026): money record and revenue view (migration 20270101000500)
+1. **An append-only money record** (`billing_payments`) holds paid invoices, failed payments and refunds taken from Stripe's webhook. Never updated or deleted by any role (privileges plus triggers). No foreign key: the record outlives a deleted customer. Test and live money are stored side by side and never mixed in a view.
+2. **Only our own customers.** A paid or failed invoice needs our organisation id from the metadata we set. A refund names no organisation, so it is matched through the Stripe customer; anything else on the Stripe account is ignored (`not_ours`).
+3. **Refunds are totals.** Stripe reports the running total refunded on a charge. We store only the new part, so repeated, replayed or out-of-order events never double count.
+4. **Webhook behaviour:** idempotent on the event id; a database failure returns 500 so Stripe retries; a refusal written by the database itself (code P0001) does not.
+5. **Revenue page** (`/platform/revenue`, platform owner only, each look audited): collected, refunded and failed this month (Sydney time) and over 30 days, and recent entries. Money includes GST. Monthly recurring revenue is before GST, uses each customer's own price version times their facilities, and ignores promotions.
+6. **Known gaps:** disputes are noticed but not recorded as money; a refund of a one-off setup fee counts as a refund like any other; no per-customer invoice list or CSV export yet.

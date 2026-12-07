@@ -18,7 +18,7 @@ export async function checkoutAction(formData: FormData): Promise<void> {
   if (back === "/account/payment" && (who.owner.status.plan_key !== plan || who.owner.status.interval !== interval) && isPlan(plan) && isInterval(interval)) {
     await supabase.rpc("set_pending_plan", { p_org: who.owner.orgId, p_plan: plan, p_interval: interval });
   }
-  const r = await startCheckout(who.owner, plan, interval);
+  const r = await startCheckout(who.owner, plan, interval, formData.get("promotion_code"));
   if (!r.ok) redirect(`${back}?problem=${r.code}`);
   redirect(r.url);
 }

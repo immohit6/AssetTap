@@ -5,17 +5,15 @@ import { ActivationCard } from "@/components/ActivationCard";
 import { AutoRefresh } from "@/components/AutoRefresh";
 import { Alert } from "@/components/ui";
 import { getAccount } from "@/lib/account";
-import { errorMessage, type ApiCode } from "@/lib/billing/api";
+import { errorMessage, isApiCode } from "@/lib/billing/api";
 import { loadOwner } from "@/lib/billing/checkout";
 import { loadCatalogue } from "@/lib/billing/catalogue";
-import { billingMode, setupFeePriceId } from "@/lib/billing/readiness";
+import { currentBillingMode } from "@/lib/billing/pricing";
 import { SUPPORT_EMAIL } from "@/lib/site";
 import { logoutAction } from "../../auth-actions";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Complete payment", robots: { index: false, follow: false } };
-
-const PROBLEMS = new Set<string>(["unauthenticated", "forbidden", "bad_origin", "bad_request", "invalid_plan", "checkout_unavailable", "already_subscribed", "no_payment_account", "provider_error", "server_error"]);
 
 /**
  * The only screen an unpaid organisation can use. It shows the plan, the one-time setup fee (when the owner has set one) and a
@@ -27,7 +25,7 @@ export default async function PaymentPage({ searchParams }: { searchParams: Prom
   if (!user) redirect("/login");
   if (!state?.has_org) redirect(state?.platform_staff_listed ? "/platform" : "/onboarding");
   if (state.operational) redirect("/manage");
-  const problem = q.problem && PROBLEMS.has(q.problem) ? errorMessage(q.problem as ApiCode) : null;
+  const problem = isApiCode(q.problem) ? errorMessage(q.problem) : null;
 
   const shell = (body: React.ReactNode) => (
     <main id="main" className="mx-auto max-w-3xl px-4 py-10">
@@ -44,10 +42,10 @@ export default async function PaymentPage({ searchParams }: { searchParams: Prom
     return shell(<p className="text-slate-700">Only your organisation&apos;s account owner can pay. Please ask them to log in and complete the payment; you&apos;ll have access as soon as it is confirmed.</p>);
   }
   const who = await loadOwner(supabase);
-  const mode = billingMode();
+  const mode = await currentBillingMode();
   const catalogue = mode === "enquiry" ? null : await loadCatalogue();
   const waiting = q.checkout === "return" || (who.ok && who.owner.status.state === "processing");
-  const setupNote = who.ok && who.owner.status.setup_fee_due && setupFeePriceId() ? "A one-time setup fee is added to your first payment." : null;
+  const setupNote = who.ok && who.owner.status.setup_fee_due && catalogue?.plans.some((p) => (p.setup_fee_cents ?? 0) > 0) ? "The one-time setup fee shown with each plan is added to your first payment." : null;
   return shell(
     <>
       {problem && <Alert tone="danger" className="mb-4">{problem}</Alert>}

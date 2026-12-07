@@ -1,0 +1,10 @@
+# Fake placeholder keys (0123456789abcdef) in a unit test, commit 8f628c1. Owner approved allowlisting these exact findings (7 Dec 2026). Replaced by short placeholders in 488e581.
+8f628c166811285e206915927e7bddca447e2c90:tests/unit/pricing.test.ts:generic-api-key:18
+8f628c166811285e206915927e7bddca447e2c90:tests/unit/pricing.test.ts:stripe-access-token:119
+8f628c166811285e206915927e7bddca447e2c90:tests/unit/pricing.test.ts:stripe-access-token:132
+8f628c166811285e206915927e7bddca447e2c90:tests/unit/pricing.test.ts:stripe-access-token:137
+8f628c166811285e206915927e7bddca447e2c90:tests/unit/pricing.test.ts:stripe-access-token:163
+8f628c166811285e206915927e7bddca447e2c90:tests/unit/pricing.test.ts:stripe-access-token:18
+8f628c166811285e206915927e7bddca447e2c90:tests/unit/pricing.test.ts:stripe-access-token:44
+8f628c166811285e206915927e7bddca447e2c90:tests/unit/pricing.test.ts:stripe-access-token:45
+8f628c166811285e206915927e7bddca447e2c90:tests/unit/pricing.test.ts:stripe-access-token:66

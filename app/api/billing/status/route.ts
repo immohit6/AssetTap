@@ -1,6 +1,6 @@
 import { apiError, apiOk } from "@/lib/billing/api";
 import { loadOwner } from "@/lib/billing/checkout";
-import { billingMode } from "@/lib/billing/readiness";
+import { currentBillingMode } from "@/lib/billing/pricing";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -9,5 +9,5 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   const who = await loadOwner(await createClient());
   if (!who.ok) return apiError(who.code);
-  return apiOk({ mode: billingMode(), status: who.owner.status });
+  return apiOk({ mode: await currentBillingMode(), status: who.owner.status });
 }
