@@ -168,3 +168,10 @@ Checked afterwards (structure only): all 13 new tables have RLS on; 37 dock/gues
   3. Check that the one production organisation shows as an approved pilot.
 
   Applying 900 before the app deploy would send unpaid users to a payment page the old app doesn't have.
+
+## Staging apply: new features (7 Dec 2026)
+- Applied `20261231001100_shift_rules`, `001200_job_notices`, `001300_bulk_allocation`, `001400_handover`, `001500_plan_changes` to staging (`nzpdleornpwpovtthebb`) in order through the Supabase tool (recorded as `shift_rules`, `job_notices`, `bulk_allocation`, `handover`, `plan_changes`). All succeeded.
+- Checked afterwards: the 13 key new functions exist; all 7 new tables have row security on; there is exactly one `perform_asset_action` and the anonymous role cannot run it; the security advisor shows only the three known notes.
+- NOT done: a behavioural run on staging (the tests ran locally on PGlite and real Postgres), Stripe test-mode run, email delivery.
+- **Production order (needs owner approval):** after the critical fixes (900, 1000) are live, deploy the app from the merged branch, then apply 1100 to 1500 in order. 1100 renames the old staff action function, so the app and the database should be updated together.
+
