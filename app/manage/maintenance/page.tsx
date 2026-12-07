@@ -6,9 +6,9 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getJobsContext } from "@/lib/auth";
 import { flagTitle } from "@/lib/inspection-flags";
-import { DUE_LABEL, dueStatus, sortPlans, type DueStatus, type PlanRow } from "@/lib/maintenance";
+import { DUE_LABEL, dueStatus, sortPlans, warrantyWindow, type DueStatus, type PlanRow } from "@/lib/maintenance";
 import { formatInTimeZone } from "@/lib/time";
-import { createPlanAction, recordInspectionAction, redactNoteAction, setPlanActiveAction, setPlanPhotoRequiredAction, setPlanTemplateAction } from "../actions";
+import { createPlanAction, recordInspectionAction, redactNoteAction, setPlanActiveAction, setPlanPhotoRequiredAction, setPlanTemplateAction, setPlanTypeAction, setWarrantyAction } from "../actions";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Inspections" };
@@ -21,8 +21,8 @@ export default async function MaintenancePage({ searchParams }: { searchParams: 
   if (!can("view") && !can("manage_jobs")) redirect("/manage/jobs");
   const canEdit = can("manage_assets") || can("manage_jobs");
   const [plansRes, assetsRes, recordsRes, templatesRes, runsRes, flagsRes] = await Promise.all([
-    supabase.from("maintenance_plans").select("id, asset_id, title, interval_days, checklist, block_collect, active, next_due_at, last_done_at, template_id, evidence_required").eq("facility_id", facility.id),
-    supabase.from("assets").select("id, name, category, status").eq("facility_id", facility.id).neq("status", "retired").order("name").limit(500),
+    supabase.from("maintenance_plans").select("id, asset_id, title, interval_days, checklist, block_collect, active, next_due_at, last_done_at, template_id, evidence_required, plan_type").eq("facility_id", facility.id),
+    supabase.from("assets").select("id, name, category, status, warranty_expires_on").eq("facility_id", facility.id).neq("status", "retired").order("name").limit(500),
     supabase.from("maintenance_records").select("id, plan_id, asset_id, result, note, done_at").eq("facility_id", facility.id).order("done_at", { ascending: false }).limit(15),
     supabase.rpc("form_templates_list", { p_facility: facility.id }),
     supabase.rpc("inspection_runs_list", { p_facility: facility.id, p_limit: 15 }),
@@ -92,6 +92,14 @@ export default async function MaintenancePage({ searchParams }: { searchParams: 
                       </form>
                     </details>
                   )}
+                  <form action={setPlanTypeAction} className="flex flex-wrap items-end gap-2">
+                    <input type="hidden" name="planId" value={p.id} />
+                    <div><label htmlFor={`type-${p.id}`} className="label">Kind</label>
+                      <select id={`type-${p.id}`} name="type" defaultValue={p.plan_type ?? "inspection"} className="field">
+                        <option value="inspection">Inspection</option><option value="service">Service</option><option value="calibration">Calibration</option>
+                      </select></div>
+                    <SubmitButton pendingText="Saving…">Save</SubmitButton>
+                  </form>
                   <form action={setPlanActiveAction}>
                     <input type="hidden" name="planId" value={p.id} />
                     <input type="hidden" name="active" value={p.active ? "false" : "true"} />
@@ -121,6 +129,35 @@ export default async function MaintenancePage({ searchParams }: { searchParams: 
           );
         })}
       </div>
+
+      <Card title="Warranty dates" className="mt-6">
+        {(() => {
+          const withDate = ((assetsRes.data ?? []) as { id: string; name: string; warranty_expires_on: string | null }[]).filter((x) => x.warranty_expires_on).sort((x, y) => String(x.warranty_expires_on).localeCompare(String(y.warranty_expires_on)));
+          const { today, soon } = warrantyWindow();
+          return (
+            <>
+              {withDate.length === 0 ? <p className="text-slate-600">No warranty dates recorded yet.</p> : (
+                <ul className="divide-y divide-slate-200">
+                  {withDate.map((x) => (
+                    <li key={x.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
+                      <span><strong>{x.name}</strong>: ends {x.warranty_expires_on}</span>
+                      {x.warranty_expires_on! < today ? <Badge tone="neutral">Expired</Badge> : x.warranty_expires_on! <= soon ? <Badge tone="warning">Ends within 90 days</Badge> : <Badge tone="success">In warranty</Badge>}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {canEdit && (
+                <form action={setWarrantyAction} className="mt-3 flex flex-wrap items-end gap-2">
+                  <div><label htmlFor="w-asset" className="label">Item</label>
+                    <select id="w-asset" name="assetId" required defaultValue="" className="field"><option value="" disabled>Choose an item</option>{assets.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></div>
+                  <div><label htmlFor="w-date" className="label">Warranty ends (leave empty to clear)</label><input id="w-date" name="date" type="date" className="field" /></div>
+                  <SubmitButton pendingText="Saving…">Save</SubmitButton>
+                </form>
+              )}
+            </>
+          );
+        })()}
+      </Card>
 
       {flags.length > 0 && (
         <Card title={`Needs a look (${flags.length})`} className="mt-6">

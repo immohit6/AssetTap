@@ -437,6 +437,28 @@ export async function setPlanTemplateAction(formData: FormData) {
   backOk("/manage/maintenance", template ? "plan_template_set" : "plan_template_removed");
 }
 
+/** Mark an inspection as a service or a calibration (same schedule, same alerts). */
+export async function setPlanTypeAction(formData: FormData) {
+  const p = z.object({ planId: uuidSchema, type: z.enum(["inspection", "service", "calibration"]) }).safeParse(Object.fromEntries(formData));
+  if (!p.success) backError("/manage/maintenance", "plan_type_invalid");
+  const { supabase } = await getManagerContext();
+  const { error } = await supabase.rpc("set_maintenance_plan_type", { p_plan_id: p.data!.planId, p_type: p.data!.type });
+  if (error) backError("/manage/maintenance", errorCodeFromDb(error.message));
+  revalidatePath("/manage", "layout");
+  backOk("/manage/maintenance", "plan_type_set");
+}
+
+/** Set or clear the date an item's warranty ends. */
+export async function setWarrantyAction(formData: FormData) {
+  const p = z.object({ assetId: uuidSchema, date: z.union([z.literal(""), z.string().regex(/^\d{4}-\d{2}-\d{2}$/)]) }).safeParse(Object.fromEntries(formData));
+  if (!p.success) backError("/manage/maintenance", "warranty_invalid");
+  const { supabase } = await getManagerContext();
+  const { error } = await supabase.rpc("set_asset_warranty", { p_asset_id: p.data!.assetId, p_expires: p.data!.date === "" ? null : p.data!.date });
+  if (error) backError("/manage/maintenance", errorCodeFromDb(error.message));
+  revalidatePath("/manage", "layout");
+  backOk("/manage/maintenance", "warranty_saved");
+}
+
 /** Say whether staff must add a photo to finish this inspection. */
 export async function setPlanPhotoRequiredAction(formData: FormData) {
   const plan = uuidSchema.safeParse(formData.get("planId"));

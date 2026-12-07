@@ -21,13 +21,14 @@ interface Row {
 export default async function Board({ searchParams }: { searchParams: Promise<{ status?: string; ok?: string; error?: string }> }) {
   const sp = await searchParams;
   const { supabase, facility, can, orgId } = await getManagerContext();
-  const [{ data }, { data: onboarding }] = await Promise.all([
+  const [{ data }, { data: onboarding }, { count: heldCount }] = await Promise.all([
     supabase
       .from("asset_board")
       .select("id, name, category, short_code, status, display_status, holder_name, checked_out_at, checked_out_local, due_local")
       .eq("facility_id", facility.id)
       .order("name"),
     supabase.rpc("get_onboarding", { p_org: orgId, p_facility: facility.id }),
+    supabase.from("asset_holds").select("id", { count: "exact", head: true }).eq("facility_id", facility.id).eq("status", "open"),
   ]);
   const ob = onboarding as { done: number; total: number; welcome_seen: boolean; completed: boolean } | null;
   if (ob && !ob.welcome_seen) redirect("/manage/welcome"); // first visit after payment: the welcome page
@@ -51,6 +52,13 @@ export default async function Board({ searchParams }: { searchParams: Promise<{ 
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-brand-200 bg-brand-50 p-3">
           <p className="font-medium text-brand-900">Setting up: {ob.done} of {ob.total} steps done.</p>
           <Link href="/manage/welcome#checklist" className="btn btn-secondary min-h-10">Continue setup</Link>
+        </div>
+      )}
+
+      {(heldCount ?? 0) > 0 && (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300 bg-amber-50 p-3">
+          <p className="font-medium">{heldCount} {heldCount === 1 ? "item is" : "items are"} in quarantine and cannot be collected.</p>
+          <Link href="/manage/quarantine" className="btn btn-secondary min-h-10">Open quarantine</Link>
         </div>
       )}
 
