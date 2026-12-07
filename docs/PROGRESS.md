@@ -180,3 +180,6 @@ Applied to `assettap-staging` (migration 20270106000200, via the Supabase API, c
 ## Stage 7 part 1: operations report (7 Dec 2026, branch dev/stage7-reporting, stacked on dev/stage6-lifecycle)
 - Migration `20270107000100` (applied to staging only, verified: security definer, pinned search_path, anon cannot run it). Page `/manage/reports/operations` and CSV export. 9 database tests and 2 unit tests. Full suite 1343 passed, 28 skipped; typecheck, lint, build and migration check clean.
 - Not done: owner-wide aggregates and audited detail access (needs owner approval), charts, scheduled reports. Page never viewed in a browser (no staging site yet).
+
+## Stage 7 part 2: organisation-wide totals (7 Dec 2026, branch dev/stage7-owner-totals, stacked on dev/stage7-reporting)
+- Migration `20270107000200` (staging only, verified). Page `/manage/reports/all-facilities` + CSV. 5 database tests, 1 unit test; full suite 1349 passed, 28 skipped; typecheck, lint, build, migration check clean. Not viewed in a browser. Break-glass detail access not built.

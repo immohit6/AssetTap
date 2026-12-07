@@ -21,3 +21,15 @@ describe("operations report helpers", () => {
     expect(rows.every((x) => x.length === 3)).toBe(true);
   });
 });
+
+import { orgRows, sumOperations } from "@/lib/operations-report";
+describe("organisation totals helpers", () => {
+  it("adds facilities up and ends the CSV with a total row", () => {
+    const rows = [{ facility_id: "1", name: "North", report: r }, { facility_id: "2", name: "South", report: r }];
+    expect(sumOperations(rows).insp_runs).toBe(6);
+    const csv = orgRows(rows);
+    expect(csv).toHaveLength(3);
+    expect(csv[2]![0]).toBe("All facilities");
+    expect(csv[2]![1]).toBe(6);
+  });
+});

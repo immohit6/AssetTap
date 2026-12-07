@@ -13,13 +13,13 @@ function Stat({ label, value, note }: { label: string; value: string | number; n
 }
 
 export default async function OperationsReportPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  const { supabase, facility } = await getManagerContext();
+  const { supabase, facility, facilities } = await getManagerContext();
   const range = parseReportRange(await searchParams, facility.timezone);
   const { report: r, error } = await loadOperations(supabase, facility.id, range);
   return (
     <>
       <PageHeader title="Operations report" intro={`Inspections, recurring tasks, quarantine and repair jobs at ${facility.name}. These are counts, not rankings of people. Days follow ${facility.timezone}.`} />
-      <p className="mb-3"><Link className="underline" href="/manage/reports">Back to the equipment use report</Link></p>
+      <p className="mb-3"><Link className="underline" href="/manage/reports">Back to the equipment use report</Link>{facilities.length > 1 && <> · <Link className="underline" href="/manage/reports/all-facilities">All facilities (owners and administrators)</Link></>}</p>
       <form method="get" className="card mb-4 flex flex-wrap items-end gap-3">
         <div><label htmlFor="from" className="label">From</label><input id="from" name="from" type="date" defaultValue={range.from} className="field" /></div>
         <div><label htmlFor="to" className="label">To (included)</label><input id="to" name="to" type="date" defaultValue={range.to} className="field" /></div>

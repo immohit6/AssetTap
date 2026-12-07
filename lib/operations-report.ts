@@ -34,3 +34,31 @@ export function operationsRows(r: OperationsReport): (string | number)[][] {
     ["Repair jobs", "Opened", j.opened], ["Repair jobs", "Done", j.done], ["Repair jobs", "Open now", j.open_now],
   ];
 }
+
+export interface FacilityOperations { facility_id: string; name: string; report: OperationsReport }
+
+/** Organisation-wide totals: one report per facility, each with that facility's own days. Owners and administrators only (the database decides). */
+export async function loadOrgOperations(supabase: SupabaseClient, orgId: string, from: string, to: string) {
+  const { data, error } = await supabase.rpc("org_operations_totals", { p_org: orgId, p_from: from, p_to: to });
+  return { rows: (data ?? []) as FacilityOperations[], error };
+}
+
+/** Sum of every facility's report, for the headline numbers. */
+export function sumOperations(rows: FacilityOperations[]) {
+  const n = (pick: (r: OperationsReport) => number) => rows.reduce((t, x) => t + Number(pick(x.report) ?? 0), 0);
+  return {
+    insp_runs: n((r) => r.inspections.runs), insp_passed: n((r) => r.inspections.passed), insp_failed: n((r) => r.inspections.failed),
+    tasks_total: n((r) => r.tasks.total), tasks_done: n((r) => r.tasks.done), tasks_late: n((r) => r.tasks.done_late), tasks_missed: n((r) => r.tasks.missed),
+    q_placed: n((r) => r.quarantine.placed), q_open: n((r) => r.quarantine.open_now),
+    jobs_opened: n((r) => r.jobs.opened), jobs_done: n((r) => r.jobs.done), jobs_open: n((r) => r.jobs.open_now),
+  };
+}
+
+/** One CSV row per facility, then a total row. Counts only. */
+export const ORG_HEADERS = ["Facility", "Inspections finished", "Passed", "Failed", "Tasks due", "Tasks done on time (%)", "Tasks missed", "Quarantine placed", "In quarantine now", "Repair jobs opened", "Repair jobs done", "Repair jobs open now"];
+export function orgRows(rows: FacilityOperations[]): (string | number)[][] {
+  const line = (name: string, r: OperationsReport): (string | number)[] => [name, r.inspections.runs, r.inspections.passed, r.inspections.failed, r.tasks.total, percent(r.tasks.done - r.tasks.done_late, r.tasks.total), r.tasks.missed, r.quarantine.placed, r.quarantine.open_now, r.jobs.opened, r.jobs.done, r.jobs.open_now];
+  const t = sumOperations(rows);
+  return [...rows.map((x) => line(x.name, x.report)),
+    ["All facilities", t.insp_runs, t.insp_passed, t.insp_failed, t.tasks_total, percent(t.tasks_done - t.tasks_late, t.tasks_total), t.tasks_missed, t.q_placed, t.q_open, t.jobs_opened, t.jobs_done, t.jobs_open]];
+}
