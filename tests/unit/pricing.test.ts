@@ -15,7 +15,7 @@ import { createPrice, createProduct, StripeError } from "@/lib/billing/stripe";
 
 beforeEach(() => {
   for (const k of Object.keys(env)) delete env[k];
-  Object.assign(env, { STRIPE_SECRET_KEY: "sk_test_0123456789abcdef", STRIPE_WEBHOOK_SECRET: "whsec_0123456789abcdef", STRIPE_ALLOW_LIVE: false });
+  Object.assign(env, { STRIPE_SECRET_KEY: "sk_test_x", STRIPE_WEBHOOK_SECRET: "whsec_x", STRIPE_ALLOW_LIVE: false });
   rpc.mockReset();
 });
 afterEach(() => vi.unstubAllGlobals());
@@ -41,8 +41,8 @@ describe("billing mode", () => {
     expect(billingModeWith(env, true)).toBe("test");
     expect(billingModeWith(env, false)).toBe("enquiry");
     expect(billingModeWith({ ...env, STRIPE_WEBHOOK_SECRET: undefined }, true)).toBe("enquiry");
-    expect(billingModeWith({ ...env, STRIPE_SECRET_KEY: "sk_live_0123456789abcdef" }, true)).toBe("enquiry");
-    expect(billingModeWith({ ...env, STRIPE_SECRET_KEY: "sk_live_0123456789abcdef", STRIPE_ALLOW_LIVE: true }, true)).toBe("live");
+    expect(billingModeWith({ ...env, STRIPE_SECRET_KEY: "sk_live_x" }, true)).toBe("enquiry");
+    expect(billingModeWith({ ...env, STRIPE_SECRET_KEY: "sk_live_x", STRIPE_ALLOW_LIVE: true }, true)).toBe("live");
   });
 });
 
@@ -63,7 +63,7 @@ describe("where prices come from", () => {
     dbHas({});
     await resolvePriceId("starter", "monthly");
     expect(rpc).toHaveBeenCalledWith("stripe_price_ids", { p_plan: "starter", p_livemode: false });
-    env.STRIPE_SECRET_KEY = "sk_live_0123456789abcdef";
+    env.STRIPE_SECRET_KEY = "sk_live_x";
     rpc.mockClear();
     await resolvePriceId("starter", "monthly");
     expect(rpc).toHaveBeenCalledWith("stripe_price_ids", { p_plan: "starter", p_livemode: true });
@@ -116,7 +116,7 @@ describe("creating a Stripe price", () => {
     expect(Object.fromEntries(body)).toMatchObject({ currency: "aud", unit_amount: "2900", tax_behavior: "exclusive", "recurring[interval]": "month", product: "prod_essential_1", nickname: "Essential v2 monthly", "metadata[plan_key]": "starter", "metadata[plan_version]": "2", "metadata[kind]": "recurring" });
     expect(Object.fromEntries(body)).not.toHaveProperty("product_data[name]");   // an inline product would become an un-archivable default price
     expect(init.headers["Idempotency-Key"]).toBe("k1");
-    expect(init.headers.Authorization).toBe("Bearer sk_test_0123456789abcdef");
+    expect(init.headers.Authorization).toBe("Bearer sk_test_x");
   });
   it("makes a yearly price with the year interval, and a setup fee with no recurrence", async () => {
     const f = stubFetch({ id: "price_new_abc123", livemode: false });
@@ -129,12 +129,12 @@ describe("creating a Stripe price", () => {
   });
   it("is refused for a live key (before any request is sent), a missing key, and bad amounts", async () => {
     const f = stubFetch({ id: "price_new_abc123", livemode: false });
-    env.STRIPE_SECRET_KEY = "sk_live_0123456789abcdef";
+    env.STRIPE_SECRET_KEY = "sk_live_x";
     env.STRIPE_ALLOW_LIVE = true;                        // even with live billing "approved" for checkout, portal price creation stays test-only
     await expect(createPrice(input)).rejects.toMatchObject({ code: "test_mode_only" });
     delete env.STRIPE_SECRET_KEY;
     await expect(createPrice(input)).rejects.toMatchObject({ code: "test_mode_only" });
-    env.STRIPE_SECRET_KEY = "sk_test_0123456789abcdef";
+    env.STRIPE_SECRET_KEY = "sk_test_x";
     for (const amountCents of [0, -5, 1.5, 10_000_001]) await expect(createPrice({ ...input, amountCents })).rejects.toMatchObject({ code: "bad_amount" });
     await expect(createPrice({ ...input, productId: "essential" })).rejects.toMatchObject({ code: "bad_product" });
     expect(f).not.toHaveBeenCalled();
@@ -146,7 +146,7 @@ describe("creating a Stripe price", () => {
     await expect(createPrice(input)).rejects.toMatchObject({ code: "bad_response" });
   });
   it("turns a Stripe error into a short code, never the raw message", async () => {
-    stubFetch({ error: { code: "rate_limit", message: "secret details sk_test_xxx" } }, false);
+    stubFetch({ error: { code: "rate_limit", message: "secret details sk_test_y" } }, false);
     await expect(createPrice(input)).rejects.toMatchObject({ code: "rate_limit", message: "Stripe 400 rate_limit" });
   });
 });
@@ -160,7 +160,7 @@ describe("creating a Stripe product", () => {
     expect(url).toBe("https://api.stripe.com/v1/products");
     expect(Object.fromEntries(new URLSearchParams(init.body))).toMatchObject({ name: "AssetTap Essential setup fee", "metadata[plan_key]": "starter", "metadata[kind]": "setup" });
     expect(init.headers["Idempotency-Key"]).toBe("p1");
-    env.STRIPE_SECRET_KEY = "sk_live_0123456789abcdef";
+    env.STRIPE_SECRET_KEY = "sk_live_x";
     await expect(createProduct({ planKey: "starter", kind: "plan", displayName: "Essential", idempotencyKey: "p2" })).rejects.toMatchObject({ code: "test_mode_only" });
     expect(f).toHaveBeenCalledTimes(1);
   });
