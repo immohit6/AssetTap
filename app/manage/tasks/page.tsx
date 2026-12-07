@@ -50,7 +50,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
           <h2 className="text-lg font-semibold">Add a recurring task</h2>
           <form action={createTaskScheduleAction} className="mt-3 grid gap-3 sm:grid-cols-2">
             <input type="hidden" name="facilityId" value={facility.id} />
-            <div className="sm:col-span-2"><label htmlFor="task-title" className="label">Task name</label>
+            <div className="sm:col-span-2"><label htmlFor="task-title" className="label">Task name (required)</label>
               <input id="task-title" name="title" required minLength={3} maxLength={80} className="field" placeholder="Wipe down handsets" /></div>
             <div><label htmlFor="task-mode" className="label">Repeats</label>
               <select id="task-mode" name="mode" className="field" defaultValue="time">
