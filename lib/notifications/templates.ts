@@ -1,6 +1,6 @@
 import { formatInTimeZone } from "@/lib/time";
 
-export type NotificationKind = "overdue_manager" | "overdue_owner" | "fault" | "maintenance_due" | "missing_auto" | "guest_access_ended";
+export type NotificationKind = "overdue_manager" | "overdue_owner" | "fault" | "maintenance_due" | "missing_auto" | "guest_access_ended" | "handover_reminder" | "handover_escalation";
 export interface Message { to: string; subject: string; text: string }
 export interface QueuedNotification { id: string; kind: NotificationKind; recipient_email: string; payload: Record<string, unknown>; attempts: number }
 
@@ -40,6 +40,25 @@ export function renderNotification(n: QueuedNotification, appUrl: string): Messa
       to: n.recipient_email,
       subject: `Guest access ${revoked ? "revoked" : "ended"} with equipment still out: ${guest}`,
       text: `${guest}'s access${facility ? ` at ${facility}` : ""} ${revoked ? "was revoked" : "ended"} at ${when(p.ended_at, tz)}, and they still hold ${held} ${held === 1 ? "item" : "items"}.\n\nNothing has been returned automatically. They can still return the equipment themselves, or you can return it for them. See who holds what here: ${appUrl}/manage/guests${footer}`,
+    };
+  }
+  if (n.kind === "handover_reminder" || n.kind === "handover_escalation") {
+    const out = clean(p.outgoing_shift, 40) || "The outgoing shift";
+    const inc = clean(p.incoming_shift, 40) || "the incoming shift";
+    const at = when(p.change_at, tz);
+    if (n.kind === "handover_reminder") {
+      return {
+        to: n.recipient_email,
+        subject: `Shift handover soon: ${out} to ${inc}`,
+        text: `The handover from ${out} to ${inc}${facility ? ` at ${facility}` : ""} is at ${at}.\n\nBoth nurses confirm it on the shared tablet (Shift handover) or on the dashboard: ${appUrl}/manage/handover${footer}`,
+      };
+    }
+    const missing = Array.isArray(p.missing_sides) ? p.missing_sides.filter((x): x is string => x === "outgoing" || x === "incoming") : [];
+    const out_ = Math.max(0, Math.floor(Number(p.still_out ?? 0)));
+    return {
+      to: n.recipient_email,
+      subject: `Shift handover not confirmed: ${out} to ${inc}`,
+      text: `The handover from ${out} to ${inc}${facility ? ` at ${facility}` : ""} was due at ${at} and has not been confirmed by ${missing.length ? `the ${missing.join(" and ")} ${missing.length === 1 ? "nurse" : "nurses"}` : "both nurses"}.${out_ > 0 ? ` ${out_} ${out_ === 1 ? "item is" : "items are"} still out with the ${out} shift.` : ""}\n\nSee the handover here: ${appUrl}/manage/handover${footer}`,
     };
   }
   if (n.kind === "maintenance_due") {

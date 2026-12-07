@@ -6,7 +6,8 @@
 export const MAX_IMPORT_ROWS = 500;
 export const MAX_ISSUES_SHOWN = 25;
 
-export interface ImportRow { employeeId: string; name: string }
+/** `designation` is optional: a professional designation (for example "Registered Nurse (RN)" or "PCA") used for phone allocation. */
+export interface ImportRow { employeeId: string; name: string; designation?: string }
 export interface ImportIssue { line: number; message: string }
 export interface ParsedImport { rows: ImportRow[]; issues: ImportIssue[]; issueCount: number; warnings: string[] }
 
@@ -19,6 +20,7 @@ const norm = (v: Cell) => String(v ?? "").toLowerCase().replace(/[^a-z0-9]/g, ""
 const ID_HEADERS = new Set(["employeeid", "employeenumber", "employeeno", "employeecode", "empid", "empno", "staffid",
   "staffnumber", "staffno", "staffcode", "payrollid", "payrollnumber", "payrollno", "payrollcode", "employeeref", "id"]);
 const NAME_HEADERS = new Set(["name", "fullname", "employeename", "staffname", "displayname"]);
+const DESIGNATION_HEADERS = new Set(["designation", "professionaldesignation", "jobrole", "role", "position", "jobtitle"]);
 const FIRST_HEADERS = new Set(["firstname", "givenname", "givennames"]);
 const LAST_HEADERS = new Set(["lastname", "surname", "familyname"]);
 
@@ -85,6 +87,7 @@ export function parseStaffRows(grid: Cell[][], options: ParseOptions = {}): Pars
     return result([]);
   }
   if (nameCol < 0) nameCol = firstCol;
+  const desCol = header.findIndex((h) => DESIGNATION_HEADERS.has(h));
 
   const body = grid.slice(headerIndex + 1);
   while (body.length && isBlank(body[body.length - 1]!)) body.pop();
@@ -121,6 +124,15 @@ export function parseStaffRows(grid: Cell[][], options: ParseOptions = {}): Pars
     const firstSeen = seen.get(key);
     if (firstSeen !== undefined) return fail(line, `Row ${line}: Employee ID ${employeeId} is already used on row ${firstSeen}.`);
     seen.set(key, line);
+    if (desCol >= 0) {
+      const d = cellToText(r[desCol]);
+      if (d.problem) return fail(line, `Row ${line}: ${d.problem}.`);
+      const designation = d.text.replace(/\s+/g, " ").trim();
+      if (designation.length > 80) return fail(line, `Row ${line}: the designation is longer than 80 characters.`);
+      if (CONTROL_CHARS.test(designation)) return fail(line, `Row ${line}: the designation contains hidden characters.`);
+      rows.push(designation ? { employeeId, name, designation } : { employeeId, name });
+      return;
+    }
     rows.push({ employeeId, name });
   });
   if (numericIds > 0) {
@@ -134,9 +146,9 @@ export function parseStaffRows(grid: Cell[][], options: ParseOptions = {}): Pars
 /** Re-validates rows that came back from the browser. The browser is never trusted: same rules, same limits. */
 export function revalidateRows(raw: unknown, options: ParseOptions = {}): ParsedImport {
   if (!Array.isArray(raw)) return { rows: [], issues: [{ line: 0, message: "Invalid import data." }], issueCount: 1, warnings: [] };
-  const grid: Cell[][] = [["Employee ID", "Name"], ...raw.map((r) => {
-    const o = (r ?? {}) as { employeeId?: unknown; name?: unknown };
-    return [typeof o.employeeId === "string" ? o.employeeId : "", typeof o.name === "string" ? o.name : ""] as Cell[];
+  const grid: Cell[][] = [["Employee ID", "Name", "Designation"], ...raw.map((r) => {
+    const o = (r ?? {}) as { employeeId?: unknown; name?: unknown; designation?: unknown };
+    return [typeof o.employeeId === "string" ? o.employeeId : "", typeof o.name === "string" ? o.name : "", typeof o.designation === "string" ? o.designation : ""] as Cell[];
   })];
   return parseStaffRows(grid, options);
 }

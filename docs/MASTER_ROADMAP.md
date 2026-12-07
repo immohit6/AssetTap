@@ -73,6 +73,8 @@ Critical path: **M1.3 → M2.1 → M2.2 → M3.2 → M4.3** (integrity, permissi
 | **F. Commercial** | M6.1 to M6.6, M7.4 to M7.7 | Platform dashboard, Stripe test mode, plan limits, legal/ops |
 | **G. Release** | Phase 8 final gates, Phase 9 | Independent re-review, restore drill, staging soak, go-live checklist |
 
+**Update 7 Dec 2026:** the critical-fixes brief (D-051, branch `dev/critical-fixes`) and the 7-feature brief (D-052, branch `dev/new-features`: shift return rules, job pop-ups, designations, tablet enrolment QR, handover dashboard, plan changes, owner emails) are done in the repository and on staging. Neither is merged or in production. Next: owner review of both pull requests, Stripe test keys, an email provider, and a decision on a more frequent scheduler.
+
 Between waves I stop, report in plain English, and you approve the next wave. Within a wave I run to completion without asking about minor choices.
 
 ## 5. Phase 1: Foundation and technical audit

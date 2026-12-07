@@ -14,6 +14,9 @@ export const OK_MESSAGES = {
   pin_unlocked: "Unblocked. The wrong attempts stay in the record.",
   staff_anonymised: "Name and Employee ID removed. The equipment history is kept.",
   item_missing: "Marked as missing. Staff cannot collect it until it is found.",
+  due_extended: "Due time extended.",
+  handover_confirmed: "Handover confirmed. It is kept in the handover history.",
+  handover_settings_saved: "Handover reminder settings saved.",
   item_recovered: "Recorded as found.",
   item_moved: "Item moved to the chosen person. Any waiting hand-over was cancelled.",
   badge_saved: "Badge saved. They can now tap it, then enter their PIN.",
@@ -46,6 +49,11 @@ export const OK_MESSAGES = {
 
 export const ERROR_MESSAGES = {
   unknown_item: "Unknown item.",
+  extend_invalid: "Choose how much longer (up to 7 days from now) and give a short reason.",
+  handover_none: "There is no shift handover at the moment. A handover can be confirmed from an hour before the change until four hours after it.",
+  handover_done: "That side of the handover has already been confirmed.",
+  handover_invalid: "Choose whether you are finishing or starting your shift.",
+  handover_settings_invalid: "The reminder must be 0 to 240 minutes before the change, and escalation 5 to 480 minutes after it.",
   unknown_person: "Unknown person.",
   unknown_tablet: "Unknown tablet.",
   no_access: "You don't have access to that.",

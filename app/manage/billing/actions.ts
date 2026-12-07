@@ -2,6 +2,9 @@
 import { redirect } from "next/navigation";
 import { isInterval, isPlan, loadOwner, startCheckout, startPortal } from "@/lib/billing/checkout";
 import { createClient } from "@/lib/supabase/server";
+import { revalidatePath } from "next/cache";
+import { getManagerContext } from "@/lib/auth";
+import { changePlan } from "@/lib/billing/plan-change";
 
 /** Both forms post here. The plan and interval are checked against an allow-list; prices and the organisation come from the server. */
 export async function checkoutAction(formData: FormData): Promise<void> {
@@ -26,4 +29,43 @@ export async function portalAction(): Promise<void> {
   const r = await startPortal(who.owner);
   if (!r.ok) redirect(`/manage/billing?problem=${r.code}`);
   redirect(r.url);
+}
+
+const PLAN_PROBLEM: Record<string, string> = { invalid: "plan_invalid", unavailable: "plan_unavailable", refused: "plan_refused", provider_error: "plan_provider", server_error: "plan_server" };
+
+/**
+ * Upgrade or downgrade. The plan, interval, items to keep and reason come from the form; the organisation, prices and permission
+ * come from the session and the database. Stripe is changed first; nothing changes here if Stripe refuses.
+ */
+export async function changePlanAction(formData: FormData): Promise<void> {
+  const { supabase, orgId, can } = await getManagerContext();
+  const plan = String(formData.get("plan") ?? "");
+  const interval = String(formData.get("interval") ?? "");
+  const back = `/manage/billing/change?plan=${encodeURIComponent(plan.slice(0, 30))}&interval=${encodeURIComponent(interval.slice(0, 10))}`;
+  if (!can("manage_billing")) redirect(`${back}&problem=plan_refused`);
+  const keep = formData.getAll("keep").map(String).slice(0, 5000);
+  const reason = String(formData.get("reason") ?? "").trim().slice(0, 500) || null;
+  const r = await changePlan(supabase, orgId, plan, interval, keep, reason);
+  if (!r.ok) {
+    const m = r.message ?? "";
+    const code = /why you are moving/i.test(m) ? "plan_reason" : /allows \d+/i.test(m) ? "plan_keep_limit" : /already your plan/i.test(m) ? "plan_same"
+      : /active subscription/i.test(m) ? "plan_no_subscription" : /expired/i.test(m) ? "plan_expired" : PLAN_PROBLEM[r.code] ?? "plan_server";
+    redirect(`${back}&problem=${code}`);
+  }
+  revalidatePath("/manage", "layout");
+  redirect("/manage/billing?changed=1");
+}
+
+/** A manager chooses which items stay active at the current facility (within the plan's allowance). */
+export async function planItemsAction(formData: FormData): Promise<void> {
+  const { supabase, facility, can } = await getManagerContext();
+  if (!can("manage_assets")) redirect("/manage/plan-items?problem=forbidden");
+  const keep = formData.getAll("keep").map(String).filter((k) => /^[0-9a-f-]{36}$/i.test(k)).slice(0, 5000);
+  const { error } = await supabase.rpc("assets_plan_selection", { p_facility: facility.id, p_keep: keep });
+  if (error) {
+    const code = /allows \d+/i.test(error.message) ? "too_many" : /no item limit/i.test(error.message) ? "unlimited" : "failed";
+    redirect(`/manage/plan-items?problem=${code}`);
+  }
+  revalidatePath("/manage", "layout");
+  redirect("/manage/plan-items?saved=1");
 }

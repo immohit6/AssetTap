@@ -50,6 +50,13 @@ export async function sweepAlerts(now: Date) {
   return data as { overdue: number; escalated: number; faults: number; maintenance: number };
 }
 
+/** Shift handover reminders before a change and escalation when a handover is not confirmed by both sides (each once). */
+export async function sweepHandovers(now: Date) {
+  const { data, error } = await adminClient().rpc("handover_sweep", { p_now: now.toISOString() });
+  if (error) throw new Error("handover_sweep failed");
+  return data as { reminders: number; escalations: number };
+}
+
 /** Raises a job for every inspection that has come due (once per plan while a job is open). */
 export async function sweepJobs(now: Date) {
   const { data, error } = await adminClient().rpc("sweep_jobs", { p_now: now.toISOString() });

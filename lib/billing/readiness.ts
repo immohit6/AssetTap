@@ -11,6 +11,12 @@ export function priceIdFor(plan: PlanKey, interval: Interval, env: Record<string
   return typeof v === "string" && v.length > 0 ? v : null;
 }
 
+/** Our plan for one of our configured Stripe prices (any interval), or null for a price we did not configure. */
+export function planForPrice(priceId: string, env: Record<string, unknown> = serverEnv() as unknown as Record<string, unknown>): PlanKey | null {
+  for (const plan of SELF_SERVICE_PLANS) for (const interval of INTERVALS) if (priceIdFor(plan, interval, env) === priceId) return plan;
+  return null;
+}
+
 /** The one-time setup fee price, when the owner has set one. Never from the browser. */
 export function setupFeePriceId(env: Record<string, unknown> = serverEnv() as unknown as Record<string, unknown>): string | null {
   const v = env.STRIPE_PRICE_SETUP_FEE;

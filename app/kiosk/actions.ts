@@ -5,7 +5,7 @@ import { z } from "zod";
 import { adminClient } from "@/lib/supabase/admin";
 import { completePinSetup, performAssetAction, type StaffActionResult } from "@/lib/staff-api";
 import { newToken, sha256Hex } from "@/lib/tokens";
-import { employeeRefSchema, exactlyOneWho, idempotencyKeySchema, pinSchema, setupCodeSchema, uuidSchema, whoFields } from "@/lib/validators";
+import { employeeRefSchema, exactlyOneWho, idempotencyKeySchema, pinSchema, setupCodeSchema, shiftChoiceSchema, uuidSchema, whoFields } from "@/lib/validators";
 
 const KIOSK_COOKIE = "kiosk_device";
 
@@ -45,6 +45,7 @@ const actSchema = z.object({
   ...whoFields, pin: pinSchema, assetId: uuidSchema, idempotencyKey: idempotencyKeySchema,
   action: z.enum(["collect", "return", "offer_transfer", "accept_transfer", "decline_transfer", "cancel_transfer"]),
   toRef: employeeRefSchema.optional(),
+  shiftChoice: shiftChoiceSchema,
 }).refine(exactlyOneWho);
 
 export async function kioskAct(raw: unknown): Promise<StaffActionResult> {
@@ -56,6 +57,25 @@ export async function kioskAct(raw: unknown): Promise<StaffActionResult> {
     action: p.data.action, employeeRef: p.data.employeeRef, badge: p.data.badge, facilityId: kiosk.facility_id,
     pin: p.data.pin, orgId: kiosk.org_id, kioskId: kiosk.kiosk_id,
     assetId: p.data.assetId, idempotencyKey: p.data.idempotencyKey, toRef: p.data.toRef,
+    shiftChoice: p.data.action === "collect" ? p.data.shiftChoice : undefined,
+  });
+}
+
+const handoverSchema = z.object({
+  ...whoFields, pin: pinSchema, side: z.enum(["outgoing", "incoming"]),
+  note: z.string().max(500).optional(),
+}).refine(exactlyOneWho);
+
+/** One side of the shift handover, confirmed on the shared tablet with the person's ID (or badge) and PIN. */
+export async function kioskHandover(raw: unknown): Promise<StaffActionResult> {
+  const p = handoverSchema.safeParse(raw);
+  if (!p.success) return BAD;
+  const kiosk = await currentKiosk();
+  if (!kiosk.ok || !kiosk.kiosk_id || !kiosk.org_id || !kiosk.facility_id) return { ok: false, code: "kiosk_invalid", message: kiosk.message };
+  return performAssetAction({
+    action: "handover_confirm", employeeRef: p.data.employeeRef, badge: p.data.badge, facilityId: kiosk.facility_id,
+    pin: p.data.pin, orgId: kiosk.org_id, kioskId: kiosk.kiosk_id, idempotencyKey: "handover-no-key",
+    note: p.data.note?.trim() || undefined, shiftChoice: p.data.side,
   });
 }
 

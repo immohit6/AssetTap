@@ -141,7 +141,7 @@ describe("2. Anonymous users cannot read anything", () => {
   });
 
   it("only service_role can run staff actions; managers and anon cannot", async () => {
-    const sig = "public.perform_asset_action(text,text,text,text,text,text,uuid,uuid,text,text)";
+    const sig = "public.perform_asset_action(text,text,text,text,text,text,uuid,uuid,text,text,text)";
     for (const [role, expected] of [["anon", false], ["authenticated", false], ["service_role", true]] as const) {
       const r = await db.query<{ ok: boolean }>(`select has_function_privilege($1, $2::regprocedure, 'execute') as ok`, [role, sig]);
       expect(r.rows[0]!.ok, role).toBe(expected);

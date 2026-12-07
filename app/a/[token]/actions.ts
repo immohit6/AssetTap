@@ -2,7 +2,7 @@
 import { z } from "zod";
 import { completePinSetup, performAssetAction, type StaffActionResult } from "@/lib/staff-api";
 import { adminClient } from "@/lib/supabase/admin";
-import { employeeRefSchema, exactlyOneWho, idempotencyKeySchema, noteSchema, pinSchema, qrTokenSchema, setupCodeSchema, whoFields } from "@/lib/validators";
+import { employeeRefSchema, exactlyOneWho, idempotencyKeySchema, noteSchema, pinSchema, qrTokenSchema, setupCodeSchema, shiftChoiceSchema, whoFields } from "@/lib/validators";
 
 const inputSchema = z.object({
   token: qrTokenSchema,
@@ -12,6 +12,7 @@ const inputSchema = z.object({
   toRef: employeeRefSchema.optional(),
   idempotencyKey: idempotencyKeySchema.optional(),
   note: noteSchema,
+  shiftChoice: shiftChoiceSchema,
 }).refine(exactlyOneWho);
 
 const BAD: StaffActionResult = { ok: false, code: "bad_request", message: "Please check your Employee ID and PIN and try again." };
@@ -30,7 +31,7 @@ export async function getAssetInfo(token: string): Promise<AssetInfo> {
 export async function assetAction(raw: unknown): Promise<StaffActionResult> {
   const parsed = inputSchema.safeParse(raw);
   if (!parsed.success) return BAD;
-  const { token, employeeRef, badge, pin, action, idempotencyKey, note, toRef } = parsed.data;
+  const { token, employeeRef, badge, pin, action, idempotencyKey, note, toRef, shiftChoice } = parsed.data;
   if (action === "offer_transfer" && !toRef) return { ok: false, code: "receiver_unknown", message: "Enter your colleague's Employee ID." };
   if (action !== "lookup" && !idempotencyKey) return BAD;
 
@@ -40,6 +41,7 @@ export async function assetAction(raw: unknown): Promise<StaffActionResult> {
   return performAssetAction({
     action, employeeRef, badge, facilityId: info.facility_id, pin, qrToken: token, orgId: info.org_id,
     idempotencyKey: idempotencyKey ?? "lookup-no-key", note, toRef,
+    shiftChoice: action === "collect" ? shiftChoice : undefined,
   });
 }
 

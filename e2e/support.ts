@@ -55,3 +55,11 @@ export async function dockOn(tag: string): Promise<{ ref: string; pin: string; p
 export async function dockOff(): Promise<void> {
   await fetch(`${STUB}/__dock`, { method: "POST", body: JSON.stringify({ off: true }) });
 }
+
+/** Two overlapping shifts around now (a handover), end-of-shift rule. Returns the local end times as HH:MM. */
+export async function shiftsOn(): Promise<{ outgoingEnds: string; incomingEnds: string }> {
+  return (await fetch(`${STUB}/__shifts`, { method: "POST", body: "{}" })).json();
+}
+export async function shiftsOff(): Promise<void> {
+  await fetch(`${STUB}/__shifts`, { method: "POST", body: JSON.stringify({ off: true }) });
+}

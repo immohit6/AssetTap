@@ -4,6 +4,8 @@ import { logServerError } from "@/lib/log";
 import { adminClient } from "@/lib/supabase/admin";
 import { parseEnvelope, toBillingNotice, toBillingUpdate } from "@/lib/billing/events";
 import { verifyStripeSignature } from "@/lib/billing/webhook";
+import { planForPrice } from "@/lib/billing/readiness";
+import { sendOwnerNoticesNow } from "@/lib/notifications/owner-notices";
 
 export const dynamic = "force-dynamic";
 const MAX_BODY = 512 * 1024;
@@ -26,7 +28,7 @@ export async function POST(request: NextRequest) {
   const env = parseEnvelope(json);
   if (!env.success) return NextResponse.json({ ok: false }, { status: 400 });
   if (env.data.livemode && !serverEnv().STRIPE_ALLOW_LIVE) return NextResponse.json({ ok: false, note: "Live events are not enabled." }, { status: 400 });
-  const update = toBillingUpdate(env.data);
+  const update = toBillingUpdate(env.data, (id) => planForPrice(id));
   if (!update) {
     // Failed payments, refunds, disputes and completed checkouts are recorded for the operator; they never unlock anything.
     const notice = toBillingNotice(env.data);
@@ -41,5 +43,6 @@ export async function POST(request: NextRequest) {
     p_period_end: update.periodEnd?.toISOString() ?? null, p_event_created: update.createdAt.toISOString(),
   });
   if (error) { logServerError("stripe_webhook_apply_failed", error); return NextResponse.json({ ok: false }, { status: 500 }); } // Stripe will retry
+  await sendOwnerNoticesNow();   // a plan change e-mails the AssetTap owner straight away (never fails the webhook)
   return NextResponse.json({ ok: true, outcome: data });
 }

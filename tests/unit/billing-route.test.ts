@@ -5,6 +5,8 @@ const rpc = vi.fn();
 vi.mock("@/lib/env", () => ({ serverEnv: () => env }));
 vi.mock("@/lib/supabase/admin", () => ({ adminClient: () => ({ rpc }) }));
 vi.mock("@/lib/log", () => ({ logServerError: vi.fn() }));
+vi.mock("server-only", () => ({}));
+vi.mock("@/lib/notifications/owner-notices", () => ({ sendOwnerNoticesNow: vi.fn() }));
 
 import { POST } from "@/app/api/stripe/webhook/route";
 import { signStripePayload } from "@/lib/billing/webhook";

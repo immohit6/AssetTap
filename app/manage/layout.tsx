@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { getJobsContext, getPinStatus } from "@/lib/auth";
+import { JobNotifier } from "@/components/JobNotifier";
 import { ManageNav } from "@/components/ManageNav";
 import { logoutAction } from "../auth-actions";
 import { switchFacilityAction } from "./actions";
@@ -28,6 +29,7 @@ export default async function ManageLayout({ children }: { children: React.React
     ...(can("manage_guests") ? [{ href: "/manage/guests", label: "Guests" }] : []),
     ...(can("manage_allocation") ? [{ href: "/manage/equipment", label: "Equipment allocation" }] : []),
     { href: "/manage/readiness", label: "Shift readiness" },
+    { href: "/manage/handover", label: "Shift handover" },
     ...(can("manage_members") || can("manage_facility_team") ? [{ href: "/manage/team", label: "Team" }] : []),
     { href: "/manage/welcome", label: "Getting started" },
     { href: "/manage/account/security", label: "Account security" },
@@ -65,6 +67,7 @@ export default async function ManageLayout({ children }: { children: React.React
       <Suspense fallback={null}><PinLockBanner /></Suspense>
       <Suspense fallback={null}><GrowthBanner /></Suspense>
       <Suspense fallback={null}><MfaReminder /></Suspense>
+      {(can("work_jobs") || can("manage_jobs")) && <JobNotifier />}
       <main id="main" className="mx-auto max-w-6xl px-4 py-6">{children}</main>
     </div>
   );

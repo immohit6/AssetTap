@@ -390,7 +390,7 @@ describe("it cannot be bypassed through the database or the API", () => {
       await expect(withRole(db, role, role === "anon" ? null : OWNER(), (tx) => tx.query(`update public.staff set category = 'permanent' where id = $1`, [g.staffId]))).rejects.toThrow(/permission denied/);
       await expect(withRole(db, role, role === "anon" ? null : OWNER(), (tx) => tx.query(`insert into public.custody (org_id, facility_id, asset_id, staff_id) values ($1, $2, $3, $4)`, [A().orgId, A().facilityId, phone1.id, g.staffId]))).rejects.toThrow(/permission denied/);
     }
-    for (const sig of ["public.perform_asset_action(text,text,text,text,text,text,uuid,uuid,text,text)", "public.complete_pin_setup(uuid,text,text,text,text)"]) {
+    for (const sig of ["public.perform_asset_action(text,text,text,text,text,text,uuid,uuid,text,text,text)", "public.complete_pin_setup(uuid,text,text,text,text)"]) {
       for (const role of ["anon", "authenticated"] as const) {
         const r = await db.query<{ ok: boolean }>(`select has_function_privilege($1, '${sig}', 'execute') as ok`, [role]);
         expect(r.rows[0]!.ok, `${role} ${sig}`).toBe(false);

@@ -10,7 +10,9 @@ import { logServerError } from "@/lib/log";
 import { sourceKeyFromIp } from "@/lib/tokens";
 
 export type StaffAction = "lookup" | "collect" | "return" | "report_fault" | "offer_transfer" | "accept_transfer" | "decline_transfer" | "cancel_transfer"
-  | "reserve_phone" | "cancel_reservation" | "begin_return" | "smart_exit";
+  | "reserve_phone" | "cancel_reservation" | "begin_return" | "smart_exit" | "handover_confirm";
+
+export interface ShiftOption { name: string; ends_at: string; double_until: string | null }
 
 export interface StaffActionResult {
   ok: boolean;
@@ -30,6 +32,14 @@ export interface StaffActionResult {
   incoming?: { transfer_id: string; asset_id: string; name: string; short_code: string; from_name: string; expires_at: string }[];
   outgoing?: { transfer_id: string; asset_id: string; name: string; short_code: string; to_name: string; expires_at: string }[];
   asset?: { id: string; name: string; short_code: string };
+  /** During a handover overlap: the shifts running now, so the person can say which one they are on. */
+  shift_options?: ShiftOption[];
+  /** Shared tablet sign-in: the shift handover under way, if any, and the sides already confirmed. */
+  handover?: { outgoing_shift: string; incoming_shift: string; change_at: string; confirmed: ("outgoing" | "incoming")[] } | null;
+  /** After a handover confirmation: which side was confirmed. */
+  side?: "outgoing" | "incoming";
+  /** After a collect: when the item is due back. */
+  due_at?: string | null;
   /** Equipment allocation (only present where a manager has set it up). */
   allocation_enabled?: boolean;
   reservation?: DockReservation | null;
@@ -98,6 +108,8 @@ export async function performAssetAction(input: {
   assetId?: string;
   note?: string;
   toRef?: string;
+  /** A shift name from `shift_options`, optionally followed by "|double". The database ignores a shift that isn't running. */
+  shiftChoice?: string;
 }): Promise<StaffActionResult> {
   let employeeRef = input.employeeRef;
   if (input.badge) {
@@ -119,6 +131,7 @@ export async function performAssetAction(input: {
       p_asset_id: input.assetId ?? null,
       p_note: input.note ?? null,
       p_to_ref: input.toRef ?? null,
+      p_shift_choice: input.shiftChoice ?? null,
     });
     if (error || !data) {
       logServerError("perform_asset_action_failed", error);

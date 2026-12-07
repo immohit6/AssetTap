@@ -3,7 +3,7 @@ import { serverEnv } from "@/lib/env";
 
 /**
  * Minimal Stripe client over plain HTTPS (form-encoded, as Stripe documents). No SDK, so no new dependency.
- * Only Checkout and Customer Portal sessions are created here; card details never touch AssetTap.
+ * Checkout and Customer Portal sessions, and a plan change on an existing subscription; card details never touch AssetTap.
  */
 export class StripeError extends Error {
   constructor(public status: number, public code: string) { super(`Stripe ${status} ${code}`); }
@@ -32,6 +32,43 @@ async function post(path: string, body: Record<string, string>, idempotencyKey: 
     throw new StripeError(res.status, code.slice(0, 60));
   }
   return json;
+}
+
+async function get(path: string): Promise<Record<string, unknown>> {
+  const env = serverEnv();
+  if (!env.STRIPE_SECRET_KEY) throw new StripeError(503, "not_configured");
+  const res = await fetch(`${base()}${path}`, { headers: { Authorization: `Bearer ${env.STRIPE_SECRET_KEY}` }, signal: AbortSignal.timeout(15_000) });
+  const json = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+  if (!res.ok) throw new StripeError(res.status, "stripe_error");
+  return json;
+}
+
+export interface PlanChangeInput {
+  subscriptionId: string; priceId: string; planKey: string; interval: string; quantity: number; orgId: string; idempotencyKey: string;
+}
+
+/**
+ * Moves an existing subscription to another price, and updates OUR metadata so later events name the right plan. Stripe works out
+ * the proration (credit or charge) itself. Returns the subscription's status after the change.
+ */
+export async function updateSubscriptionPlan(i: PlanChangeInput): Promise<{ status: string }> {
+  if (!/^sub_[A-Za-z0-9_]{4,200}$/.test(i.subscriptionId)) throw new StripeError(400, "bad_subscription");
+  const current = await get(`/v1/subscriptions/${i.subscriptionId}`);
+  const items = (current.items as { data?: { id?: unknown }[] } | undefined)?.data ?? [];
+  const itemId = items[0]?.id;
+  if (typeof itemId !== "string" || items.length !== 1) throw new StripeError(409, "unexpected_items");
+  const meta = current.metadata as Record<string, unknown> | undefined;
+  if (meta?.org_id !== i.orgId) throw new StripeError(409, "wrong_subscription");   // never change someone else's subscription
+  const r = await post(`/v1/subscriptions/${i.subscriptionId}`, {
+    "items[0][id]": itemId,
+    "items[0][price]": i.priceId,
+    "items[0][quantity]": String(i.quantity),
+    proration_behavior: "create_prorations",
+    "metadata[org_id]": i.orgId,
+    "metadata[plan_key]": i.planKey,
+    "metadata[interval]": i.interval,
+  }, i.idempotencyKey);
+  return { status: typeof r.status === "string" ? r.status : "unknown" };
 }
 
 export interface CheckoutInput {

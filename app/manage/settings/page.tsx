@@ -9,12 +9,18 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Settings" };
 
 const SLOTS = 4;
+/** Suggested starting point, not a real roster: managers adjust these to their own facility. */
+const DEFAULT_SHIFTS = [{ name: "AM", start: "07:00", end: "15:15" }, { name: "PM", start: "15:00", end: "23:15" }, { name: "Night", start: "23:00", end: "07:15" }];
 
-export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string; detail?: string }> }) {
+export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string; detail?: string; defaults?: string }> }) {
   const sp = await searchParams;
   const { supabase, facility, can } = await getManagerContext();
   const { data } = await supabase.from("shifts").select("name, starts_at, ends_at").eq("facility_id", facility.id).order("starts_at");
-  const shifts = (data ?? []).map((s) => ({ name: String(s.name), start: String(s.starts_at).slice(0, 5), end: String(s.ends_at).slice(0, 5) }));
+  const saved = (data ?? []).map((s) => ({ name: String(s.name), start: String(s.starts_at).slice(0, 5), end: String(s.ends_at).slice(0, 5) }));
+  // No shifts yet, or the manager asked to restore the defaults: prefill the suggested timings (nothing is saved until they press Save).
+  const usingDefaults = saved.length === 0 || sp.defaults === "1";
+  const shifts = usingDefaults ? DEFAULT_SHIFTS : saved;
+  const dueRule = usingDefaults && saved.length === 0 ? "end_of_shift" : facility.due_rule;
   const canEdit = can("manage_shifts");
   const { data: prefRows } = await supabase.from("notification_prefs").select("kind, enabled");
   const pref = (kind: string) => (prefRows ?? []).find((p) => p.kind === kind)?.enabled ?? true;
@@ -29,10 +35,10 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         <form action={saveRulesAction} className="space-y-4">
           <fieldset className="space-y-2" disabled={!canEdit}>
             <legend className="label">Due time</legend>
-            <label className="flex items-start gap-2"><input type="radio" name="dueRule" value="hours" defaultChecked={facility.due_rule === "hours"} className="mt-1.5 h-4 w-4" />
+            <label className="flex items-start gap-2"><input type="radio" name="dueRule" value="hours" defaultChecked={dueRule === "hours"} className="mt-1.5 h-4 w-4" />
               <span><strong>A set number of hours</strong> after it was collected.</span></label>
-            <label className="flex items-start gap-2"><input type="radio" name="dueRule" value="end_of_shift" defaultChecked={facility.due_rule === "end_of_shift"} className="mt-1.5 h-4 w-4" />
-              <span><strong>The end of the shift</strong> it was collected in (using the shifts below). If no shift covers that moment, the hours below are used.</span></label>
+            <label className="flex items-start gap-2"><input type="radio" name="dueRule" value="end_of_shift" defaultChecked={dueRule === "end_of_shift"} className="mt-1.5 h-4 w-4" />
+              <span><strong>Return by the end of the assigned shift</strong> (recommended). The shift is the one running when the item is collected. During a handover overlap, staff are asked which shift they are on (or a double shift), so the outgoing shift is never flagged overdue during handover. If no shift covers that moment, the hours below are used.</span></label>
           </fieldset>
           <div className="grid gap-3 sm:grid-cols-2">
             <div><label htmlFor="hours" className="label">Hours (the rule above, and the fallback)</label>
@@ -41,7 +47,12 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
               <input id="grace" name="grace" type="number" min={0} max={1440} required defaultValue={facility.grace_minutes} disabled={!canEdit} className="field" /></div>
           </div>
           <fieldset disabled={!canEdit}>
-            <legend className="label">Shifts (up to 6; leave a row empty to skip it; a shift can run overnight, like 23:00 to 07:00)</legend>
+            <legend className="label">Shifts (leave a row empty to skip it; a shift can run overnight, like 23:00 to 07:15)</legend>
+            {usingDefaults && (
+              <Alert tone="info" className="mb-3">
+                {saved.length === 0 ? "These are suggested timings, not your roster." : "Default timings restored in the form below."} AM 07:00 to 15:15, PM 15:00 to 23:15 and Night 23:00 to 07:15, each with a 15-minute handover overlap. Change them to match your facility, then press Save rules.
+              </Alert>
+            )}
             <div className="space-y-2">
               {Array.from({ length: SLOTS }, (_, i) => (
                 <div key={i} className="grid gap-2 sm:grid-cols-[1fr_8rem_8rem]">
@@ -51,7 +62,8 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
                 </div>
               ))}
             </div>
-            <p className="mt-2 text-sm text-slate-600">Columns: name, starts, ends. Changing these only affects equipment collected from now on.</p>
+            <p className="mt-2 text-sm text-slate-600">Columns: name, starts, ends. Shifts may overlap by up to 2 hours for a handover (at most two at once). Changing these only affects equipment collected from now on.</p>
+            {canEdit && !usingDefaults && <p className="mt-2 text-sm"><a className="underline" href="/manage/settings?defaults=1">Restore default timings</a> (fills the form; nothing changes until you save)</p>}
           </fieldset>
           {canEdit && <SubmitButton pendingText="Saving…">Save rules</SubmitButton>}
         </form>

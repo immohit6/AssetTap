@@ -1,4 +1,5 @@
 "use server";
+import QRCode from "qrcode";
 import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
@@ -160,6 +161,13 @@ function enrolLink(token: string) {
   return `${serverEnv().APP_URL}/kiosk/enrol/${token}`;
 }
 
+/** The one-time enrolment link plus a QR code of it, so the tablet can simply scan it with its camera. */
+async function enrolSecret(label: string, token: string): Promise<NonNullable<FormState["secret"]>> {
+  const value = enrolLink(token);
+  const qrSvg = await QRCode.toString(value, { type: "svg", margin: 1, errorCorrectionLevel: "M" });
+  return { label, value, qrSvg };
+}
+
 export async function createKioskAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const parsed = kioskSchema.safeParse({ name: formData.get("name") });
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Enter a name." };
@@ -168,7 +176,7 @@ export async function createKioskAction(_prev: FormState, formData: FormData): P
   const { error } = await supabase.rpc("create_kiosk", { p_facility_id: facility.id, p_name: parsed.data.name, p_enrol_hash: sha256Hex(token) });
   if (error) return { error: friendlyDbError(error.message) };
   revalidatePath("/manage/kiosks");
-  return { ok: true, secret: { label: "One-time enrolment link (valid 24 hours)", value: enrolLink(token) } };
+  return { ok: true, secret: await enrolSecret("One-time enrolment link and QR code (valid 24 hours, works once)", token) };
 }
 
 export async function reissueKioskAction(_prev: FormState, formData: FormData): Promise<FormState> {
@@ -179,7 +187,7 @@ export async function reissueKioskAction(_prev: FormState, formData: FormData): 
   const { error } = await supabase.rpc("reissue_kiosk_enrolment", { p_kiosk_id: id.data, p_enrol_hash: sha256Hex(token) });
   if (error) return { error: friendlyDbError(error.message) };
   revalidatePath("/manage/kiosks");
-  return { ok: true, secret: { label: "New one-time enrolment link (valid 24 hours). The tablet stops working until it is used.", value: enrolLink(token) } };
+  return { ok: true, secret: await enrolSecret("New one-time enrolment link and QR code (valid 24 hours, works once). The old link no longer works, and the tablet stops working until this one is used", token) };
 }
 
 export async function revokeKioskAction(formData: FormData) {
@@ -224,6 +232,55 @@ export async function recoverAssetAction(formData: FormData) {
   if (error) backError(back, errorCodeFromDb(error.message));
   revalidatePath("/manage", "layout");
   backOk(back, "item_recovered");
+}
+
+/** A manager gives the holder more time: the new due time is the current one (or now, if already late) plus N hours. Audited. */
+export async function extendDueAction(formData: FormData) {
+  const asset = uuidSchema.safeParse(formData.get("assetId"));
+  const back = safeReturn(formData.get("returnTo"), "/manage");
+  if (!asset.success) backError(back, "unknown_item");
+  const hours = Number(formData.get("hours"));
+  const reason = String(formData.get("reason") ?? "").trim().slice(0, 200);
+  if (![1, 2, 4, 8, 12, 24].includes(hours) || reason.length < 3) backError(back, "extend_invalid");
+  const { supabase } = await getManagerContext();
+  const { data: row } = await supabase.from("asset_board").select("due_at").eq("id", asset.data!).maybeSingle();
+  const from = Math.max(Date.now(), row?.due_at ? Date.parse(String(row.due_at)) : 0);
+  const { error } = await supabase.rpc("extend_due", { p_asset: asset.data!, p_until: new Date(from + hours * 3600_000).toISOString(), p_reason: reason });
+  if (error) backError(back, "extend_invalid");
+  revalidatePath("/manage", "layout");
+  backOk(back, "due_extended");
+}
+
+// ----------------------------------------------------------- shift handover
+
+/** One side of the current shift handover, confirmed by the signed-in person (anyone who can view the facility). */
+export async function confirmHandoverAction(formData: FormData) {
+  const back = "/manage/handover";
+  const side = String(formData.get("side") ?? "");
+  const shift = String(formData.get("shift") ?? "").slice(0, 40);
+  const ret = shift ? `${back}?shift=${encodeURIComponent(shift)}&` : `${back}?`;
+  if (side !== "outgoing" && side !== "incoming") redirect(`${ret}error=handover_invalid`);
+  const note = String(formData.get("note") ?? "").trim().slice(0, 500) || null;
+  const { supabase, facility } = await getManagerContext();
+  const { error } = await supabase.rpc("handover_confirm", { p_facility: facility.id, p_side: side, p_note: note });
+  if (error) {
+    const code: ErrorCode = /already been confirmed/i.test(error.message) ? "handover_done" : /no shift handover/i.test(error.message) ? "handover_none" : errorCodeFromDb(error.message);
+    redirect(`${ret}error=${code}`);
+  }
+  revalidatePath(back);
+  redirect(`${ret}ok=handover_confirmed`);
+}
+
+export async function handoverSettingsAction(formData: FormData) {
+  const back = "/manage/handover";
+  const reminder = Number(formData.get("reminder"));
+  const escalate = Number(formData.get("escalate"));
+  if (!Number.isInteger(reminder) || reminder < 0 || reminder > 240 || !Number.isInteger(escalate) || escalate < 5 || escalate > 480) backError(back, "handover_settings_invalid");
+  const { supabase, facility } = await getManagerContext();
+  const { error } = await supabase.rpc("set_handover_settings", { p_facility: facility.id, p_reminder_minutes: reminder, p_escalate_minutes: escalate });
+  if (error) backError(back, /must be between/i.test(error.message) ? "handover_settings_invalid" : errorCodeFromDb(error.message));
+  revalidatePath(back);
+  backOk(back, "handover_settings_saved");
 }
 
 // ----------------------------------------------------------- hand-overs
@@ -310,7 +367,7 @@ export async function saveRulesAction(formData: FormData) {
 /** Only these fixed sentences from our own database function are ever shown back; anything else becomes a generic error. */
 function ruleMessage(message: string): string | null {
   const known = [
-    "Shifts must not overlap", "Shift times must look like 07:00", "A shift must start and end at different times", "Shift names must be different",
+    "Shifts must not overlap", "At most two shifts can overlap at the same time", "Two shifts can overlap by at most 2 hours (a handover)", "Shift names cannot contain |", "Shift times must look like 07:00", "A shift must start and end at different times", "Shift names must be different",
     "Each shift needs a name of up to 40 characters", "Add at least one shift to use end-of-shift due times", "Hours must be between 1 and 720",
     "Grace must be between 0 and 1440 minutes", "Use at most 6 shifts",
   ];

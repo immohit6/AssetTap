@@ -195,3 +195,18 @@ Applied to **staging only**. Production is untouched.
 - the email provider and DNS (`docs/EMAIL_SETUP.md`);
 - reviewing the one staging operator account that still holds an `owner` membership (`platform_operator_memberships()` lists it; nothing is removed automatically);
 - turning on Supabase "leaked password protection".
+
+## D-052 (7 Dec 2026): new features: handover records, paused labels, plan changes and owner emails
+**Context.** The owner's "New Features & Improvements" brief (7 items), on branch `dev/new-features`.
+
+**Decisions.**
+1. **Handover is its own append-only record** (`shift_handovers`, `handover_confirmations`, `handover_escalations`). One confirmation per side per handover, enforced by a unique index; each stores a snapshot of the equipment counts at that moment. Confirmation is open from 60 minutes before to 4 hours after the change.
+2. **Tablet confirmation goes through `perform_asset_action`** (action `handover_confirm`) so it reuses the existing PIN check, rate limits and failure counters instead of a second sign-in path. Tablet confirmations are not written to `audit_log` (that table needs a signed-in manager); the confirmation row itself is the permanent record.
+3. **Over-limit labels are paused, never deleted** (`assets.plan_disabled_at`). Paused items keep all history, cannot be collected, show a restriction message when scanned, and can always be returned. Which items stay active: the manager's choice first, then items currently out, then items already active, then oldest. Upgrading reactivates them with the same labels. The database refuses a reactivation that would exceed the limit.
+4. **Every plan change is recorded once, in the database**, by a trigger on `org_billing` (`plan_changes`, append-only). This covers in-app changes, changes made in Stripe's portal and operator changes. Owner emails are queued in `owner_notices`, which has one row per change per owner address (unique), so retries never duplicate.
+5. **Defect fixed (regression test first):** a plan change made in Stripe's customer portal did not change the plan in AssetTap, because the webhook read only metadata. The webhook now maps the subscription's price id to our configured plan first.
+6. **In-app plan changes** run in this order: request (validated in the database) → Stripe subscription update (test mode; live needs `STRIPE_ALLOW_LIVE`) → apply → owner email. They are off in enquiry mode. No new prices were invented: the plans table's existing prices are used.
+7. **Known limit:** the Vercel cron runs once a day, so handover reminder and escalation *emails* are not timely; the dashboard banners are live. A more frequent scheduler needs the owner's approval (may cost money).
+
+Applied to **staging only**. Production is untouched.
+

@@ -25,7 +25,7 @@ export default async function Kiosks({ searchParams }: { searchParams: Promise<{
   return (
     <>
       <h1 className="mb-1 text-2xl font-bold">Shared tablets</h1>
-      <p className="mb-4 max-w-2xl text-slate-700">A shared tablet lets staff collect and return from one screen. Create a tablet, then open the one-time link on that tablet&apos;s browser. You can switch a tablet off at any time, for example if it goes missing.</p>
+      <p className="mb-4 max-w-2xl text-slate-700">A shared tablet lets staff collect and return from one screen. Create a tablet, then scan its QR code with the tablet&apos;s camera (or open the one-time link in its browser). The code works once and registers the tablet to this facility. If it expires or goes unused, make a new one. You can switch a tablet off at any time, for example if it goes missing.</p>
       <Flash ok={sp.ok} error={sp.error} />
       {canManage && <AddKioskForm />}
       <h2 className="mb-3 mt-8 text-xl font-semibold">Your tablets ({kiosks.length})</h2>

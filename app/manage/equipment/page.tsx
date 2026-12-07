@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import {
   AddPhoneForm, AllocationForm, BayForm, CancelReservationForm, ClearBayForm, DockForm, EditPhoneForm, PhoneStateForm, PoolForm, RemoveRoleForm, ReplacePhoneForm,
   ResolveForm, RoleForm, SettingsForm, TempAssignForm, TempRevokeForm, type PhoneRow, type RoleOption,
+  BulkAllocationForm,
 } from "@/components/EquipmentForms";
 import { Badge, type Tone } from "@/components/ui";
 import { getManagerContext } from "@/lib/auth";
@@ -139,6 +140,11 @@ export default async function EquipmentPage() {
           ))}
         </ul>
         <details className="card mt-3" open={o.phones.length === 0}><summary className="cursor-pointer font-semibold">Add a phone</summary><div className="mt-2"><AddPhoneForm /></div></details>
+        {o.phones.length > 1 && (
+          <details className="card mt-3"><summary className="cursor-pointer font-semibold">Allocate several phones at once (by designation)</summary>
+            <div className="mt-2"><BulkAllocationForm phones={o.phones.filter((p) => p.status !== "retired").map((p) => ({ id: p.id, name: p.name, extension: p.extension, allocation: p.allocation }))} roles={roles} pools={poolOptions} /></div>
+          </details>
+        )}
       </section>
 
       <section aria-labelledby="pools" className="mt-8">

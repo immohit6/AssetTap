@@ -2,9 +2,10 @@
 import { GuestNotice } from "@/components/GuestNotice";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { SetupPin } from "@/components/SetupPin";
+import { ShiftPicker, shiftChoiceValue } from "@/components/ShiftPicker";
 import { SignInEntry, type Who } from "@/components/SignInEntry";
 import { useIdleReset } from "@/components/useIdle";
-import { formatInTimeZone, formatDuration } from "@/lib/time";
+import { formatInTimeZone, formatDuration, formatTimeOnly } from "@/lib/time";
 import type { StaffActionResult } from "@/lib/staff-api";
 
 type TapAction = "collect" | "return" | "offer_transfer" | "accept_transfer" | "decline_transfer" | "cancel_transfer";
@@ -12,7 +13,7 @@ const DONE_LABEL: Record<string, string> = {
   collect: "Collected", return: "Returned", offer_transfer: "Hand-over offered", accept_transfer: "Handed over to you",
   decline_transfer: "Hand-over declined", cancel_transfer: "Hand-over cancelled",
 };
-import { kioskAct, kioskDock, kioskLookup, kioskSetup } from "@/app/kiosk/actions";
+import { kioskAct, kioskDock, kioskHandover, kioskLookup, kioskSetup } from "@/app/kiosk/actions";
 import { DOCK_CODE_MESSAGE, POLICY_LABEL, minutesPhrase, type DockReservation } from "@/lib/dock";
 
 const IDLE_MS = 30_000;
@@ -21,6 +22,7 @@ const DONE_MS = 4_000;
 export function KioskFlow({ facilityName, timezone, badgeSignin }: { facilityName: string; timezone: string; badgeSignin?: boolean }) {
   const [data, setData] = useState<StaffActionResult | null>(null);
   const [done, setDone] = useState<StaffActionResult | null>(null);
+  const [shift, setShift] = useState<{ name: string; double: boolean }>({ name: "", double: false });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const pinRef = useRef("");
@@ -30,6 +32,7 @@ export function KioskFlow({ facilityName, timezone, badgeSignin }: { facilityNam
   const [colleague, setColleague] = useState("");
   const [setupDone, setSetupDone] = useState(false);
   const [exitInfo, setExitInfo] = useState<StaffActionResult | null>(null);
+  const [handoverNote, setHandoverNote] = useState("");
   const [now, setNow] = useState(() => Date.now());
   const keys = useRef(new Map<string, string>());
   const session = useRef(0);   // bumped on every clear: late responses for an earlier person are dropped
@@ -39,7 +42,7 @@ export function KioskFlow({ facilityName, timezone, badgeSignin }: { facilityNam
   const clear = useCallback(() => {
     session.current += 1;
     pinRef.current = ""; whoRef.current = null; keys.current.clear();
-    setData(null); setDone(null); setBusy(false); setSettingUp(false); setSetupDone(false); setHandoverFor(null); setColleague(""); setExitInfo(null);
+    setData(null); setDone(null); setShift({ name: "", double: false }); setBusy(false); setSettingUp(false); setSetupDone(false); setHandoverFor(null); setColleague(""); setExitInfo(null); setHandoverNote("");
   }, []);
 
   const signedIn = data !== null || done !== null;
@@ -84,6 +87,22 @@ export function KioskFlow({ facilityName, timezone, badgeSignin }: { facilityNam
     finally { if (s === session.current) setBusy(false); }
   }
 
+  /** Confirm one side of the shift handover. Signing in already checked the PIN; it is checked again here. */
+  async function confirmHandover(side: "outgoing" | "incoming") {
+    if (busy) return;
+    const s = session.current;
+    setBusy(true); setError(null);
+    try {
+      const r = await kioskHandover({ ...whoRef.current, pin: pinRef.current, side, note: handoverNote.trim() || undefined });
+      if (s !== session.current) return;
+      if (r.code === "rate_limited" || r.code === "kiosk_invalid") { clear(); setError(r.message ?? null); return; }
+      if (!r.ok) { setError(r.message ?? "That didn't work."); return; }
+      setHandoverNote("");
+      setData((d) => (d && d.handover ? { ...d, handover: { ...d.handover, confirmed: [...d.handover.confirmed, side] } } : d));
+    } catch { if (s === session.current) setError("No connection. Please try again."); }
+    finally { if (s === session.current) setBusy(false); }
+  }
+
   async function submitSignIn(who: Who, pin: string) {
     const s = session.current;
     setBusy(true); setError(null);
@@ -91,7 +110,7 @@ export function KioskFlow({ facilityName, timezone, badgeSignin }: { facilityNam
       const r = await kioskLookup(who, pin);
       if (s !== session.current) return;
       if (!r.ok) { setError(r.message ?? "That didn't work."); return; }
-      pinRef.current = pin; whoRef.current = who; setData(r);
+      pinRef.current = pin; whoRef.current = who; setData(r); setShift({ name: r.shift_options?.[0]?.name ?? "", double: false });
     } catch { if (s === session.current) setError("No connection. Please try again."); }
     finally { if (s === session.current) setBusy(false); }
   }
@@ -115,7 +134,8 @@ export function KioskFlow({ facilityName, timezone, badgeSignin }: { facilityNam
     const key = keys.current.get(k) ?? crypto.randomUUID();
     keys.current.set(k, key);
     try {
-      const r = await kioskAct({ ...whoRef.current, pin: pinRef.current, assetId, action, idempotencyKey: key, toRef: colleague });
+      const shiftChoice = action === "collect" && shift.name ? shiftChoiceValue(shift.name, shift.double) : undefined;
+      const r = await kioskAct({ ...whoRef.current, pin: pinRef.current, assetId, action, idempotencyKey: key, toRef: colleague, shiftChoice });
       if (s !== session.current) return;
       keys.current.delete(k);
       if (r.ok) { pinRef.current = ""; whoRef.current = null; setData(null); setDone(r); }
@@ -151,6 +171,7 @@ export function KioskFlow({ facilityName, timezone, badgeSignin }: { facilityNam
           <h2 ref={heading} tabIndex={-1} className="text-2xl font-bold outline-none">{DONE_LABEL[done.action ?? "return"] ?? "Done"}</h2>
           <p className="text-lg">{done.asset?.name}</p>
           {done.action === "offer_transfer" && done.transfer?.other_name && <p>Offered to <strong>{done.transfer.other_name}</strong>. It stays yours until they accept.</p>}
+          {done.action === "collect" && done.due_at && <p className="font-semibold">Please return it by {formatTimeOnly(done.due_at, done.timezone ?? timezone)}.</p>}
           <p className="text-slate-600">{done.at ? formatInTimeZone(done.at, done.timezone ?? timezone) : ""}</p>
           <button className="btn btn-primary mt-3" onClick={clear}>Done</button>
         </section>
@@ -188,6 +209,30 @@ export function KioskFlow({ facilityName, timezone, badgeSignin }: { facilityNam
                 </ul>
               )}
               <button className="btn btn-primary" onClick={clear}>{exitInfo.holding_count ? "I'll return it now" : "Finish"}</button>
+            </section>
+          )}
+
+          {data.handover && (
+            <section aria-labelledby="shift-handover" className="card space-y-3 border-2 border-brand-600">
+              <h3 id="shift-handover" className="text-lg font-bold">Shift handover: {data.handover.outgoing_shift} to {data.handover.incoming_shift}</h3>
+              {data.handover.confirmed.length >= 2 ? (
+                <p role="status">Both sides have confirmed this handover. Thank you.</p>
+              ) : (
+                <>
+                  <p>Confirm the handover once you have checked the equipment with your colleague.</p>
+                  <label className="label" htmlFor="handover-note">Handover note (optional, no resident details)</label>
+                  <textarea id="handover-note" className="field" rows={2} maxLength={500} value={handoverNote} onChange={(e) => setHandoverNote(e.target.value)} />
+                  <div className="flex flex-wrap gap-2">
+                    {!data.handover.confirmed.includes("outgoing") && (
+                      <button className="btn btn-primary" disabled={busy} onClick={() => confirmHandover("outgoing")}>I&apos;m finishing ({data.handover.outgoing_shift}): handing over</button>
+                    )}
+                    {!data.handover.confirmed.includes("incoming") && (
+                      <button className="btn btn-primary" disabled={busy} onClick={() => confirmHandover("incoming")}>I&apos;m starting ({data.handover.incoming_shift}): taking over</button>
+                    )}
+                  </div>
+                  {data.handover.confirmed.length === 1 && <p className="text-sm text-slate-700">The {data.handover.confirmed[0]} side is already confirmed.</p>}
+                </>
+              )}
             </section>
           )}
 
@@ -272,6 +317,9 @@ export function KioskFlow({ facilityName, timezone, badgeSignin }: { facilityNam
 
           <section aria-labelledby="avail">
             <h3 id="avail" className="mb-2 text-lg font-bold">Available <span className="font-normal text-slate-600">(tap to collect)</span></h3>
+            {!!data.available?.length && !!data.shift_options?.length && (
+              <div className="mb-3"><ShiftPicker options={data.shift_options} timezone={timezone} name={shift.name} double={shift.double} disabled={busy} onChange={(name, double) => setShift({ name, double })} /></div>
+            )}
             {data.available?.length ? (
               <ul className="grid gap-3 sm:grid-cols-2">
                 {data.available.map((a) => (

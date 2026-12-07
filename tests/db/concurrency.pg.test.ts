@@ -509,6 +509,10 @@ suite("real Postgres: concurrent staff actions", () => {
     it("the same request repeated twenty times at once creates one reservation", async () => {
       await pool.query(`update public.equipment_reservations set status = 'cancelled', closed_at = now() where status = 'reserved' and facility_id = $1`, [dFac]);
       const s = dStaff[9]!;
+      // Start clean: an earlier test lets one randomly chosen person keep the phone they collected; if that was this person,
+      // "already holding" would be the correct answer and the test would fail by chance (seen once in CI).
+      await pool.query(`update public.assets set status = 'available' where id in (select asset_id from public.custody where staff_id = $1 and returned_at is null)`, [s.id]);
+      await pool.query(`update public.custody set returned_at = now() where staff_id = $1 and returned_at is null`, [s.id]);
       const key = "dock-idem-" + randomBytes(6).toString("hex");
       const out = await Promise.all(Array.from({ length: 20 }, () => dact(s, "reserve_phone", { key })));
       expect(out.every((r) => r.ok), JSON.stringify(out.filter((r) => !r.ok))).toBe(true);

@@ -86,3 +86,26 @@ export async function cancelJobAction(formData: FormData) {
   revalidatePath(LIST);
   backOk(LIST, "job_cancelled");
 }
+
+export interface JobNotice { id: string; kind: string; title: string; priority: string; asset_name: string; short_code: string; created_at: string }
+export interface JobNotices { unactioned: number; notices: JobNotice[] }
+
+/** Polled by the pop-up notifier. Only jobs this person can work on; empty for anyone else. Never throws. */
+export async function getJobNoticesAction(): Promise<JobNotices> {
+  try {
+    const { supabase, facility } = await getJobsContext();
+    const { data, error } = await supabase.rpc("my_job_notices", { p_facility: facility.id });
+    if (error || !data) return { unactioned: 0, notices: [] };
+    return data as unknown as JobNotices;
+  } catch {
+    return { unactioned: 0, notices: [] };
+  }
+}
+
+/** Hides one pop-up for the current person. The job itself is unchanged and stays highlighted until actioned. */
+export async function dismissJobNoticeAction(jobId: string): Promise<void> {
+  const id = uuidSchema.safeParse(jobId);
+  if (!id.success) return;
+  const { supabase } = await getJobsContext();
+  await supabase.rpc("dismiss_job_notice", { p_job: id.data });
+}

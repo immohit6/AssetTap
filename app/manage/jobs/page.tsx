@@ -54,13 +54,14 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
         <ul className="space-y-3" aria-label={scope === "active" ? "Open jobs" : "Finished jobs"}>
           {jobs.map((j) => (
             <li key={j.id}>
-              <Card as="article">
+              <Card as="article" className={j.status === "open" ? "border-2 border-amber-500 bg-amber-50" : undefined}>
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
                     <h2 className="text-lg font-semibold"><Link className="underline" href={`/manage/jobs/${j.id}`}>{j.title}</Link></h2>
                     <p className="text-slate-700">{KIND[j.kind] ?? "Job"} · {j.asset_name} <span className="font-mono text-sm">({j.short_code})</span></p>
                   </div>
                   <div className="flex flex-wrap gap-2">
+                    {j.status === "open" && <Badge tone="danger">Needs action</Badge>}
                     <Badge tone={STATUS[j.status]?.tone}>{STATUS[j.status]?.label ?? j.status}</Badge>
                     {j.status !== "done" && j.status !== "cancelled" && <Badge tone={PRIORITY[j.priority]?.tone}>{PRIORITY[j.priority]?.label ?? j.priority}</Badge>}
                   </div>

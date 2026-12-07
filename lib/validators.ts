@@ -82,3 +82,6 @@ export const historyFilterSchema = z.object({
 
 export const boardStatuses = ["available", "checked_out", "overdue", "faulty", "missing", "retired"] as const;
 export type BoardStatus = (typeof boardStatuses)[number];
+
+/** A staff member's shift choice during a handover: a shift name, optionally followed by "|double". */
+export const shiftChoiceSchema = z.string().trim().min(1).max(60).regex(/^[^|]{1,40}(\|double)?$/).optional();
