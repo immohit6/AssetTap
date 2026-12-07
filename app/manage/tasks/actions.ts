@@ -9,7 +9,7 @@ import { uuidSchema } from "@/lib/validators";
 const BACK = "/manage/tasks";
 const KNOWN = [
   /Give the task a name/, /Choose one of this facility/, /A shift task takes/, /Give a start time/, /A timed task does not/, /Choose how often/,
-  /Choose at least one day/, /not part of this facility/, /Choose a task template/, /no published version/, /up to 50 active/, /Say why in/, /heads-up time/, /no longer open/,
+  /Choose at least one day/, /not part of this facility/, /Choose a task template/, /no published version/, /up to 50 active/, /is not included in your/, /Say why in/, /heads-up time/, /no longer open/,
 ];
 function go(error?: string, ok?: string): never {
   redirect(error ? `${BACK}?error=${encodeURIComponent(error)}` : ok ? `${BACK}?ok=${encodeURIComponent(ok)}` : BACK);

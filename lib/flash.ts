@@ -114,6 +114,7 @@ export const ERROR_MESSAGES = {
   plan_template_invalid: "That template can't be used here. Choose a published inspection template for this facility. Templates also need to be part of your plan.",
   plan_type_invalid: "Choose inspection, service or calibration.",
   warranty_invalid: "Choose a warranty end date between 2000 and 2100.",
+  feature_locked: "That is not part of your current plan. Open Plan and billing to see the plans that include it.",
   too_many_plans: "An item can have up to 10 active inspections.",
   deactivate_first: "Deactivate this person first, then remove their details.",
   badge_invalid: "That doesn't look like a badge number. Tap the badge on the reader, or type the number printed on it (letters A-F and digits only).",
@@ -163,6 +164,7 @@ export function errorCodeFromDb(message: string | undefined): ErrorCode {
   if (/inspection template|no published version|Templates are not part/i.test(message)) return "plan_template_invalid";
   if (/inspection, service or calibration/i.test(message)) return "plan_type_invalid";
   if (/warranty end date/i.test(message)) return "warranty_invalid";
+  if (/is not included in your .* plan/i.test(message)) return "feature_locked";
   if (/up to 10 active inspections/i.test(message)) return "too_many_plans";
   if (/Give the inspection a name|Repeat every|checklist can have|Checklist items|cannot have inspections/i.test(message)) return "plan_invalid";
   if (/no longer open|assigned to someone else|already finished/i.test(message)) return "job_unavailable";

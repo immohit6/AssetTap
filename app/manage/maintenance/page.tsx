@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
 import { Flash } from "@/components/Flash";
 import { SubmitButton } from "@/components/SubmitButton";
+import { UpgradeNotice } from "@/components/UpgradeNotice";
 import { Alert, Badge, Card, EmptyState, PageHeader, type Tone } from "@/components/ui";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getJobsContext } from "@/lib/auth";
+import { featureAccess } from "@/lib/features";
 import { flagTitle } from "@/lib/inspection-flags";
 import { DUE_LABEL, dueStatus, sortPlans, warrantyWindow, type DueStatus, type PlanRow } from "@/lib/maintenance";
 import { formatInTimeZone } from "@/lib/time";
@@ -20,6 +22,7 @@ export default async function MaintenancePage({ searchParams }: { searchParams: 
   const { supabase, facility, can } = await getJobsContext();
   if (!can("view") && !can("manage_jobs")) redirect("/manage/jobs");
   const canEdit = can("manage_assets") || can("manage_jobs");
+  const { service_calibration: hasService } = await featureAccess(supabase, facility.id, ["service_calibration"]);
   const [plansRes, assetsRes, recordsRes, templatesRes, runsRes, flagsRes] = await Promise.all([
     supabase.from("maintenance_plans").select("id, asset_id, title, interval_days, checklist, block_collect, active, next_due_at, last_done_at, template_id, evidence_required, plan_type").eq("facility_id", facility.id),
     supabase.from("assets").select("id, name, category, status, warranty_expires_on").eq("facility_id", facility.id).neq("status", "retired").order("name").limit(500),
@@ -92,14 +95,14 @@ export default async function MaintenancePage({ searchParams }: { searchParams: 
                       </form>
                     </details>
                   )}
-                  <form action={setPlanTypeAction} className="flex flex-wrap items-end gap-2">
+                  {hasService && <form action={setPlanTypeAction} className="flex flex-wrap items-end gap-2">
                     <input type="hidden" name="planId" value={p.id} />
                     <div><label htmlFor={`type-${p.id}`} className="label">Kind</label>
                       <select id={`type-${p.id}`} name="type" defaultValue={p.plan_type ?? "inspection"} className="field">
                         <option value="inspection">Inspection</option><option value="service">Service</option><option value="calibration">Calibration</option>
                       </select></div>
                     <SubmitButton pendingText="Saving…">Save</SubmitButton>
-                  </form>
+                  </form>}
                   <form action={setPlanActiveAction}>
                     <input type="hidden" name="planId" value={p.id} />
                     <input type="hidden" name="active" value={p.active ? "false" : "true"} />
@@ -130,6 +133,7 @@ export default async function MaintenancePage({ searchParams }: { searchParams: 
         })}
       </div>
 
+      {hasService ? (
       <Card title="Warranty dates" className="mt-6">
         {(() => {
           const withDate = ((assetsRes.data ?? []) as { id: string; name: string; warranty_expires_on: string | null }[]).filter((x) => x.warranty_expires_on).sort((x, y) => String(x.warranty_expires_on).localeCompare(String(y.warranty_expires_on)));
@@ -158,6 +162,9 @@ export default async function MaintenancePage({ searchParams }: { searchParams: 
           );
         })()}
       </Card>
+      ) : (
+        <div className="mt-6"><UpgradeNotice feature="Service, calibration and warranty" what="Set service and calibration plans, and warranty end dates, for your items." canUpgrade={can("manage_billing")} /></div>
+      )}
 
       {flags.length > 0 && (
         <Card title={`Needs a look (${flags.length})`} className="mt-6">

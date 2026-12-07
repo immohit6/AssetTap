@@ -4,7 +4,7 @@ import { Alert, Badge, Card, PageHeader } from "@/components/ui";
 import { centsToDollars } from "@/lib/billing/money";
 import { requirePlatform } from "@/lib/platform";
 import { Notice } from "../Notice";
-import { archivePlanAction, createPlanAction, reorderPlansAction, setPlanFeaturesAction, updateCustomPlanAction } from "./actions";
+import { archivePlanAction, createPlanAction, reorderPlansAction, setBaselineAction, setPlanFeaturesAction, updateCustomPlanAction } from "./actions";
 
 export const metadata: Metadata = { title: "Plans", robots: { index: false, follow: false } };
 
@@ -32,12 +32,32 @@ export default async function PlansPage({ searchParams }: { searchParams: Promis
   const features = (featuresRes.data ?? []) as Feature[];
   const pub = plans.filter((p) => p.is_public);
   const custom = plans.filter((p) => p.custom);
+  const onEvery = new Set(features.filter((f) => pub.length > 0 && pub.every((p) => p.features.some((x) => x.key === f.key))).map((f) => f.key));
   const system = plans.filter((p) => !p.is_public && !p.custom);
   return (
     <>
       <PageHeader title="Plans" intro="Public plans are sold on the website; change their prices and limits on the pricing page (new versions keep existing customers on their price). Custom plans are private: you build them here and give them to a customer or facility. Every change needs a fresh authenticator code and is logged." />
       <Notice ok={sp.ok} error={sp.error} />
       <div className="mt-4 grid gap-6">
+        <Card title="Included in every plan">
+          <p className="text-sm text-slate-700">Tick what every public plan gets. The website shows exactly this, and a customer who subscribes on their own gets what they were shown. Anything extra for one plan is set on that plan below. A feature cannot be taken off every plan once customers are on a plan that has it.</p>
+          <form action={setBaselineAction} className="mt-3 grid gap-3">
+            <fieldset>
+              <legend className="label">Features every plan gets</legend>
+              <div className="mt-1 flex flex-wrap gap-x-5 gap-y-1">
+                {features.filter((f) => f.state === "available" || f.core || onEvery.has(f.key)).map((f) => (
+                  <label key={f.key} className="flex items-center gap-1 text-sm text-slate-800">
+                    <input type="checkbox" name="features" value={f.key} defaultChecked={f.core || onEvery.has(f.key)} />
+                    {f.name}{f.core && <span className="text-slate-600"> (always on)</span>}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+            <div><label className="label" htmlFor="baseline-reason">Reason</label><input id="baseline-reason" name="reason" required minLength={5} maxLength={300} className="field max-w-xl" /></div>
+            <SubmitButton pendingText="Saving…">Save what every plan gets</SubmitButton>
+          </form>
+        </Card>
+
         <Card title="Public plans, in the order shown on the website">
           <form action={reorderPlansAction} className="grid gap-3">
             <ul className="divide-y divide-slate-200">

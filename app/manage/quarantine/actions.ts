@@ -8,7 +8,7 @@ import { uuidSchema } from "@/lib/validators";
 const BACK = "/manage/quarantine";
 const KNOWN = [
   /Choose minor, major or safety/, /Say why in/, /Retired items cannot/, /already in quarantine/, /already been released/, /Write a note of/,
-  /different manager must approve/, /Finish the repair job or record a passing inspection/,
+  /different manager must approve/, /Finish the repair job or record a passing inspection/, /is not included in your/,
 ];
 function go(error?: string, ok?: string): never {
   redirect(error ? `${BACK}?error=${encodeURIComponent(error)}` : ok ? `${BACK}?ok=${encodeURIComponent(ok)}` : BACK);

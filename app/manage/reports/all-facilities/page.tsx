@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Alert, Card, EmptyState, PageHeader } from "@/components/ui";
+import { UpgradeNotice } from "@/components/UpgradeNotice";
 import { getManagerContext } from "@/lib/auth";
 import { loadOrgOperations, percent, sumOperations } from "@/lib/operations-report";
 import { parseReportRange } from "@/lib/utilisation";
@@ -13,10 +14,11 @@ function Stat({ label, value, note }: { label: string; value: string | number; n
 }
 
 export default async function AllFacilitiesReportPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  const { supabase, orgId, facility } = await getManagerContext();
+  const { supabase, orgId, facility, can } = await getManagerContext();
   const range = parseReportRange(await searchParams, facility.timezone);
   const { rows, error } = await loadOrgOperations(supabase, orgId, range.from, range.to);
   const t = sumOperations(rows);
+  if (error && /is not included in your/i.test(error.message)) return (<><PageHeader title="All facilities report" /><UpgradeNotice feature="All facilities report" what="The all-facilities report shows the operations report for every facility side by side." canUpgrade={can("manage_billing")} /></>);
   return (
     <>
       <PageHeader title="All facilities report" intro="Operations counts for every facility, side by side. Counts only: no names and no individual records. Each facility's days follow its own time zone." />

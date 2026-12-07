@@ -25,7 +25,7 @@ Stage 8 was defined in `docs/STAGE0_AUDIT.md` as "Deferred: nothing built; inter
 | Item | Why |
 | --- | --- |
 | Owner "break-glass" access to detailed records across facilities, audited with a stated purpose | Changes access control (audit, Stage 7) |
-| Plan gating for the new features (tasks, quarantine, operations report, service and calibration, all-facilities report) | New features are currently recorded in the catalogue only as notes, not enforced by plan; gating changes what each plan includes and what customers pay for |
+| (BUILT, see D-074; owner still chooses the split) Plan gating for the new features (tasks, quarantine, operations report, service and calibration, all-facilities report) | New features are currently recorded in the catalogue only as notes, not enforced by plan; gating changes what each plan includes and what customers pay for |
 | E-mail provider and delivery frequency | Alerts are only queued and delivered by a daily job; no provider is connected (`docs/EMAIL_SETUP.md`). Costs money and needs an account |
 | Stripe test prices published, then live payments | Money; owner approval required by project rules |
 | Rotate the production `PIN_PEPPER` | Production change, needs the owner |

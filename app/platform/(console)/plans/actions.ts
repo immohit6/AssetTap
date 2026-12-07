@@ -10,7 +10,7 @@ const PATH = "/platform/plans";
 /** The database writes these messages for people; anything else becomes a generic one (never raw errors). */
 const KNOWN = [/Give the plan a name/, /Give a reason/, /Unknown plan/, /letters or numbers/, /Too many plans/, /Only a custom plan/, /archived/, /limit is 1 to 100000/, /whole cents/,
   /cannot be lowered/, /always has everything/, /Unknown feature/, /needs .* as well/, /not available yet/, /not ready to be given/, /cannot be taken away/, /Customers are on this plan/,
-  /not archived/, /every public plan exactly once/, /Not authorised/];
+  /not archived/, /every plan too/, /There are no public plans/, /Take it off a plan nobody/, /every public plan exactly once/, /Not authorised/];
 
 function message(m: string | undefined): string {
   const text = m ?? "";
@@ -67,6 +67,18 @@ export async function setPlanFeaturesAction(formData: FormData) {
   if (error) { if (message(error.message).startsWith("Something")) logServerError("plan_features_failed", error); back(message(error.message)); }
   const r = data as { added?: string[]; removed?: string[] } | null;
   back(undefined, `Features saved: ${r?.added?.length ?? 0} added, ${r?.removed?.length ?? 0} removed.`);
+}
+
+/** "Included in every plan": ticks a feature on every public plan at once (and the website shows it). */
+export async function setBaselineAction(formData: FormData) {
+  const p = z.object({ features: z.array(z.string().regex(/^[a-z][a-z0-9_]{1,40}$/)).max(60), reason: REASON })
+    .safeParse({ features: formData.getAll("features"), reason: formData.get("reason") });
+  if (!p.success) back("Choose the features and give a reason (5 to 300 characters).");
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("platform_plan_set_baseline", { p_features: p.data.features, p_reason: p.data.reason });
+  if (error) { if (message(error.message).startsWith("Something")) logServerError("plan_baseline_failed", error); back(message(error.message)); }
+  const r = data as { added?: string[]; removed?: string[] } | null;
+  back(undefined, `Saved: ${r?.added?.length ?? 0} added to every plan, ${r?.removed?.length ?? 0} taken off every plan. The website now shows this.`);
 }
 
 export async function archivePlanAction(formData: FormData) {

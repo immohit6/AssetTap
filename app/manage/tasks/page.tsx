@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { SubmitButton } from "@/components/SubmitButton";
+import { UpgradeNotice } from "@/components/UpgradeNotice";
 import { Alert, Badge, Card, EmptyState, PageHeader, type Tone } from "@/components/ui";
 import { getJobsContext } from "@/lib/auth";
+import { featureAccess } from "@/lib/features";
 import { formatInTimeZone } from "@/lib/time";
 import { createTaskScheduleAction, setTaskAlertsAction, setTaskScheduleActiveAction, skipTaskOccurrenceAction } from "./actions";
 
@@ -27,6 +29,8 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
   const { supabase, facility, can } = await getJobsContext();
   if (!can("view") && !can("manage_jobs")) redirect("/manage/jobs");
   const canEdit = can("manage_assets") || can("manage_jobs");
+  const { recurring_tasks: hasTasks } = await featureAccess(supabase, facility.id, ["recurring_tasks"]);
+  if (!hasTasks) return (<><PageHeader title="Recurring tasks" /><UpgradeNotice feature="Recurring tasks" what="Recurring tasks are cleaning and checking jobs that repeat on a schedule, done on the shared tablet or from a QR label." canUpgrade={can("manage_billing")} /></>);
   const [schedRes, occRes, shiftRes, tplRes, compRes, staffRes] = await Promise.all([
     supabase.from("task_schedules").select("id, title, mode, shift_name, start_time, due_time, days_of_week, active, template_id, remind_minutes, alert_missed").eq("facility_id", facility.id).order("title").limit(100),
     supabase.from("task_occurrences").select("id, schedule_id, starts_at, due_at, status").eq("facility_id", facility.id).order("due_at", { ascending: false }).limit(60),
