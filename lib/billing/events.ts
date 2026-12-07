@@ -105,3 +105,9 @@ export function toBillingUpdate(event: StripeEventEnvelope, planForPrice?: (pric
     createdAt: new Date(event.created * 1000),
   };
 }
+
+/** The Stripe price on a subscription event (first item), if the event has one. */
+export function subscriptionPriceId(event: StripeEventEnvelope): string | null {
+  const sub = subscriptionSchema.safeParse(event.data.object);
+  return sub.success ? sub.data.items?.data[0]?.price?.id ?? null : null;
+}

@@ -71,7 +71,8 @@ describe("changePlan", () => {
   it("records the request, changes Stripe, then applies it here and sends the owner e-mail", async () => {
     expect(await changePlan(supabase, ORG, "starter", "monthly", [KEEP], "Budget")).toEqual({ ok: true });
     expect(userRpc).toHaveBeenCalledWith("plan_change_request", { p_org: ORG, p_plan: "starter", p_interval: "monthly", p_keep: [KEEP], p_reason: "Budget" });
-    expect(adminRpc.mock.calls.map((c) => c[0])).toEqual(["plan_change_request_info", "plan_change_apply", "claim_owner_notices"]);
+    // price lookups (`stripe_price_ids`, one per plan, falling back to settings) are not part of the change itself
+    expect(adminRpc.mock.calls.map((c) => c[0]).filter((n) => n !== "stripe_price_ids")).toEqual(["plan_change_request_info", "plan_change_apply", "claim_owner_notices"]);
   });
 
   it("changes nothing here when Stripe refuses", async () => {

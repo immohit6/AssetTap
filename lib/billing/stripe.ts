@@ -118,3 +118,45 @@ export async function createPortalSession(customerId: string, returnUrl: string,
   if (typeof r.url !== "string" || !r.url.startsWith("https://")) throw new StripeError(502, "bad_response");
   return { url: r.url };
 }
+
+export interface PriceInput {
+  kind: "recurring" | "setup"; interval: "monthly" | "annual" | "once"; amountCents: number;
+  planKey: string; version: number; displayName: string; productId: string; idempotencyKey: string;
+}
+
+const testKeyOnly = () => { if (!serverEnv().STRIPE_SECRET_KEY?.startsWith("sk_test_")) throw new StripeError(403, "test_mode_only"); };
+
+/** Creates the Stripe Product that a plan's prices hang from (made once per plan and mode). Test-mode keys only. */
+export async function createProduct(i: { planKey: string; kind: "plan" | "setup"; displayName: string; idempotencyKey: string }): Promise<{ id: string }> {
+  testKeyOnly();
+  const r = await post("/v1/products", {
+    name: (i.kind === "setup" ? `AssetTap ${i.displayName} setup fee` : `AssetTap ${i.displayName}`).slice(0, 120),
+    "metadata[plan_key]": i.planKey, "metadata[kind]": i.kind,
+  }, i.idempotencyKey);
+  if (typeof r.id !== "string" || !/^prod_[A-Za-z0-9_]{4,200}$/.test(r.id) || r.livemode !== false) throw new StripeError(502, "bad_response");
+  return { id: r.id };
+}
+
+/**
+ * Creates one Stripe Price (AUD, tax exclusive so GST is added on top) for a plan version. Prices are never edited in Stripe or here:
+ * a change of amount is always a new version with new prices. Test-mode keys only; a live key is refused until the owner approves it.
+ */
+export async function createPrice(i: PriceInput): Promise<{ id: string; livemode: boolean }> {
+  testKeyOnly();
+  if (!/^prod_[A-Za-z0-9_]{4,200}$/.test(i.productId)) throw new StripeError(400, "bad_product");
+  if (!Number.isInteger(i.amountCents) || i.amountCents < 1 || i.amountCents > 10_000_000) throw new StripeError(400, "bad_amount");
+  const body: Record<string, string> = {
+    currency: "aud",
+    unit_amount: String(i.amountCents),
+    tax_behavior: "exclusive",
+    product: i.productId,
+    nickname: `${i.displayName} v${i.version} ${i.kind === "setup" ? "setup fee" : i.interval}`.slice(0, 250),
+    "metadata[plan_key]": i.planKey,
+    "metadata[plan_version]": String(i.version),
+    "metadata[kind]": i.kind,
+  };
+  if (i.kind === "recurring") body["recurring[interval]"] = i.interval === "annual" ? "year" : "month";
+  const r = await post("/v1/prices", body, i.idempotencyKey);
+  if (typeof r.id !== "string" || !/^price_[A-Za-z0-9_]{4,200}$/.test(r.id) || r.livemode !== false) throw new StripeError(502, "bad_response");
+  return { id: r.id, livemode: false };
+}

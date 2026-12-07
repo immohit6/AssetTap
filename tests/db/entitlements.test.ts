@@ -33,7 +33,7 @@ afterAll(async () => { await db.close(); });
 describe("the plan catalogue", () => {
   it("publishes Essential, Standard and Plus in integer cents, ex GST, with unlimited staff and no internal plans", async () => {
     const c = (await db.query<{ r: { trial_days: number; grace_days: number; plans: Record<string, unknown>[] } }>(`select public.get_plan_catalogue() as r`)).rows[0]!.r;
-    expect(c.trial_days).toBe(30);
+    expect(c.trial_days).toBe(0);   // no free trials (D-051); the stale 30 was zeroed in the pricing migration
     expect(c.grace_days).toBe(7);
     expect(c.plans.map((p) => [p.name, p.monthly_cents, p.annual_cents, p.active_assets_per_facility, p.staff, p.tax_treatment])).toEqual([
       ["Essential", 990, 9900, 10, "unlimited", "exclusive"],

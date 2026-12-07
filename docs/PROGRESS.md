@@ -116,3 +116,6 @@ Wave A, in this order: **M1.3** database integrity patch (migration 0005, failin
 - A local Postgres 16 for the real-Postgres suite is started with `pg_ctl` from `/var/tmp/assettap-pg` on port 54329 (ephemeral; recreate if the container is new).
 - Browser end-to-end checks must use a proxy-aware Chromium (`proxy: { server: process.env.HTTPS_PROXY }`) and the CA bundle already trusted by the browser store.
 - The Sentry CLI installer needs `NODE_USE_ENV_PROXY=1` to reach Sentry through the sandbox proxy.
+
+## Stage 1 (platform expansion), part 1 (7 Dec 2026, branch dev/platform-expansion)
+Plan versions, Stripe product and price records, per-plan setup fees and waivers, scheduled publishing, version stamping from the webhook, and the `/platform/pricing` page. Details and known gaps: D-054. Not applied to staging or production. Not yet done in Stage 1: promotions, customer migration, revenue view, refund and invoice webhooks.

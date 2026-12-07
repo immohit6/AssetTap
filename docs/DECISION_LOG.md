@@ -217,3 +217,17 @@ Applied to **staging only**. Production is untouched.
 3. **Scheduler:** Supabase `pg_cron` inside the database (no paid Vercel plan).
 4. **NFC badges and smart docks** are labelled `pilot` in the feature catalogue, not `available`, and are not extended without separate approval.
 5. Preview safety: branch-scoped Vercel Preview variables point `dev/new-features` at staging (verified 7 Dec). Stripe test keys (secret and webhook signing secret) are saved for that branch only. The Stripe key for the agent's own environment will be added as a network secret before Stage 1 in a fresh session.
+
+
+## D-054 (7 Dec 2026): Stage 1 part 1, plan versions and Stripe prices (migration 20270101000100)
+1. **Plan versions.** `plan_versions` holds every version of a plan (draft, scheduled, published, retired). Amounts, name and limit are frozen once scheduled or published; only the lifecycle moves. The `plans` row stays the current published version, so everything that reads it keeps working. Existing prices became version 1.
+2. **D-053 prices are stored as DRAFTS.** Nothing changes for any customer until the owner creates the Stripe test prices and publishes from `/platform/pricing` (fresh authenticator code, reason, audited). Annual stays at 10 months of the monthly price (the old "2 months free" rule); the owner can edit it in the draft. Open question for the owner: the audit said annual would stay unpublished until switched on.
+3. **Grandfathering.** `org_billing.plan_version` records the version a subscription started on. The webhook maps the subscription's price to our plan and version (portal prices first, settings as fallback). Existing subscribers stay on their Stripe price, so they keep their price.
+4. **Limits are not yet grandfathered.** Item limits are read from the plans table for everyone, so publishing a version with a different limit is refused while customers pay on an older version. D-053 limits equal today's, so this does not block anything.
+5. **Stripe products are explicit.** A real test-mode call showed a price created with an inline product becomes that product's default price and cannot be archived. So each plan gets one persistent Product (`stripe_products`), and prices attach to it. The one smoke-test product made while checking (`prod_VlU0npxpbmJPFt`) was archived.
+6. **Test mode only.** Creating Stripe products and prices refuses any key that is not `sk_test_`, even if live billing were approved for checkout. Live prices need separate approval.
+7. **Setup fee is per plan** (from the published version), waivable by the owner with a reason (audited), and shown on the payment screen as "+ GST". If a version has a fee but its price is missing, nothing is charged rather than using an older amount.
+8. **Scheduled price changes** are published by the existing daily job (`plan_versions_activate_due`).
+9. The stale `trial_days = 30` setting is now 0.
+
+Known gaps (next Stage 1 parts): the plan-change revenue preview and history still price a grandfathered customer's current plan from the plans table (wrong after a publish); promotions; controlled customer migration; invoice and revenue view; refund and invoice webhooks.

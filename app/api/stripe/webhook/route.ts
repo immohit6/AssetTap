@@ -2,9 +2,9 @@ import { NextResponse, type NextRequest } from "next/server";
 import { serverEnv } from "@/lib/env";
 import { logServerError } from "@/lib/log";
 import { adminClient } from "@/lib/supabase/admin";
-import { parseEnvelope, toBillingNotice, toBillingUpdate } from "@/lib/billing/events";
+import { parseEnvelope, subscriptionPriceId, toBillingNotice, toBillingUpdate } from "@/lib/billing/events";
 import { verifyStripeSignature } from "@/lib/billing/webhook";
-import { planForPrice } from "@/lib/billing/readiness";
+import { planForStripePrice } from "@/lib/billing/pricing";
 import { sendOwnerNoticesNow } from "@/lib/notifications/owner-notices";
 
 export const dynamic = "force-dynamic";
@@ -28,7 +28,10 @@ export async function POST(request: NextRequest) {
   const env = parseEnvelope(json);
   if (!env.success) return NextResponse.json({ ok: false }, { status: 400 });
   if (env.data.livemode && !serverEnv().STRIPE_ALLOW_LIVE) return NextResponse.json({ ok: false, note: "Live events are not enabled." }, { status: 400 });
-  const update = toBillingUpdate(env.data, (id) => planForPrice(id));
+  // Which of our plans the price belongs to: prices made in the operator portal first, then the original settings.
+  const priceId = subscriptionPriceId(env.data);
+  const known = priceId ? await planForStripePrice(priceId) : null;
+  const update = toBillingUpdate(env.data, (id) => (id === priceId ? known?.plan ?? null : null));
   if (!update) {
     // Failed payments, refunds, disputes and completed checkouts are recorded for the operator; they never unlock anything.
     const notice = toBillingNotice(env.data);
@@ -43,6 +46,11 @@ export async function POST(request: NextRequest) {
     p_period_end: update.periodEnd?.toISOString() ?? null, p_event_created: update.createdAt.toISOString(),
   });
   if (error) { logServerError("stripe_webhook_apply_failed", error); return NextResponse.json({ ok: false }, { status: 500 }); } // Stripe will retry
+  // Remember which price version the subscription is on, so it stays on it when the plan's price later changes (grandfathering).
+  if (data === "applied" && priceId && known?.version != null) {
+    const { error: stampError } = await adminClient().rpc("stamp_plan_version", { p_org: update.orgId, p_price_id: priceId });
+    if (stampError) logServerError("stripe_webhook_stamp_failed", stampError);   // not worth failing the webhook: the plan itself is applied
+  }
   await sendOwnerNoticesNow();   // a plan change e-mails the AssetTap owner straight away (never fails the webhook)
   return NextResponse.json({ ok: true, outcome: data });
 }

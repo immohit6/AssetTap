@@ -8,7 +8,7 @@ import { ActivationCard } from "@/components/ActivationCard";
 import { errorMessage, type ApiCode } from "@/lib/billing/api";
 import { loadOwner } from "@/lib/billing/checkout";
 import { loadCatalogue } from "@/lib/billing/catalogue";
-import { billingMode } from "@/lib/billing/readiness";
+import { currentBillingMode } from "@/lib/billing/pricing";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Plan and billing" };
@@ -27,7 +27,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
   const { supabase, orgId, can } = await getManagerContext();
   if (!can("manage_billing")) notFound();
   const who = await loadOwner(supabase);
-  const mode = billingMode();
+  const mode = await currentBillingMode();
   const catalogue = mode === "enquiry" ? null : await loadCatalogue();
   const problem = q.problem && PROBLEMS.has(q.problem) ? errorMessage(q.problem as ApiCode) : null;
   const [{ data }, historyRes] = await Promise.all([

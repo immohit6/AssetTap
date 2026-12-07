@@ -52,6 +52,31 @@ describe("stripe webhook route", () => {
     expect(res.status).toBe(200);
     expect(rpc).toHaveBeenCalledWith("apply_billing_event", expect.objectContaining({ p_event_id: "evt_1", p_org: ORG, p_plan: "starter", p_status: "active" }));
   });
+  describe("plan versions (prices made in the operator portal)", () => {
+    const priced = (price: string, plan_key = "starter") => event({ data: { object: { id: "sub_1", customer: "cus_1", status: "active", metadata: { org_id: ORG, plan_key }, items: { data: [{ price: { id: price }, plan: { interval: "month" } }] } } } });
+    const dbBehaviour = (outcome: string) => rpc.mockImplementation(async (fn: string) => {
+      if (fn === "plan_for_stripe_price") return { data: { plan_key: "business", version: 2 }, error: null };
+      if (fn === "apply_billing_event") return { data: outcome, error: null };
+      return { data: true, error: null };
+    });
+    it("takes the plan from the price we created (not the event's own metadata) and remembers the version it started on", async () => {
+      dbBehaviour("applied");
+      expect((await call(make(priced("price_portal_business")))).status).toBe(200);
+      expect(rpc).toHaveBeenCalledWith("apply_billing_event", expect.objectContaining({ p_plan: "business" }));   // metadata said starter
+      expect(rpc).toHaveBeenCalledWith("stamp_plan_version", { p_org: ORG, p_price_id: "price_portal_business" });
+    });
+    it("does not stamp a version for a duplicate or ignored event", async () => {
+      dbBehaviour("duplicate");
+      await call(make(priced("price_portal_business")));
+      expect(rpc.mock.calls.map((c) => c[0])).not.toContain("stamp_plan_version");
+    });
+    it("does not stamp a version for a price that is not one of ours", async () => {
+      rpc.mockImplementation(async (fn: string) => (fn === "apply_billing_event" ? { data: "applied", error: null } : { data: null, error: null }));
+      expect((await call(make(priced("price_something_else")))).status).toBe(200);
+      expect(rpc).toHaveBeenCalledWith("apply_billing_event", expect.objectContaining({ p_plan: "starter" }));   // falls back to the metadata we set
+      expect(rpc.mock.calls.map((c) => c[0])).not.toContain("stamp_plan_version");
+    });
+  });
   it("returns 500 when the database fails so Stripe retries", async () => {
     rpc.mockResolvedValue({ data: null, error: { message: "boom" } });
     expect((await call(make(event()))).status).toBe(500);

@@ -4,7 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { logServerError } from "@/lib/log";
 import { adminClient } from "@/lib/supabase/admin";
 import { INTERVALS, SELF_SERVICE_PLANS, type Interval, type PlanKey } from "@/lib/billing/plans";
-import { billingMode, priceIdFor } from "@/lib/billing/readiness";
+import { currentBillingMode, resolvePriceId } from "@/lib/billing/pricing";
 import { StripeError, updateSubscriptionPlan } from "@/lib/billing/stripe";
 import { sendOwnerNoticesNow } from "@/lib/notifications/owner-notices";
 
@@ -27,9 +27,9 @@ const FRIENDLY = [/why you are moving/i, /allows \d+/i, /already your plan/i, /a
  */
 export async function changePlan(supabase: SupabaseClient, orgId: string, plan: unknown, interval: unknown, keep: string[], reason: string | null): Promise<PlanChangeResult> {
   if (!isPlan(plan) || !isInterval(interval) || !UUID.test(orgId) || keep.some((k) => !UUID.test(k)) || keep.length > 5000) return { ok: false, code: "invalid" };
-  const mode = billingMode();
+  const mode = await currentBillingMode();
   if (mode === "enquiry") return { ok: false, code: "unavailable" };
-  const priceId = priceIdFor(plan, interval);
+  const priceId = await resolvePriceId(plan, interval);
   if (!priceId) return { ok: false, code: "unavailable" };
 
   const { data: requestId, error } = await supabase.rpc("plan_change_request", { p_org: orgId, p_plan: plan, p_interval: interval, p_keep: keep, p_reason: reason });

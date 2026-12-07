@@ -4,7 +4,7 @@ import { checkoutAction, portalAction } from "@/app/manage/billing/actions";
 import type { ActivationStatus } from "@/lib/billing/checkout";
 import type { BillingMode } from "@/lib/billing/readiness";
 
-interface CatalogueForCard { plans: { key: string; name: string; monthly_cents: number; annual_cents: number; active_assets_per_facility: number | null }[] }
+interface CatalogueForCard { plans: { key: string; name: string; monthly_cents: number; annual_cents: number; setup_fee_cents?: number; active_assets_per_facility: number | null }[] }
 
 const STATE_LINE: Record<string, string> = {
   payment_required: "Your AssetTap subscription is not active. Please complete your payment to access your account.",
@@ -39,6 +39,7 @@ export function ActivationCard({ act, mode, catalogue, justReturned, setupFeeNot
               <li key={p.key} className="rounded-lg border border-slate-200 p-3">
                 <p className="font-semibold">{p.name}</p>
                 <p className="text-sm text-slate-700">{p.active_assets_per_facility} active items per facility, unlimited staff</p>
+                {act.setup_fee_due && (p.setup_fee_cents ?? 0) > 0 && <p className="text-sm text-slate-700">Plus a one-time setup fee of {dollars(p.setup_fee_cents ?? 0)} + GST on your first payment</p>}
                 {(["monthly", "annual"] as const).map((interval) => (
                   <form key={interval} action={checkoutAction} className="mt-2">
                     <input type="hidden" name="plan" value={p.key} />

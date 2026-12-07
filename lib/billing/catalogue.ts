@@ -2,7 +2,7 @@ import "server-only";
 import { adminClient } from "@/lib/supabase/admin";
 import type { Interval, PlanKey } from "@/lib/billing/plans";
 
-interface CataloguePlan { key: string; name: string; monthly_cents: number; annual_cents: number; active_assets_per_facility: number | null }
+interface CataloguePlan { key: string; name: string; monthly_cents: number; annual_cents: number; setup_fee_cents?: number; active_assets_per_facility: number | null }
 interface Catalogue { trial_days: number; plans: CataloguePlan[] }
 
 export async function loadCatalogue(): Promise<Catalogue | null> {

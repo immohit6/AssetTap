@@ -6,7 +6,7 @@ import { logServerError } from "@/lib/log";
 import { adminClient } from "@/lib/supabase/admin";
 import type { ApiCode } from "@/lib/billing/api";
 import { INTERVALS, SELF_SERVICE_PLANS, type Interval, type PlanKey } from "@/lib/billing/plans";
-import { billingMode, priceIdFor, setupFeePriceId } from "@/lib/billing/readiness";
+import { currentBillingMode, resolvePriceId, resolveSetupPriceId } from "@/lib/billing/pricing";
 import { createCheckoutSession, createPortalSession, expireCheckoutSession, StripeError } from "@/lib/billing/stripe";
 
 export interface ActivationStatus {
@@ -41,14 +41,14 @@ const key = (...parts: string[]) => createHash("sha256").update(parts.join("|"))
 
 export async function startCheckout(o: Owner, plan: unknown, interval: unknown): Promise<Result<{ url: string }>> {
   if (!isPlan(plan) || !isInterval(interval)) return { ok: false, code: "invalid_plan" };
-  if (billingMode() === "enquiry") return { ok: false, code: "checkout_unavailable" };
+  if ((await currentBillingMode()) === "enquiry") return { ok: false, code: "checkout_unavailable" };
   const s = o.status;
   // Paid, approved or suspended organisations change plan in the provider's portal; only never-paid (or ended) ones check out here.
   if (!["payment_required", "processing", "cancelled"].includes(s.state)) return { ok: false, code: "already_subscribed" };
-  const priceId = priceIdFor(plan, interval);
+  const priceId = await resolvePriceId(plan, interval);
   if (!priceId) return { ok: false, code: "checkout_unavailable" };
   // The setup fee is charged once: only while the database says this organisation has never been activated.
-  const setupPriceId = s.setup_fee_due ? setupFeePriceId() : null;
+  const setupPriceId = s.setup_fee_due ? await resolveSetupPriceId(plan) : null;
   const base = serverEnv().APP_URL;
   try {
     // Resuming: earlier, unfinished checkout links are expired first, so a customer cannot end up with two subscriptions.
@@ -74,7 +74,7 @@ export async function startCheckout(o: Owner, plan: unknown, interval: unknown):
 }
 
 export async function startPortal(o: Owner): Promise<Result<{ url: string }>> {
-  if (billingMode() === "enquiry") return { ok: false, code: "checkout_unavailable" };
+  if ((await currentBillingMode()) === "enquiry") return { ok: false, code: "checkout_unavailable" };
   const { data: customer } = await adminClient().rpc("billing_customer_id", { p_org: o.orgId });
   if (typeof customer !== "string" || !customer) return { ok: false, code: "no_payment_account" };
   try {

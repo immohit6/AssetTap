@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { Alert, Badge, Card, PageHeader } from "@/components/ui";
 import { SubmitButton } from "@/components/SubmitButton";
 import { getManagerContext } from "@/lib/auth";
-import { billingMode } from "@/lib/billing/readiness";
+import { currentBillingMode } from "@/lib/billing/pricing";
 import { changePlanAction } from "@/app/manage/billing/actions";
 
 export const dynamic = "force-dynamic";
@@ -39,7 +39,7 @@ export default async function ChangePlanPage({ searchParams }: { searchParams: P
   const q = await searchParams;
   const { supabase, orgId, can } = await getManagerContext();
   if (!can("manage_billing")) notFound();
-  const online = billingMode() !== "enquiry";
+  const online = (await currentBillingMode()) !== "enquiry";
   const { data: cat } = await supabase.rpc("get_plan_catalogue");
   const plans = ((cat as { plans?: CataloguePlan[] } | null)?.plans ?? []);
   const chosen = plans.find((p) => p.key === q.plan);
