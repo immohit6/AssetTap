@@ -62,6 +62,13 @@ export async function sweepHandovers(now: Date) {
   return data as { reminders: number; escalations: number };
 }
 
+/** Queues manager alerts for recurring tasks (also run every 15 minutes inside the database). Safe to repeat. */
+export async function sweepTasks(now: Date) {
+  const { data, error } = await adminClient().rpc("task_sweep", { p_now: now.toISOString() });
+  if (error) throw new Error("task_sweep failed");
+  return data as { reminders: number; missed: number; escalations: number };
+}
+
 /** Raises a job for every inspection that has come due (once per plan while a job is open). */
 export async function sweepJobs(now: Date) {
   const { data, error } = await adminClient().rpc("sweep_jobs", { p_now: now.toISOString() });

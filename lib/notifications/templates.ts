@@ -1,6 +1,6 @@
 import { formatInTimeZone } from "@/lib/time";
 
-export type NotificationKind = "overdue_manager" | "overdue_owner" | "fault" | "maintenance_due" | "missing_auto" | "guest_access_ended" | "handover_reminder" | "handover_escalation";
+export type NotificationKind = "overdue_manager" | "overdue_owner" | "fault" | "maintenance_due" | "missing_auto" | "guest_access_ended" | "handover_reminder" | "handover_escalation" | "task_reminder" | "task_missed" | "task_escalation";
 export interface Message { to: string; subject: string; text: string }
 export interface QueuedNotification { id: string; kind: NotificationKind; recipient_email: string; payload: Record<string, unknown>; attempts: number }
 
@@ -90,6 +90,20 @@ export function renderNotification(n: QueuedNotification, appUrl: string, overri
       subject: `Shift handover not confirmed: ${out} to ${inc}`,
       text: `The handover from ${out} to ${inc}${facility ? ` at ${facility}` : ""} was due at ${at} and has not been confirmed by ${missing.length ? `the ${missing.join(" and ")} ${missing.length === 1 ? "nurse" : "nurses"}` : "both nurses"}.${out_ > 0 ? ` ${out_} ${out_ === 1 ? "item is" : "items are"} still out with the ${out} shift.` : ""}\n\nSee the handover here: ${appUrl}/manage/handover${footer}`,
     };
+  }
+  if (n.kind === "task_reminder" || n.kind === "task_missed" || n.kind === "task_escalation") {
+    const title = clean(p.task_title, 80) || "A task";
+    const at = when(p.due_at, tz);
+    const minutes = Math.max(0, Math.floor(Number(p.minutes_overdue ?? 0)));
+    const footer = "\n\nYou get this because you manage this facility and alerts are on for this task. To change it, open the task schedule under Tasks in AssetTap.";
+    const here = `${appUrl}/manage/tasks`;
+    if (n.kind === "task_reminder") {
+      return { to: n.recipient_email, subject: `Task due soon, not started: ${title}`, text: `"${title}"${facility ? ` at ${facility}` : ""} is due at ${at} and nobody has started it yet.\n\nSee it here: ${here}${footer}` };
+    }
+    if (n.kind === "task_missed") {
+      return { to: n.recipient_email, subject: `Task missed: ${title}`, text: `"${title}"${facility ? ` at ${facility}` : ""} was due at ${at} and has not been done (${hoursText(minutes)} ago).\n\nSee it here: ${here}${footer}` };
+    }
+    return { to: n.recipient_email, subject: `Task still not done: ${title}`, text: `"${title}"${facility ? ` at ${facility}` : ""} was due at ${at} and is still not done after ${hoursText(minutes)}. This is the escalation to owners.\n\nSee it here: ${here}${footer}` };
   }
   if (n.kind === "maintenance_due") {
     const plan = clean(p.plan_title, 80) || "An inspection";
