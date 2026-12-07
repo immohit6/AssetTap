@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AssetFlow } from "@/components/AssetFlow";
+import { loadFaultCategories } from "@/lib/fault-categories";
 import { getAssetInfo } from "./actions";
 
 export const dynamic = "force-dynamic";
@@ -19,10 +20,11 @@ export default async function AssetPage({ params }: { params: Promise<{ token: s
       </main>
     );
   }
+  const faultCategories = await loadFaultCategories();
   // Only the asset name and facility are shown before a PIN. Never status or holder.
   return (
     <main id="main">
-      <AssetFlow token={token} assetName={info.asset_name} facilityName={info.facility_name} timezone={info.timezone ?? "Australia/Melbourne"} badgeSignin={info.badge_signin === true} />
+      <AssetFlow token={token} assetName={info.asset_name} facilityName={info.facility_name} timezone={info.timezone ?? "Australia/Melbourne"} badgeSignin={info.badge_signin === true} faultCategories={faultCategories} />
     </main>
   );
 }

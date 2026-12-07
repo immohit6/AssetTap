@@ -293,3 +293,10 @@ The plan-change preview and the recorded change history now price the "from" sid
 3. **No override = identical e-mail to before** (checked by a test). If the wording cannot be read when the worker runs, e-mails still go out with the built-in text.
 4. **Owner only**, fresh authenticator code, reason required, audited, every version kept in an append-only history. Reset goes back to the built-in wording.
 5. **Not built:** fault categories (part 2b), per-facility wording, other languages.
+
+## D-063 (7 Dec 2026): fault categories (Stage 3 part 2b, migration 20270103000300)
+1. **A short owner-managed list** of problem kinds (starting with six: will not turn on, damaged, battery, screen, missing part, something else). Staff can tap one when reporting a fault. Optional: reporting with no category works exactly as before.
+2. **Core staff action untouched.** The server writes the chosen category at the start of the note ("Battery problem: details", 200 characters at most). The label comes from the database, never from the browser; an unknown or switched-off category is dropped and the fault is still reported. If the list cannot be read, the fault is still reported.
+3. **Never deleted, only switched off**, at most 12 on at a time, no links or e-mail addresses in names, key made once from the name.
+4. **Owner only**, fresh authenticator code, reason required, audited, every change in an append-only history.
+5. **Not built:** per-facility categories, reporting by category, other languages. Nothing is enforced; this is a convenience for staff.
