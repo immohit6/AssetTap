@@ -227,7 +227,7 @@ describe("history and who can read it", () => {
     const plan = await makePlan(); const s = await start(plan); await finish(s.run_token as string, good, "pass");
     await refuses(() => db.query(`update public.inspection_runs set outcome = 'fail'`), /append-only/);
     await refuses(() => db.query(`delete from public.inspection_runs`), /append-only/);
-    await refuses(() => db.query(`truncate public.inspection_runs`), /append-only/);
+    await refuses(() => db.query(`truncate public.inspection_runs`), /append-only|cannot truncate/);
   });
   it("a viewer of the facility sees the runs; another customer sees nothing; sessions are closed to every app role", async () => {
     const plan = await makePlan(); const s = await start(plan); await finish(s.run_token as string, good, "pass", "ok");

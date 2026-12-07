@@ -187,7 +187,7 @@ export async function inspectionPlansForAsset(qrToken: string): Promise<Inspecti
   }
 }
 
-export interface InspectionStartResult { ok: boolean; code?: string; message?: string; run_token?: string; plan_title?: string; asset_name?: string; staff_name?: string; definition?: unknown; expires_at?: string }
+export interface InspectionStartResult { ok: boolean; code?: string; message?: string; run_token?: string; plan_title?: string; asset_name?: string; staff_name?: string; definition?: unknown; evidence_required?: boolean; expires_at?: string }
 
 /** Staff start an inspection: label + Employee ID + PIN, the same sign-in counters as collecting. The PIN is hashed here with the server-only pepper. */
 export async function startInspection(input: { orgId: string; qrToken: string; employeeRef: string; pin: string; planId: string }): Promise<InspectionStartResult> {
