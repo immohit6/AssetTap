@@ -10,6 +10,7 @@ export default async function ConsoleLayout({ children }: { children: React.Reac
     { href: "/platform/mfa-recovery", label: "MFA recovery" },
     platformCan(me, "owner") && { href: "/platform/pricing", label: "Billing and pricing" },
     platformCan(me, "owner") && { href: "/platform/revenue", label: "Revenue" },
+    platformCan(me, "owner") && { href: "/platform/billing-health", label: "Billing health" },
     platformCan(me, "owner") && { href: "/platform/plans", label: "Plans" },
     platformCan(me, "owner") && { href: "/platform/features", label: "Features" },
     platformCan(me, "owner") && { href: "/platform/templates", label: "Templates" },

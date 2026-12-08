@@ -216,3 +216,30 @@ export async function deactivatePromotionCode(id: string): Promise<void> {
   try { await post(`/v1/promotion_codes/${id}`, { active: "false" }, `deactivate-${id}`); }
   catch (e) { if (e instanceof StripeError && e.status === 404) return; throw e; }
 }
+
+export interface RemoteSubscriptionRow { id: string; status: string; current_period_end: number | null; org_id: string | null; interval: string | null; plan_key: string | null }
+
+/** Read-only: every subscription Stripe holds (all statuses), newest first, up to `max`. Used only to compare with our records; never writes. */
+export async function listSubscriptions(max = 1000): Promise<RemoteSubscriptionRow[]> {
+  const rows: RemoteSubscriptionRow[] = [];
+  let after: string | null = null;
+  while (rows.length < max) {
+    const page = await get(`/v1/subscriptions?status=all&limit=100${after ? `&starting_after=${encodeURIComponent(after)}` : ""}`);
+    const data = Array.isArray(page.data) ? (page.data as Record<string, unknown>[]) : [];
+    for (const s of data) {
+      const meta = (s.metadata ?? {}) as Record<string, unknown>;
+      const item = (((s.items as { data?: Record<string, unknown>[] } | undefined)?.data ?? [])[0] ?? {}) as Record<string, unknown>;
+      const plan = (item.plan ?? {}) as Record<string, unknown>;
+      rows.push({
+        id: String(s.id), status: String(s.status),
+        current_period_end: typeof s.current_period_end === "number" ? s.current_period_end : typeof item.current_period_end === "number" ? (item.current_period_end as number) : null,
+        org_id: typeof meta.org_id === "string" ? meta.org_id : null,
+        interval: plan.interval === "month" ? "monthly" : plan.interval === "year" ? "annual" : null,
+        plan_key: typeof meta.plan_key === "string" ? meta.plan_key : null,
+      });
+    }
+    if (page.has_more !== true || data.length === 0) break;
+    after = String(data[data.length - 1]!.id);
+  }
+  return rows.slice(0, max);
+}

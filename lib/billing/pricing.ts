@@ -12,6 +12,9 @@ import { billingModeWith, planForPrice, priceIdFor, setupFeePriceId, type Billin
  */
 interface PublishedPrices { version: number; setup_fee_cents: number; monthly: string | null; annual: string | null; setup: string | null }
 
+/** True when a Stripe key is set on this site (the key itself is never exposed). */
+export const stripeConfigured = (): boolean => Boolean(serverEnv().STRIPE_SECRET_KEY);
+
 export const keyIsLive = (): boolean => serverEnv().STRIPE_SECRET_KEY?.startsWith("sk_live_") === true;
 
 const loadPublished = cache(async (): Promise<Partial<Record<PlanKey, PublishedPrices>>> => {

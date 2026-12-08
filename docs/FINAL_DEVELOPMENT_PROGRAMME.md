@@ -58,7 +58,18 @@ Opened 8 Dec 2026 on branch `dev/final-programme` (created from `dev/plan-gating
 | 2.8 | P1 | Customer management (support notes, suspend, offboard) | Suspend and offboarding functions exist; support notes not found | Complete; no impersonation | Done (staging DB; signed-in browser check pending): Done: `/platform/organisations/[id]` with plan, facilities, overrides and append-only support notes; suspension and offboarding already existed; no impersonation |
 | 2.9 | P0 | Owner audit history, searchable | `platform_audit_log` exists | Previous and new values, search view | Done (staging DB; signed-in browser check pending): Done: `/platform/audit` search by text, action and dates; previous and new value recorded for plan, feature state, suspension and billing changes |
 
-## Stage 3: billing; Stage 4: notifications; Stage 5: integration; Stage 6: verification
+## Stage 3: billing lifecycle and reconciliation (mock data only; done 8 Dec 2026)
+
+| ID | Requirement | Finding | Work done | Status |
+| --- | --- | --- | --- | --- |
+| 3.1 | Lifecycle states and effects | Already implemented and tested (`billing.test.ts`, `customer_activation`) | Written down in `docs/BILLING_LIFECYCLE.md`; matrix test `billing-lifecycle.test.ts` | Done |
+| 3.2 | Reconciliation with Stripe | Did not exist | `lib/billing/reconcile.ts` (pure, read-only, 9 tests), `listSubscriptions` read client (mocked, 2 tests), `/platform/billing-health`, migration `20270110000200_billing_snapshot.sql` (staging applied) | Done; not yet run against a real Stripe test account (none connected) |
+| 3.3 | Downgrade safety | Already implemented (pause, never delete, restore on upgrade) | Verified by existing `plan-changes.test.ts` | Done |
+| 3.4 | Checkout transparency | Plan page states prices are per facility and exclude GST, setup fee shown before payment, cancel any time | No change needed | Done |
+| 3.5 | Payment failure handling | Past-due grace then block of new items; returns always work | Covered in matrix test | Done |
+| Not done | Real Stripe test-mode run, live Stripe, tax invoices (GST/Stripe Tax decision), refunds UI | Need owner decisions or Stripe test credentials | Listed for `FINAL_OWNER_ACTIONS.md` | Open |
+
+## Stage 4: notifications; Stage 5: integration; Stage 6: verification
 
 Same table form will be filled in as each stage starts, after inspecting that area (billing: `lib/billing`, `docs/BILLING_ARCHITECTURE.md`; notifications: `lib/notifications`, outbox; integration: the website branches above). Out of scope and deferred: docking hardware, native apps, AI analytics, payroll, clinical records, medication, resident surveillance, unrestricted impersonation.
 
