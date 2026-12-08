@@ -214,3 +214,5 @@ Applied to `assettap-staging` (migration 20270106000200, via the Supabase API, c
 - **Design, 8 Dec 2026:** Added the public shift walkthrough and refreshed the staff QR, shared-tablet, and manager Live board screens. Local Chromium verified the full fictional collection-to-return sequence and the Live board fit at 390 px. Signed-in staging audit recheck pending.
 
 - **Design, 9 Dec 2026:** Assets and History now stack rows on phones. Updated the team hand-off for a signed-in staging recheck.
+
+- **Design, 9 Dec 2026:** Shared visual system across public pages, sign-in, staff tools, manager tabs and the platform console. Wider report and console tables now stack on phones. Signed-in staging audit pending.

@@ -133,3 +133,9 @@ Stripe test-mode subscriptions with server-side plan limits, custody transfers, 
 
 - Both pages use stacked equipment and event rows on narrow screens and retain their desktop tables. Search, filters, QR label selection and CSV links use their existing routes.
 - The pages distinguish a failed load from an empty result. The signed-in staging audit is the remaining recheck.
+
+## Shared frontend design (9 Dec 2026)
+
+- Unified the public, account, staff, manager and platform areas with a shared wordmark, lighter workspace surfaces, and consistent form and heading styles. The public navigation opens from a compact menu on phones.
+- Applied the staff frame to inspections, tasks and tablet setup. Added loading views for staff and platform routes and a retry view for the console.
+- Stacked wider reports, inspection history, admin records and platform lists into labelled rows on narrow screens. Existing queries, permissions, forms and links are retained.
