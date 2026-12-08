@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { PERSONAL_ALERT_KINDS } from "@/lib/notification-kinds";
 import { Flash } from "@/components/Flash";
 import { SubmitButton } from "@/components/SubmitButton";
 import { Alert, Card, PageHeader } from "@/components/ui";
@@ -108,10 +109,15 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
       </Card>
 
       <Card title="Your own email choices" className="mt-6">
+        <p className="mb-3 text-sm text-slate-700">These only choose which alerts <em>you</em> get. Who is eligible, and whether a facility sends alerts at all, is set above and by your role. Safety quarantines are always sent to managers.</p>
         <form action={saveNotificationPrefsAction} className="space-y-3">
-          <label className="flex items-center gap-2"><input type="checkbox" name="overdue" defaultChecked={pref("overdue")} className="h-4 w-4" /> Overdue equipment</label>
-          <label className="flex items-center gap-2"><input type="checkbox" name="fault" defaultChecked={pref("fault")} className="h-4 w-4" /> Fault reports</label>
-          <label className="flex items-center gap-2"><input type="checkbox" name="maintenance" defaultChecked={pref("maintenance")} className="h-4 w-4" /> Inspections that are due</label>
+          <fieldset className="space-y-2">
+            <legend className="sr-only">Alerts to email me</legend>
+            {PERSONAL_ALERT_KINDS.map((k) => (
+              <label key={k.kind} className="flex items-start gap-2"><input type="checkbox" name={k.kind} defaultChecked={pref(k.kind)} className="mt-1.5 h-4 w-4" />
+                <span>{k.label}<span className="block text-sm text-slate-600">{k.hint}</span></span></label>
+            ))}
+          </fieldset>
           <SubmitButton pendingText="Saving…">Save my choices</SubmitButton>
         </form>
       </Card>

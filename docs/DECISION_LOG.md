@@ -393,3 +393,9 @@ The plan-change preview and the recorded change history now price the "from" sid
 - New bar at the top of `/platform/plans`: tick what every public plan gets. It writes the same plan lists the website reads, so website and entitlements cannot disagree. Needs a fresh authenticator code and a reason; unticking is refused while customers are on a plan that has the feature.
 - Existing rule kept: a feature cannot be taken off a plan customers are on, so a customer never loses what they were shown when they subscribed. Features added to a plan do reach existing customers on it.
 - Per-customer changes at setup stay as they were: give the customer a private custom plan, or a time-limited grant on `/platform/grants`.
+
+## D-076 (8 Dec 2026): personal alert preferences for every kind, mandatory safety quarantines, warranty reminders (migration 20270109000100)
+- Personal choices now cover: overdue, missing, fault, handover, task, inspection and maintenance, major quarantine, warranty. They only choose which alerts a person already qualifies for; role, facility grant and the facility's alerts switch still decide who qualifies. A personal choice never widens who is notified.
+- **Safety quarantines ignore personal choices** (mandatory); major ones follow the quarantine switch. Behaviour change worth knowing: automatic "missing" alerts used the "overdue" switch and now have their own, so someone who had switched overdue off will now receive missing alerts until they switch that off too.
+- Warranty reminder: 30 days ahead, fixed (not yet configurable per facility), once per item, date and person, retired items skipped. A warranty ending never changes an item's status.
+- Inspection deadlines and maintenance deadlines share one switch (they are the same plan records).

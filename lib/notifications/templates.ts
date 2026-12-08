@@ -1,6 +1,6 @@
 import { formatInTimeZone } from "@/lib/time";
 
-export type NotificationKind = "overdue_manager" | "overdue_owner" | "fault" | "maintenance_due" | "missing_auto" | "guest_access_ended" | "handover_reminder" | "handover_escalation" | "task_reminder" | "task_missed" | "task_escalation" | "asset_quarantined";
+export type NotificationKind = "overdue_manager" | "overdue_owner" | "fault" | "maintenance_due" | "missing_auto" | "guest_access_ended" | "handover_reminder" | "handover_escalation" | "task_reminder" | "task_missed" | "task_escalation" | "asset_quarantined" | "warranty_expiry";
 export interface Message { to: string; subject: string; text: string }
 export interface QueuedNotification { id: string; kind: NotificationKind; recipient_email: string; payload: Record<string, unknown>; attempts: number }
 
@@ -111,6 +111,15 @@ export function renderNotification(n: QueuedNotification, appUrl: string, overri
       to: n.recipient_email,
       subject: `${sev === "safety" ? "Safety quarantine" : "Quarantine"}: ${asset}`,
       text: `${asset}${facility ? ` at ${facility}` : ""} was put in ${sev} quarantine at ${when(p.placed_at, tz)}. It cannot be collected until a manager approves its return to service.\n\nSee it here: ${appUrl}/manage/quarantine\n\nYou get this because you manage equipment at this facility. To stop these emails, change your alert settings under Settings in AssetTap.`,
+    };
+  }
+  if (n.kind === "warranty_expiry") {
+    const left = Math.max(0, Math.floor(Number(p.days_left ?? 0)));
+    const on = clean(p.expires_on, 10);
+    return {
+      to: n.recipient_email,
+      subject: `Warranty ending soon: ${asset}`,
+      text: `The warranty for ${asset}${facility ? ` at ${facility}` : ""} ends on ${on || "a date soon"} (${left === 0 ? "today" : left === 1 ? "tomorrow" : `in ${left} days`}). Nothing changes for the item: it stays available to use.\n\nSee it here: ${appUrl}/manage/maintenance${footer}`,
     };
   }
   if (n.kind === "maintenance_due") {

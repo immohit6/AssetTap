@@ -197,3 +197,5 @@ Applied to `assettap-staging` (migration 20270106000200, via the Supabase API, c
 - Browser-checked locally against the staging database (e2e/staging-gating.mjs): an Essential facility sees the upgrade notice on quarantine and the operations report and axe finds no problems; tasks still work; a temporary grant unlocked quarantine. Staging data restored afterwards.
 
 - 8 Dec: starting split corrected so the website no longer shows every feature on every plan; "Included in every plan" bar added to /platform/plans (D-075, migration 20270108000200, staging only). Tests: 1369 passed.
+
+- 8 Dec (final programme): Stage 1.1 personal alert preferences and 1.3 warranty reminders built, locally tested, migration 20270109000100 on staging (D-076).

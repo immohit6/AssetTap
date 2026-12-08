@@ -1,5 +1,6 @@
 "use server";
 import QRCode from "qrcode";
+import { PERSONAL_ALERT_KINDS } from "@/lib/notification-kinds";
 import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
@@ -325,7 +326,7 @@ export async function saveAlertSettingsAction(formData: FormData) {
 
 export async function saveNotificationPrefsAction(formData: FormData) {
   const { supabase } = await getManagerContext();
-  for (const kind of ["overdue", "fault", "maintenance"] as const) {
+  for (const { kind } of PERSONAL_ALERT_KINDS) {
     const { error } = await supabase.rpc("set_notification_pref", { p_kind: kind, p_enabled: formData.get(kind) === "on" });
     if (error) backError("/manage/settings", errorCodeFromDb(error.message));
   }
