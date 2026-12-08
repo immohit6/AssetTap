@@ -46,10 +46,10 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
 
           <Card title="Busiest items (most hours out)">
             {busiest.length === 0 ? <p className="text-slate-700">No equipment yet.</p> : (
-              <div className="overflow-x-auto"><table className="w-full min-w-[26rem] text-left text-sm">
+              <div className="record-table-frame"><table role="table" className="record-table w-full text-left text-sm">
                 <caption className="sr-only">Busiest items</caption>
-                <thead className="bg-slate-100"><tr><th scope="col" className="p-2">Item</th><th scope="col" className="p-2">Category</th><th scope="col" className="p-2">Collections</th><th scope="col" className="p-2">Hours out</th></tr></thead>
-                <tbody className="divide-y divide-slate-200">{busiest.map((r) => <tr key={r.asset_id}><th scope="row" className="p-2 font-semibold">{r.name}</th><td className="p-2">{r.category || "–"}</td><td className="p-2 tabular-nums">{r.collections}</td><td className="p-2 tabular-nums">{fmt(Number(r.hours_out))}</td></tr>)}</tbody>
+                <thead role="rowgroup" className="bg-slate-100"><tr role="row"><th role="columnheader" scope="col" className="p-2">Item</th><th role="columnheader" scope="col" className="p-2">Category</th><th role="columnheader" scope="col" className="p-2">Collections</th><th role="columnheader" scope="col" className="p-2">Hours out</th></tr></thead>
+                <tbody role="rowgroup" className="divide-y divide-slate-200">{busiest.map((r) => <tr role="row" key={r.asset_id}><th role="rowheader" scope="row" className="p-2 font-semibold">{r.name}</th><td role="cell" className="p-2"><span className="record-label" aria-hidden="true">Category</span>{r.category || "–"}</td><td role="cell" className="p-2 tabular-nums"><span className="record-label" aria-hidden="true">Collections</span>{r.collections}</td><td role="cell" className="p-2 tabular-nums"><span className="record-label" aria-hidden="true">Hours out</span>{fmt(Number(r.hours_out))}</td></tr>)}</tbody>
               </table></div>
             )}
           </Card>
@@ -69,10 +69,10 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
               ))}
             </ul>
             <p className="mb-2 text-sm text-slate-700">Bars compare hours out by category; the table below has the exact figures.</p>
-            <div className="overflow-x-auto"><table className="w-full min-w-[22rem] text-left text-sm">
+            <div className="record-table-frame"><table role="table" className="record-table w-full text-left text-sm">
               <caption className="sr-only">Use by category</caption>
-              <thead className="bg-slate-100"><tr><th scope="col" className="p-2">Category</th><th scope="col" className="p-2">Items</th><th scope="col" className="p-2">Collections</th><th scope="col" className="p-2">Hours out</th></tr></thead>
-              <tbody className="divide-y divide-slate-200">{categories.map((c) => <tr key={c.category}><th scope="row" className="p-2 font-semibold">{c.category}</th><td className="p-2 tabular-nums">{c.items}</td><td className="p-2 tabular-nums">{c.collections}</td><td className="p-2 tabular-nums">{fmt(c.hours_out)}</td></tr>)}</tbody>
+              <thead role="rowgroup" className="bg-slate-100"><tr role="row"><th role="columnheader" scope="col" className="p-2">Category</th><th role="columnheader" scope="col" className="p-2">Items</th><th role="columnheader" scope="col" className="p-2">Collections</th><th role="columnheader" scope="col" className="p-2">Hours out</th></tr></thead>
+              <tbody role="rowgroup" className="divide-y divide-slate-200">{categories.map((c) => <tr role="row" key={c.category}><th role="rowheader" scope="row" className="p-2 font-semibold">{c.category}</th><td role="cell" className="p-2 tabular-nums"><span className="record-label" aria-hidden="true">Items</span>{c.items}</td><td role="cell" className="p-2 tabular-nums"><span className="record-label" aria-hidden="true">Collections</span>{c.collections}</td><td role="cell" className="p-2 tabular-nums"><span className="record-label" aria-hidden="true">Hours out</span>{fmt(c.hours_out)}</td></tr>)}</tbody>
             </table></div>
           </Card>
 
@@ -82,10 +82,10 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
           </Card>
 
           <Card title="By day">
-            <div className="overflow-x-auto"><table className="w-full min-w-[20rem] text-left text-sm">
+            <div className="record-table-frame"><table role="table" className="record-table w-full text-left text-sm">
               <caption className="sr-only">Use by day</caption>
-              <thead className="bg-slate-100"><tr><th scope="col" className="p-2">Day</th><th scope="col" className="p-2">Collections</th><th scope="col" className="p-2">Hours out</th></tr></thead>
-              <tbody className="divide-y divide-slate-200">{report.by_day.map((d) => <tr key={d.day}><th scope="row" className="p-2 font-semibold">{d.day}</th><td className="p-2 tabular-nums">{d.collections}</td><td className="p-2 tabular-nums">{fmt(Number(d.hours_out))}</td></tr>)}</tbody>
+              <thead role="rowgroup" className="bg-slate-100"><tr role="row"><th role="columnheader" scope="col" className="p-2">Day</th><th role="columnheader" scope="col" className="p-2">Collections</th><th role="columnheader" scope="col" className="p-2">Hours out</th></tr></thead>
+              <tbody role="rowgroup" className="divide-y divide-slate-200">{report.by_day.map((d) => <tr role="row" key={d.day}><th role="rowheader" scope="row" className="p-2 font-semibold">{d.day}</th><td role="cell" className="p-2 tabular-nums"><span className="record-label" aria-hidden="true">Collections</span>{d.collections}</td><td role="cell" className="p-2 tabular-nums"><span className="record-label" aria-hidden="true">Hours out</span>{fmt(Number(d.hours_out))}</td></tr>)}</tbody>
             </table></div>
           </Card>
         </div>

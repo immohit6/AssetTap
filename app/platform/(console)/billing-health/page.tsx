@@ -55,16 +55,16 @@ export default async function BillingHealthPage({ searchParams }: { searchParams
 
       <h2 className="mt-8 text-lg font-semibold">Organisations</h2>
       {rows.length === 0 ? <EmptyState title="No billing records yet" /> : (
-        <Card><div className="overflow-x-auto"><table className="w-full min-w-[44rem] text-left text-sm">
+        <Card><div className="record-table-frame"><table role="table" className="record-table w-full text-left text-sm">
           <caption className="sr-only">Billing state of each organisation</caption>
-          <thead><tr className="border-b border-slate-300 text-slate-700"><th scope="col" className="py-2 pr-3">Organisation</th><th scope="col" className="pr-3">Plan</th><th scope="col" className="pr-3">Status</th><th scope="col" className="pr-3">Paid until</th><th scope="col">Effect</th></tr></thead>
-          <tbody>{rows.map((r) => (
-            <tr key={r.org_id} className="border-b border-slate-200 align-top">
-              <th scope="row" className="py-2 pr-3 font-medium"><Link className="underline" href={`/platform/organisations/${r.org_id}`}>{r.name}</Link></th>
-              <td className="pr-3">{r.plan_key}{r.interval ? ` (${r.interval})` : ""}</td>
-              <td className="pr-3"><Badge tone={r.status === "active" ? "success" : r.status === "past_due" || r.status === "suspended" ? "danger" : "neutral"}>{r.suspended ? "suspended" : r.status}</Badge>{r.status === "past_due" && r.past_due_since ? <span className="block text-xs text-slate-600">since {platformWhen(r.past_due_since)}</span> : null}</td>
-              <td className="pr-3">{r.current_period_end ? platformWhen(r.current_period_end) : "—"}</td>
-              <td className="text-slate-700">{r.block_reason ?? "Nothing blocked"}</td>
+          <thead role="rowgroup"><tr role="row" className="border-b border-slate-300 text-slate-700"><th role="columnheader" scope="col" className="py-2 pr-3">Organisation</th><th role="columnheader" scope="col" className="pr-3">Plan</th><th role="columnheader" scope="col" className="pr-3">Status</th><th role="columnheader" scope="col" className="pr-3">Paid until</th><th role="columnheader" scope="col">Effect</th></tr></thead>
+          <tbody role="rowgroup">{rows.map((r) => (
+            <tr role="row" key={r.org_id} className="border-b border-slate-200 align-top">
+              <th role="rowheader" scope="row" className="py-2 pr-3 font-medium"><Link className="underline" href={`/platform/organisations/${r.org_id}`}>{r.name}</Link></th>
+              <td role="cell" className="pr-3"><span className="record-label" aria-hidden="true">Plan</span>{r.plan_key}{r.interval ? ` (${r.interval})` : ""}</td>
+              <td role="cell" className="pr-3"><span className="record-label" aria-hidden="true">Status</span><Badge tone={r.status === "active" ? "success" : r.status === "past_due" || r.status === "suspended" ? "danger" : "neutral"}>{r.suspended ? "suspended" : r.status}</Badge>{r.status === "past_due" && r.past_due_since ? <span className="block text-xs text-slate-600">since {platformWhen(r.past_due_since)}</span> : null}</td>
+              <td role="cell" className="pr-3"><span className="record-label" aria-hidden="true">Paid until</span>{r.current_period_end ? platformWhen(r.current_period_end) : "—"}</td>
+              <td role="cell" className="text-slate-700"><span className="record-label" aria-hidden="true">Effect</span>{r.block_reason ?? "Nothing blocked"}</td>
             </tr>))}</tbody></table></div></Card>
       )}
     </>

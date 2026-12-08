@@ -38,12 +38,12 @@ export default async function AllFacilitiesReportPage({ searchParams }: { search
             <li><Stat label="In quarantine now" value={t.q_open} note={`${t.q_placed} placed in the period`} /></li>
             <li><Stat label="Repair jobs open now" value={t.jobs_open} note={`${t.jobs_opened} opened, ${t.jobs_done} done`} /></li>
           </ul>
-          <div className="overflow-x-auto"><table className="w-full min-w-[40rem] text-left text-sm"><caption className="sr-only">Operations by facility</caption>
-            <thead className="bg-slate-100"><tr>{["Facility", "Inspections", "Failed", "Tasks on time", "Missed", "Quarantined now", "Repairs open"].map((h) => <th key={h} scope="col" className="p-2">{h}</th>)}</tr></thead>
-            <tbody className="divide-y divide-slate-200">{rows.map((x) => (
-              <tr key={x.facility_id}><th scope="row" className="p-2 font-semibold">{x.name}</th><td className="p-2 tabular-nums">{x.report.inspections.runs}</td><td className="p-2 tabular-nums">{x.report.inspections.failed}</td>
-                <td className="p-2 tabular-nums">{x.report.tasks.total === 0 ? "–" : `${percent(x.report.tasks.done - x.report.tasks.done_late, x.report.tasks.total)}%`}</td><td className="p-2 tabular-nums">{x.report.tasks.missed}</td>
-                <td className="p-2 tabular-nums">{x.report.quarantine.open_now}</td><td className="p-2 tabular-nums">{x.report.jobs.open_now}</td></tr>
+          <div className="record-table-frame"><table role="table" className="record-table w-full text-left text-sm"><caption className="sr-only">Operations by facility</caption>
+            <thead role="rowgroup" className="bg-slate-100"><tr role="row">{["Facility", "Inspections", "Failed", "Tasks on time", "Missed", "Quarantined now", "Repairs open"].map((h) => <th role="columnheader" key={h} scope="col" className="p-2">{h}</th>)}</tr></thead>
+            <tbody role="rowgroup" className="divide-y divide-slate-200">{rows.map((x) => (
+              <tr role="row" key={x.facility_id}><th role="rowheader" scope="row" className="p-2 font-semibold">{x.name}</th><td role="cell" className="p-2 tabular-nums"><span className="record-label" aria-hidden="true">Inspections</span>{x.report.inspections.runs}</td><td role="cell" className="p-2 tabular-nums"><span className="record-label" aria-hidden="true">Failed</span>{x.report.inspections.failed}</td>
+                <td role="cell" className="p-2 tabular-nums"><span className="record-label" aria-hidden="true">Tasks on time</span>{x.report.tasks.total === 0 ? "–" : `${percent(x.report.tasks.done - x.report.tasks.done_late, x.report.tasks.total)}%`}</td><td role="cell" className="p-2 tabular-nums"><span className="record-label" aria-hidden="true">Missed</span>{x.report.tasks.missed}</td>
+                <td role="cell" className="p-2 tabular-nums"><span className="record-label" aria-hidden="true">Quarantined now</span>{x.report.quarantine.open_now}</td><td role="cell" className="p-2 tabular-nums"><span className="record-label" aria-hidden="true">Repairs open</span>{x.report.jobs.open_now}</td></tr>
             ))}</tbody>
           </table></div>
         </div>

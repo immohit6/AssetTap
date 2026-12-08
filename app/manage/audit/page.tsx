@@ -24,17 +24,17 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
         <a className="btn btn-secondary" href={`/manage/audit/export${exportQuery ? `?${exportQuery}` : ""}`}>Download CSV</a>
       </form>
       {rows.length === 0 ? <p className="card text-slate-700">Nothing recorded yet.</p> : (
-        <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
-          <table className="w-full min-w-[34rem] text-left">
+        <div className="record-table-frame rounded-xl border border-slate-200 bg-white">
+          <table role="table" className="record-table w-full text-left">
             <caption className="sr-only">Administrative actions</caption>
-            <thead className="bg-slate-100 text-sm text-slate-700"><tr><th scope="col" className="p-3">When</th><th scope="col" className="p-3">What</th><th scope="col" className="p-3">Detail</th><th scope="col" className="p-3">By</th></tr></thead>
-            <tbody className="divide-y divide-slate-200">
+            <thead role="rowgroup" className="bg-slate-100 text-sm text-slate-700"><tr role="row"><th role="columnheader" scope="col" className="p-3">When</th><th role="columnheader" scope="col" className="p-3">What</th><th role="columnheader" scope="col" className="p-3">Detail</th><th role="columnheader" scope="col" className="p-3">By</th></tr></thead>
+            <tbody role="rowgroup" className="divide-y divide-slate-200">
               {rows.map((r) => (
-                <tr key={r.id}>
-                  <td className="whitespace-nowrap p-3">{formatInTimeZone(r.created_at, facility.timezone)}</td>
-                  <th scope="row" className="p-3 font-semibold">{AUDIT_LABEL[r.action] ?? r.action}</th>
-                  <td className="p-3">{r.detail ?? ""}</td>
-                  <td className="p-3">{r.actor_email ?? "Manager"}</td>
+                <tr role="row" key={r.id}>
+                  <td role="cell" className="whitespace-nowrap p-3"><span className="record-label" aria-hidden="true">When</span>{formatInTimeZone(r.created_at, facility.timezone)}</td>
+                  <th role="rowheader" scope="row" className="p-3 font-semibold">{AUDIT_LABEL[r.action] ?? r.action}</th>
+                  <td role="cell" className="p-3"><span className="record-label" aria-hidden="true">Detail</span>{r.detail ?? ""}</td>
+                  <td role="cell" className="p-3"><span className="record-label" aria-hidden="true">By</span>{r.actor_email ?? "Manager"}</td>
                 </tr>
               ))}
             </tbody>

@@ -32,14 +32,14 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
         <button className="btn btn-primary">Search</button>
       </form>
       {rows.length === 0 ? <EmptyState title="Nothing matches" /> : (
-        <Card><div className="overflow-x-auto"><table className="w-full min-w-[56rem] text-left text-sm">
+        <Card><div className="record-table-frame"><table role="table" className="record-table w-full text-left text-sm">
           <caption className="sr-only">Platform audit history</caption>
-          <thead><tr className="border-b border-slate-300 text-slate-700"><th scope="col" className="py-2 pr-3">When</th><th scope="col" className="pr-3">Who</th><th scope="col" className="pr-3">Action</th><th scope="col" className="pr-3">Organisation</th><th scope="col" className="pr-3">Before</th><th scope="col" className="pr-3">After</th><th scope="col">Detail</th></tr></thead>
-          <tbody>{rows.map((r) => (
-            <tr key={r.id} className="border-b border-slate-200 align-top">
-              <td className="py-2 pr-3 whitespace-nowrap">{platformWhen(r.created_at)}</td><td className="pr-3 break-all">{r.actor ?? "System"}</td>
-              <td className="pr-3">{r.action.replace(/_/g, " ")}</td><td className="pr-3">{r.org_name ?? "—"}</td>
-              <td className="pr-3">{r.previous_value ?? "—"}</td><td className="pr-3">{r.new_value ?? "—"}</td><td className="text-slate-700">{r.detail ?? ""}</td>
+          <thead role="rowgroup"><tr role="row" className="border-b border-slate-300 text-slate-700"><th role="columnheader" scope="col" className="py-2 pr-3">When</th><th role="columnheader" scope="col" className="pr-3">Who</th><th role="columnheader" scope="col" className="pr-3">Action</th><th role="columnheader" scope="col" className="pr-3">Organisation</th><th role="columnheader" scope="col" className="pr-3">Before</th><th role="columnheader" scope="col" className="pr-3">After</th><th role="columnheader" scope="col">Detail</th></tr></thead>
+          <tbody role="rowgroup">{rows.map((r) => (
+            <tr role="row" key={r.id} className="border-b border-slate-200 align-top">
+              <td role="cell" className="py-2 pr-3 whitespace-nowrap"><span className="record-label" aria-hidden="true">When</span>{platformWhen(r.created_at)}</td><td role="cell" className="pr-3 break-all"><span className="record-label" aria-hidden="true">Who</span>{r.actor ?? "System"}</td>
+              <td role="cell" className="pr-3"><span className="record-label" aria-hidden="true">Action</span>{r.action.replace(/_/g, " ")}</td><td role="cell" className="pr-3"><span className="record-label" aria-hidden="true">Organisation</span>{r.org_name ?? "—"}</td>
+              <td role="cell" className="pr-3"><span className="record-label" aria-hidden="true">Before</span>{r.previous_value ?? "—"}</td><td role="cell" className="pr-3"><span className="record-label" aria-hidden="true">After</span>{r.new_value ?? "—"}</td><td role="cell" className="text-slate-700"><span className="record-label" aria-hidden="true">Detail</span>{r.detail ?? ""}</td>
             </tr>))}</tbody></table></div></Card>
       )}
     </>

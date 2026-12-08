@@ -38,20 +38,20 @@ export default async function PlatformPage({ searchParams }: { searchParams: Pro
       <p className="mb-4"><Link className="btn btn-primary" href="/platform/clients/new">Set up a client</Link></p>
       {rows.length === 0 ? <EmptyState title="No organisations yet" /> : (
         <Card>
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[40rem] text-left">
+          <div className="record-table-frame">
+            <table role="table" className="record-table w-full text-left">
               <caption className="sr-only">Organisations, their plan and how much they use</caption>
-              <thead><tr className="border-b border-slate-300 text-sm text-slate-700">
-                <th scope="col" className="py-2 pr-3">Organisation</th><th scope="col" className="pr-3">Plan</th><th scope="col" className="pr-3">Facilities</th>
-                <th scope="col" className="pr-3">Equipment</th><th scope="col" className="pr-3">Staff</th><th scope="col" className="pr-3">Out now</th><th scope="col">Last activity</th>
+              <thead role="rowgroup"><tr role="row" className="border-b border-slate-300 text-sm text-slate-700">
+                <th role="columnheader" scope="col" className="py-2 pr-3">Organisation</th><th role="columnheader" scope="col" className="pr-3">Plan</th><th role="columnheader" scope="col" className="pr-3">Facilities</th>
+                <th role="columnheader" scope="col" className="pr-3">Equipment</th><th role="columnheader" scope="col" className="pr-3">Staff</th><th role="columnheader" scope="col" className="pr-3">Out now</th><th role="columnheader" scope="col">Last activity</th>
               </tr></thead>
-              <tbody>
+              <tbody role="rowgroup">
                 {rows.map((r) => (
-                  <tr key={r.org_id} className="border-b border-slate-200 align-top">
-                    <th scope="row" className="py-2 pr-3 font-medium"><Link className="underline" href={`/platform/organisations/${r.org_id}`}>{r.name}</Link></th>
-                    <td className="pr-3">{r.plan_key} <Badge tone={r.status === "active" || r.status === "none" ? "info" : "warning"}>{r.status === "none" ? "pilot" : r.status === "trialing" ? "legacy trial" : r.status === "incomplete" ? "awaiting payment" : r.status.replace("_", " ")}</Badge></td>
-                    <td className="pr-3">{r.facilities}</td><td className="pr-3">{r.assets}</td><td className="pr-3">{r.staff}</td><td className="pr-3">{r.out_now}</td>
-                    <td className="text-slate-700">{when(r.last_activity)}</td>
+                  <tr role="row" key={r.org_id} className="border-b border-slate-200 align-top">
+                    <th role="rowheader" scope="row" className="py-2 pr-3 font-medium"><Link className="underline" href={`/platform/organisations/${r.org_id}`}>{r.name}</Link></th>
+                    <td role="cell" className="pr-3"><span className="record-label" aria-hidden="true">Plan</span>{r.plan_key} <Badge tone={r.status === "active" || r.status === "none" ? "info" : "warning"}>{r.status === "none" ? "pilot" : r.status === "trialing" ? "legacy trial" : r.status === "incomplete" ? "awaiting payment" : r.status.replace("_", " ")}</Badge></td>
+                    <td role="cell" className="pr-3"><span className="record-label" aria-hidden="true">Facilities</span>{r.facilities}</td><td role="cell" className="pr-3"><span className="record-label" aria-hidden="true">Equipment</span>{r.assets}</td><td role="cell" className="pr-3"><span className="record-label" aria-hidden="true">Staff</span>{r.staff}</td><td role="cell" className="pr-3"><span className="record-label" aria-hidden="true">Out now</span>{r.out_now}</td>
+                    <td role="cell" className="text-slate-700"><span className="record-label" aria-hidden="true">Last activity</span>{when(r.last_activity)}</td>
                   </tr>
                 ))}
               </tbody>
