@@ -148,3 +148,8 @@ Stripe test-mode subscriptions with server-side plan limits, custody transfers, 
 ## Public healthcare positioning (9 Dec 2026)
 
 - The homepage, search descriptions, manager overview and pricing now identify hospitals and aged care as the equipment tracking audiences. Contact, demo and onboarding wording refers to healthcare facilities.
+
+## Homepage navigation polish (9 Dec 2026)
+
+- Made the sample shift the main homepage action, kept contact beside it, and tightened the layout on phones.
+- Clarified which links lead to staff workflows, the manager view and plan sizing. The lower contact button now identifies the pilot enquiry.

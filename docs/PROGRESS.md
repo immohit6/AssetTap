@@ -220,3 +220,5 @@ Applied to `assettap-staging` (migration 20270106000200, via the Supabase API, c
 - **Design, 9 Dec 2026:** Made the homepage shift walkthrough playable and added equipment-count guidance to public pricing.
 
 - **Design, 9 Dec 2026:** Broadened public website wording and search descriptions to cover hospitals and aged care.
+
+- **Design, 9 Dec 2026:** Refined homepage calls to action, phone spacing and links to staff, manager and pricing pages.

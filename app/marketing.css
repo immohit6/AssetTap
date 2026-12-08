@@ -223,3 +223,28 @@
     .plan-fit { grid-template-columns: 1fr; }
   }
 }
+
+.marketing {
+  .home-arrow {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    flex: 0 0 auto;
+    border-top: 2px solid currentColor;
+    border-right: 2px solid currentColor;
+    transform: rotate(45deg);
+  }
+  .home-hero .hero-links { gap: 10px; }
+  .home-hero .hero-links .button { min-height: 50px; }
+  .home-explore .route-card h3 { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .home-explore .route-card h3 span { margin-right: 4px; color: #3d6554; }
+  @media (max-width: 760px) {
+    .home-hero { padding-top: 28px; gap: 24px; }
+    .home-hero .kicker { margin-bottom: 13px; }
+    .home-hero h1 { margin-bottom: 16px; }
+    .home-hero .lead { margin-bottom: 18px; }
+  }
+  @media (max-width: 355px) {
+    .home-hero .hero-links { align-items: stretch; flex-direction: column; }
+  }
+}
