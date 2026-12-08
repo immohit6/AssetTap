@@ -20,6 +20,7 @@ B2B SaaS that tracks who has which piece of shared workplace equipment (phones, 
 | Environments, deploy, migrate, backup, recover | `docs/DEPLOYMENT.md` |
 | Security policy and controls summary | `SECURITY.md`, `docs/COMMERCIAL_READINESS.md` |
 | Database | `supabase/migrations/*.sql` (applied in filename order) |
+| Who owns what (design agent vs backend agent), hand-off board | `docs/TEAM_WORKFLOW.md`, `docs/TEAM_HANDOFF.md` |
 
 ## Commands (all must pass before a milestone is committed)
 

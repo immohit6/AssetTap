@@ -46,3 +46,17 @@ Handover, inspections, task and dashboard/report load (only collect and return w
 1. Keep the Supabase database in Sydney, as now, and upgrade from the free plan before any customer: the free plan's connection limit is the first thing real load would hit.
 2. Run the same two scripts against a hosted staging copy once it exists, from a machine in Australia, and keep the numbers.
 3. Add handover, inspection and report scenarios if a customer has more than a few hundred items.
+
+## Re-run, 8 Dec 2026 (current code against the old code, same machine)
+
+Same script (`scripts/load-test.mjs`), same local real Postgres, pool of 20. The machine was slower than on the first run, so the old code was measured again on the same machine for a fair comparison.
+
+| Simultaneous users | Old code (Stage 8 commit), same machine | Current code, run 1 | Current code, run 2 |
+| --- | --- | --- | --- |
+| 100 | not run | p95 283 ms (526 calls/s) | not run |
+| 500 | p95 789 ms | p95 820 ms | p95 854 ms |
+| 1,000 | p95 1,553 ms | p95 2,008 ms | p95 1,694 ms |
+
+All checks passed every time: 0 failed requests, 0 duplicate allocations, and 1,000 users racing for one item still gives exactly one winner.
+
+**Reading it honestly:** the current code is within about 5% of the old code at 500 users and within run-to-run noise at 1,000, so the later migrations did not slow the collect and return path in a way these tests can see. Today's machine is about 20% slower than on the first run, which is why the absolute numbers are higher than the table above. The conclusion is unchanged: under 1 second up to 500 simultaneous users, over 1 second when 1,000 arrive in the same instant, and that is queueing for connections, not failures. **Not measured:** staging or production hardware (no direct database connection from this sandbox; see I-09 in `FINAL_OWNER_ACTIONS.md`).
