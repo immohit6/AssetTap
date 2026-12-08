@@ -23,3 +23,24 @@ test("the error field is announced with its control", async ({ page }) => {
   await expect(input).toHaveAttribute("aria-invalid", "true");
   await expect(input).toHaveAccessibleDescription(/already in use/);
 });
+
+test("manager menu: seven groups, 44 px touch targets, a Menu button on small screens and a side column on large ones", async ({ page }) => {
+  await page.goto("/design-system");
+  const sample = page.getByTestId("nav-sample");
+  const width = page.viewportSize()!.width;
+  if (width >= 1024) {
+    const nav = sample.getByRole("navigation", { name: "Main", exact: true });
+    await expect(nav).toBeVisible();
+    await expect(nav.getByRole("list")).toHaveCount(7);
+    for (const link of await nav.getByRole("link").all()) expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(43.5);
+  } else {
+    const summary = sample.locator("summary");
+    await expect(summary).toBeVisible();
+    expect((await summary.boundingBox())!.height).toBeGreaterThanOrEqual(43.5);
+    await summary.click();
+    const nav = sample.getByRole("navigation", { name: "Main (menu)" });
+    await expect(nav.getByRole("list")).toHaveCount(7);
+    for (const link of await nav.getByRole("link").all()) expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(43.5);
+    await expectNoA11yViolations(page, "design system with the menu open");
+  }
+});

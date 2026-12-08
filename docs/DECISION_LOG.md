@@ -422,3 +422,6 @@ The two copies of the post-sign-in redirect pattern are replaced by `lib/safe-ne
 
 ## D-083 Emergency controls fail open and never touch returns (8 Dec 2026)
 Three switches live in `system_controls` (maintenance, pause sign-ups, optional features off) plus revoke-manager-sessions. Owner role, fresh authenticator code and reason are required, and each change is audited and kept in an append-only list. The proxy reads the status with the server key, caches it for 10 s, and treats an unreachable database as "normal running" so a database fault cannot lock everyone out. Staff scan, collect and return routes are not behind the proxy matcher and core features ignore the optional-features switch. Monitoring that needs an outside service (uptime, errors, e-mail, backups, Stripe) is shown as "Not configured" rather than guessed. RPO 1 h needs paid point-in-time recovery: left as an owner decision.
+
+## D-084 Grouped manager menu from one tested function (8 Dec 2026)
+The flat 20-link manager bar became seven groups built by `lib/manage-nav.ts`, so permission filtering and "no link lost" are unit-tested. Large screens get a side column, small screens a Menu button (`<details>`, no script). No pixel-snapshot baselines were added because they differ across machines; structural checks at six widths are used instead.

@@ -4,45 +4,15 @@ import { getJobsContext, getPinStatus } from "@/lib/auth";
 import { JobNotifier } from "@/components/JobNotifier";
 import { NotificationBell } from "@/components/NotificationBell";
 import { ManageNav } from "@/components/ManageNav";
+import { buildNav } from "@/lib/manage-nav";
 import { logoutAction } from "../auth-actions";
 import { switchFacilityAction } from "./actions";
 
 export const dynamic = "force-dynamic";
 
-const NAV = [
-  { href: "/manage", label: "Live board" },
-  { href: "/manage/assets", label: "Assets" },
-  { href: "/manage/staff", label: "Staff" },
-  { href: "/manage/maintenance", label: "Inspections" },
-  { href: "/manage/tasks", label: "Tasks" },
-  { href: "/manage/quarantine", label: "Quarantine" },
-  { href: "/manage/history", label: "History" },
-  { href: "/manage/kiosks", label: "Tablets" },
-  { href: "/manage/reports", label: "Reports" },
-  { href: "/manage/audit", label: "Admin log" },
-  { href: "/manage/settings", label: "Settings" },
-];
-
 export default async function ManageLayout({ children }: { children: React.ReactNode }) {
   const { facility, facilities, can } = await getJobsContext();
-  const jobsOnly = !can("view");
-  const extra = [
-    ...(facilities.length > 1 ? [{ href: "/manage/overview", label: "All facilities" }] : []),
-    ...(can("manage_facilities") || facilities.length > 1 ? [{ href: "/manage/facilities", label: "Facilities" }] : []),
-    ...(can("manage_guests") ? [{ href: "/manage/guests", label: "Guests" }] : []),
-    ...(can("manage_allocation") ? [{ href: "/manage/equipment", label: "Equipment allocation" }] : []),
-    { href: "/manage/templates", label: "Forms and templates" },
-    { href: "/manage/readiness", label: "Shift readiness" },
-    { href: "/manage/handover", label: "Shift handover" },
-    ...(can("manage_members") || can("manage_facility_team") ? [{ href: "/manage/team", label: "Team" }] : []),
-    { href: "/manage/welcome", label: "Getting started" },
-    { href: "/manage/account/security", label: "Account security" },
-    ...(can("manage_billing") ? [{ href: "/manage/billing", label: "Plan" }] : []),
-  ];
-  const JOBS = { href: "/manage/jobs", label: "Jobs" };
-  const nav = jobsOnly
-    ? [JOBS, ...(can("manage_jobs") ? [NAV[3]!] : []), { href: "/manage/account/security", label: "Account security" }]
-    : [NAV[0]!, JOBS, ...NAV.slice(1, 8), ...extra, NAV[8]!];
+  const groups = buildNav({ can, facilityCount: facilities.length });
   return (
     <div className="min-h-screen">
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-10 focus:rounded focus:bg-white focus:p-2">Skip to content</a>
@@ -66,14 +36,13 @@ export default async function ManageLayout({ children }: { children: React.React
             <form action={logoutAction}><button className="btn btn-secondary min-h-10">Log out</button></form>
           </div>
         </div>
-        <ManageNav items={nav} />
       </header>
       {/* Streams in on its own so a slow lookup never holds up the page */}
       <Suspense fallback={null}><PinLockBanner /></Suspense>
       <Suspense fallback={null}><GrowthBanner /></Suspense>
       <Suspense fallback={null}><MfaReminder /></Suspense>
       {(can("work_jobs") || can("manage_jobs")) && <JobNotifier />}
-      <main id="main" className="mx-auto max-w-6xl px-4 py-6">{children}</main>
+      <ManageNav groups={groups}>{children}</ManageNav>
     </div>
   );
 }
