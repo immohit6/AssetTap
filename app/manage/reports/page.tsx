@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Alert, Card, PageHeader } from "@/components/ui";
 import { getManagerContext } from "@/lib/auth";
-import { byCategory, idleItems, loadUtilisation, parseReportRange } from "@/lib/utilisation";
+import { ReportRange } from "@/components/ReportRange";
+import { byCategory, idleItems, loadUtilisation, localToday, parseReportRange } from "@/lib/utilisation";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Reports" };
@@ -11,12 +12,19 @@ const fmt = (n: number) => n.toLocaleString("en-AU", { maximumFractionDigits: 1 
 
 export default async function ReportsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { supabase, facility } = await getManagerContext();
-  const range = parseReportRange(await searchParams, facility.timezone);
+  const sp = await searchParams;
+  const range = parseReportRange(sp, facility.timezone);
+  const today = localToday(facility.timezone);
   const { report, error } = await loadUtilisation(supabase, facility.id, range);
-  const items = report?.by_asset ?? [];
+  const everything = report?.by_asset ?? [];
+  const allCategories = [...new Set(everything.map((r) => r.category || "No category"))].sort((x, y) => x.localeCompare(y));
+  const wanted = typeof sp.category === "string" ? sp.category : "";
+  const category = allCategories.includes(wanted) ? wanted : "";
+  const items = category ? everything.filter((r) => (r.category || "No category") === category) : everything;
   const busiest = [...items].sort((a, b) => b.hours_out - a.hours_out || b.collections - a.collections).slice(0, 10);
   const idle = idleItems(items);
   const categories = byCategory(items);
+  const maxHours = Math.max(0, ...categories.map((c) => Number(c.hours_out)));
   const totalCollections = items.reduce((n, r) => n + r.collections, 0);
   const totalHours = items.reduce((n, r) => n + Number(r.hours_out), 0);
 
@@ -24,12 +32,10 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
     <>
       <PageHeader title="Reports" intro={`How equipment was used at ${facility.name}. Days and shifts follow ${facility.timezone}.`} />
       <p className="mb-3"><Link className="underline" href="/manage/reports/operations">Operations report: inspections, tasks, quarantine and repairs</Link></p>
-      <form method="get" className="card mb-4 flex flex-wrap items-end gap-3">
-        <div><label htmlFor="from" className="label">From</label><input id="from" name="from" type="date" defaultValue={range.from} className="field" /></div>
-        <div><label htmlFor="to" className="label">To (included)</label><input id="to" name="to" type="date" defaultValue={range.to} className="field" /></div>
-        <button className="btn btn-primary">Show</button>
-        <a className="btn btn-secondary" href={`/manage/reports/export?from=${range.from}&to=${range.to}`}>Download CSV</a>
-      </form>
+      <ReportRange range={range} today={today} keep={{ category }} exportHref={`/manage/reports/export?from=${range.from}&to=${range.to}`}>
+        <div><label htmlFor="category" className="label">Equipment category</label>
+          <select id="category" name="category" className="field" defaultValue={category}><option value="">All categories</option>{allCategories.map((c) => <option key={c} value={c}>{c}</option>)}</select></div>
+      </ReportRange>
       {error || !report ? <Alert tone="danger">The report could not be loaded. Choose a range of up to 400 days and try again.</Alert> : (
         <div className="space-y-6">
           <div className="grid grid-cols-3 gap-2 sm:gap-3">
@@ -53,6 +59,16 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
           </Card>
 
           <Card title="By category">
+            <ul className="mb-4 space-y-2" aria-hidden="true">
+              {categories.map((c) => (
+                <li key={c.category} className="grid grid-cols-[8rem_1fr_4rem] items-center gap-2 text-sm">
+                  <span className="truncate">{c.category}</span>
+                  <span className="h-3 rounded bg-slate-100"><span className="block h-3 rounded bg-brand-700" style={{ width: `${maxHours > 0 ? Math.max(2, Math.round((Number(c.hours_out) / maxHours) * 100)) : 0}%` }} /></span>
+                  <span className="text-right tabular-nums">{fmt(Number(c.hours_out))} h</span>
+                </li>
+              ))}
+            </ul>
+            <p className="mb-2 text-sm text-slate-700">Bars compare hours out by category; the table below has the exact figures.</p>
             <div className="overflow-x-auto"><table className="w-full min-w-[22rem] text-left text-sm">
               <caption className="sr-only">Use by category</caption>
               <thead className="bg-slate-100"><tr><th scope="col" className="p-2">Category</th><th scope="col" className="p-2">Items</th><th scope="col" className="p-2">Collections</th><th scope="col" className="p-2">Hours out</th></tr></thead>
@@ -60,6 +76,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
             </table></div>
           </Card>
 
+          {category && <Alert tone="info">Showing {category} only. The shift and day tables below cover all categories.</Alert>}
           <Card title="By shift (collections)">
             {report.by_shift.length === 0 ? <p className="text-slate-700">No collections in this period.</p> : <ul className="space-y-1">{report.by_shift.map((s) => <li key={s.shift}><strong>{s.shift}</strong>: {s.collections}</li>)}</ul>}
           </Card>

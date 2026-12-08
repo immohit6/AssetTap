@@ -41,3 +41,19 @@ export function byCategory(rows: UtilisationReport["by_asset"]) {
 }
 
 export const idleItems = (rows: UtilisationReport["by_asset"]) => rows.filter((r) => r.collections === 0 && Number(r.hours_out) === 0 && r.status !== "missing");
+
+/** Quick date presets for the report screens, in the facility's own time zone. "today" is the facility's local date (YYYY-MM-DD). */
+export function reportPresets(today: string) {
+  const back = (days: number) => iso(new Date(Date.parse(`${today}T00:00:00Z`) - days * 86_400_000));
+  return [
+    { label: "Last 7 days", from: back(6), to: today },
+    { label: "Last 30 days", from: back(29), to: today },
+    { label: "Last 90 days", from: back(89), to: today },
+    { label: "This month", from: `${today.slice(0, 7)}-01`, to: today },
+  ];
+}
+
+/** The facility's local date today, YYYY-MM-DD. */
+export function localToday(timezone: string, now = new Date()) {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+}

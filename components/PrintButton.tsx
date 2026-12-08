@@ -1,4 +1,4 @@
 "use client";
-export function PrintButton() {
-  return <button type="button" className="btn btn-primary" onClick={() => window.print()}>Print labels</button>;
+export function PrintButton({ label = "Print labels", secondary = false }: { label?: string; secondary?: boolean }) {
+  return <button type="button" className={`btn ${secondary ? "btn-secondary" : "btn-primary"}`} onClick={() => window.print()}>{label}</button>;
 }
