@@ -98,6 +98,19 @@ Finding: the website branch (`codex/public-website`, 13 commits) is already part
 
 Same table form will be filled in as each stage starts, after inspecting that area (billing: `lib/billing`, `docs/BILLING_ARCHITECTURE.md`; notifications: `lib/notifications`, outbox; integration: the website branches above). Out of scope and deferred: docking hardware, native apps, AI analytics, payroll, clinical records, medication, resident surveillance, unrestricted impersonation.
 
+## Stage 6: final verification (8 Dec 2026, branch dev/final-programme)
+
+| Check | Result (real output) |
+| --- | --- |
+| Migration chain rehearsal (`scripts/rehearse-upgrade.mjs`, throwaway local Postgres 16, starting from production's first five migrations, 71 later migrations applied in order) | 92 passed, 0 failed. Fixed the script's stale hard-coded count of 35 |
+| Whole database privilege audit (new `tests/db/privilege-catalogue.test.ts`, covers every table and function automatically) | Every table has row-level security; no app role can write any table directly; anonymous visitors can read no table and run no function; every elevated function pins its search path; each function serves one audience (browsers or server) except the public plan list; every `platform_*` function refuses a non-operator |
+| Tenant isolation, role matrix, concurrency | Existing suites (`rls`, `rbac`, `concurrency.pg`) pass on real Postgres; the privilege audit above extends isolation to all tables added since |
+| Full suite on real Postgres | 127 files, 1499 tests passed, 0 skipped |
+| Browser + accessibility | 128 passed, 4 skipped; public pages 69 passed |
+| `npm audit --omit=dev` | 0 vulnerabilities |
+| Staging database advisors (read 8 Dec) | No errors. 1 info (tables with row-level security and no policy: deliberate, access only through functions). 2 warnings: signed-in users can run manager functions (deliberate, each re-checks membership) and leaked-password protection off (Supabase setting, owner action) |
+| NOT verified | Signed-in browser checks on staging, real Stripe test mode, real email, hosted two-organisation acceptance run, load tests (Stage 8), independent penetration test |
+
 ## Extension registered 8 Dec 2026: Stages 7 to 9 (execute after Stage 6, sequentially)
 
 Owner instruction: append at the next safe checkpoint, do not interrupt Stages 1 to 6, reuse what exists, keep every earlier rule (production protection, additive migrations, staging only, no spending, no live services). Status for every row below: **Not started** (registered only).

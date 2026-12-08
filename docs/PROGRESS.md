@@ -204,3 +204,4 @@ Applied to `assettap-staging` (migration 20270106000200, via the Supabase API, c
 - 8 Dec (final programme): Stage 3 billing lifecycle written down and tested; new read-only Stripe reconciliation and /platform/billing-health. Mock data only. Tests 1473 passed/0 skipped.
 - 8 Dec (final programme): Stage 4 notification centre, disabled channel abstractions, isolated daily-job steps with recorded runs. Staging migration applied. Tests 1484 passed/0 skipped, e2e 128.
 - 8 Dec (final programme): Stage 5 website integration: already in the stack; claims audit fixed two statements and added a guard test; all public pages checked at 4 widths. Onboarding journey end to end not verified (needs real sign-up).
+- 8 Dec (final programme): Stage 6 verification: upgrade rehearsal 92/0, whole-database privilege audit test added, full suite 1499 passed, staging advisors reviewed. Not verified: signed-in staging browser, Stripe test mode, real email, load, pen test.
