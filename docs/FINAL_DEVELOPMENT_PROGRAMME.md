@@ -113,7 +113,7 @@ Same table form will be filled in as each stage starts, after inspecting that ar
 
 ## Extension registered 8 Dec 2026: Stages 7 to 9 (execute after Stage 6, sequentially)
 
-Owner instruction: append at the next safe checkpoint, do not interrupt Stages 1 to 6, reuse what exists, keep every earlier rule (production protection, additive migrations, staging only, no spending, no live services). Status for every row below: **Not started** (registered only).
+Owner instruction: append at the next safe checkpoint, do not interrupt Stages 1 to 6, reuse what exists, keep every earlier rule (production protection, additive migrations, staging only, no spending, no live services). Status: **Stage 7 done 8 Dec 2026** (see `docs/CYBERSECURITY_REPORT.md`; no critical or high finding open from what was tested; independent pen test requirements documented); Stages 8, 9 and 10 not started.
 
 | Stage | Scope (from the owner's brief) | Reuse first | Acceptance (owner's words) | Spending or approval needed |
 | --- | --- | --- | --- | --- |

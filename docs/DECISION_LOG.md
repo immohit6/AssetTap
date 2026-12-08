@@ -416,3 +416,6 @@ Reports get "Print or save as PDF" through the browser print dialog with print C
 
 ## D-081 (8 Dec 2026): Notification centre reads the outbox; daily job steps are isolated
 The in-app centre shows each person's own queued alerts rather than a second store, so personal opt-outs, owner wording and the safety rule apply identically to every channel. The daily job no longer stops at the first failure: steps run in order, each with a timeout, and the outcome of every step is recorded. Consequence: an unread alert only exists if the person's preferences queued it, and outbox rows are purged after the retention period, so the centre shows at most 30 days. No SMS provider exists or is planned.
+
+## D-082 (8 Dec 2026): Redirect targets in one helper
+The two copies of the post-sign-in redirect pattern are replaced by `lib/safe-next.ts` so the rule exists once and is tested against crafted values. No behaviour change for valid targets.

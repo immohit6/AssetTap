@@ -3,11 +3,11 @@ import { notFound, redirect } from "next/navigation";
 import { MfaPanel } from "@/components/MfaPanel";
 import { logoutAction } from "@/app/auth-actions";
 import { getPlatformMe } from "@/lib/platform";
+import { safePlatformNext } from "@/lib/safe-next";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Operator code", robots: { index: false, follow: false } };
 
-const NEXT = /^\/platform(\/[a-z0-9-]+){0,3}$/;
 
 /** Mandatory for platform staff: set up the authenticator if there is none, otherwise enter the code. `reauth=1` asks again for a fresh code. */
 export default async function PlatformMfaPage({ searchParams }: { searchParams: Promise<{ reauth?: string; next?: string }> }) {
@@ -15,7 +15,7 @@ export default async function PlatformMfaPage({ searchParams }: { searchParams: 
   const { user, me } = await getPlatformMe();
   if (!user) redirect("/platform/login");
   if (!me?.listed) notFound();
-  const next = q.next && NEXT.test(q.next) ? q.next : me.role === "owner" ? "/platform" : "/platform/customers";
+  const next = safePlatformNext(q.next, me.role === "owner" ? "/platform" : "/platform/customers");
   const reauth = q.reauth === "1";
   if (me.staff && !reauth) redirect(next);
   const mode = me.has_factor ? "challenge" : "mandatory";
