@@ -101,3 +101,10 @@ Operational notes: the migrations were applied through the Supabase API, not the
 ## Next (after this PR)
 
 Stripe test-mode subscriptions with server-side plan limits, custody transfers, overdue email alerts, multi-facility switching, platform owner dashboard, staging on Vercel after approval.
+
+## Interface refresh (8 Dec 2026)
+
+- Carried AssetTap’s teal through the public, manager, and staff screens. The landing page retains “Scan. Collect. Return.” and adds fictional equipment examples.
+- Moved overdue and faulty counts to the start of the live board’s status filters. The board stacks equipment details on narrow screens, and the manager navigation switches to a compact menu.
+- Made staff actions, errors, and confirmations easier to scan. The shared tablet offers an on-screen keypad alongside the native Employee ID or PIN input. Existing resets, server actions, and database behavior are preserved.
+- Lint, type checking, production build, and all 173 tests passed, including concurrency tests with PostgreSQL 16. Chromium checked the public pages down to 320 px and exercised manager filtering and actions, QR and kiosk credentials, and equipment actions with fictional Supabase fixtures. This pass did not use a live Supabase project or publish a deployment.
