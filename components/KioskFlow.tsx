@@ -1,11 +1,12 @@
 "use client";
 import { GuestNotice } from "@/components/GuestNotice";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { StaffConfirmation, StaffError, StaffHeading, staffPanel } from "@/components/StaffPresentation";
 import { SetupPin } from "@/components/SetupPin";
 import { ShiftPicker, shiftChoiceValue } from "@/components/ShiftPicker";
 import { SignInEntry, type Who } from "@/components/SignInEntry";
 import { useIdleReset } from "@/components/useIdle";
-import { formatInTimeZone, formatDuration, formatTimeOnly } from "@/lib/time";
+import { formatDuration, formatTimeOnly } from "@/lib/time";
 import type { StaffActionResult } from "@/lib/staff-api";
 
 type TapAction = "collect" | "return" | "offer_transfer" | "accept_transfer" | "decline_transfer" | "cancel_transfer";
@@ -19,11 +20,40 @@ import { DOCK_CODE_MESSAGE, POLICY_LABEL, minutesPhrase, type DockReservation } 
 const IDLE_MS = 30_000;
 const DONE_MS = 4_000;
 
+function EquipmentTile({ name, detail, action, disabled, pending, onClick }: {
+  name: string;
+  detail?: string;
+  action: "Collect" | "Return";
+  disabled: boolean;
+  pending: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      className="group flex min-h-19 w-full items-center justify-between gap-3 rounded-2xl border border-[#d8e1d8] bg-white px-4 py-3 text-left shadow-sm transition-colors enabled:hover:border-brand-600 enabled:hover:bg-brand-50 disabled:cursor-not-allowed"
+      disabled={disabled}
+      aria-busy={pending || undefined}
+      onClick={onClick}
+    >
+      <span className="min-w-0">
+        <span className="block wrap-anywhere text-lg leading-tight font-bold text-[#19382e]">{name}</span>
+        {detail && <span className="mt-1 block wrap-anywhere text-sm text-slate-700">{detail}</span>}
+      </span>
+      <span className={`inline-flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold ${action === "Return" ? "bg-brand-700 text-white" : "bg-brand-50 text-brand-900 group-hover:bg-brand-100"}`}>
+        {pending ? "Working…" : action}
+        <span aria-hidden="true" className="size-1.5 rotate-45 border-t-2 border-r-2 border-current" />
+      </span>
+    </button>
+  );
+}
+
 export function KioskFlow({ facilityName, timezone, badgeSignin }: { facilityName: string; timezone: string; badgeSignin?: boolean }) {
   const [data, setData] = useState<StaffActionResult | null>(null);
   const [done, setDone] = useState<StaffActionResult | null>(null);
   const [shift, setShift] = useState<{ name: string; double: boolean }>({ name: "", double: false });
   const [busy, setBusy] = useState(false);
+  const [pendingTile, setPendingTile] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const pinRef = useRef("");
   const whoRef = useRef<Who | null>(null);
@@ -42,7 +72,7 @@ export function KioskFlow({ facilityName, timezone, badgeSignin }: { facilityNam
   const clear = useCallback(() => {
     session.current += 1;
     pinRef.current = ""; whoRef.current = null; keys.current.clear();
-    setData(null); setDone(null); setShift({ name: "", double: false }); setBusy(false); setSettingUp(false); setSetupDone(false); setHandoverFor(null); setColleague(""); setExitInfo(null); setHandoverNote("");
+    setData(null); setDone(null); setShift({ name: "", double: false }); setBusy(false); setSettingUp(false); setSetupDone(false); setHandoverFor(null); setColleague(""); setExitInfo(null); setHandoverNote(""); setPendingTile(null); setError(null);
   }, []);
 
   const signedIn = data !== null || done !== null;
@@ -131,6 +161,7 @@ export function KioskFlow({ facilityName, timezone, badgeSignin }: { facilityNam
     const s = session.current;
     setBusy(true); setError(null);
     const k = `${action}:${assetId}`;
+    setPendingTile(k);
     const key = keys.current.get(k) ?? crypto.randomUUID();
     keys.current.set(k, key);
     try {
@@ -146,15 +177,12 @@ export function KioskFlow({ facilityName, timezone, badgeSignin }: { facilityNam
         if (s === session.current && again?.ok) setData(again);
       }
     } catch { if (s === session.current) setError("No connection. Tap again to retry. It won't be counted twice."); }
-    finally { if (s === session.current) setBusy(false); }
+    finally { if (s === session.current) { setBusy(false); setPendingTile(null); } }
   }
 
   return (
-    <div className="mx-auto w-full max-w-3xl px-4 py-6">
-      <header className="mb-6 text-center">
-        <p className="text-sm font-medium text-slate-600">{facilityName}</p>
-        <h1 className="text-3xl font-extrabold text-brand-900">Shared tablet</h1>
-      </header>
+    <div className={`mx-auto w-full px-4 pt-6 pb-4 sm:pt-8 ${data ? "max-w-4xl sm:px-7" : "max-w-md"}`}>
+      <StaffHeading facility={facilityName} title="Shared tablet" tablet />
 
       {secondsLeft !== null && (
         <p role="status" className="mb-3 rounded-lg bg-amber-100 p-2 text-center text-sm font-medium text-amber-900">
@@ -162,29 +190,33 @@ export function KioskFlow({ facilityName, timezone, badgeSignin }: { facilityNam
         </p>
       )}
 
-      {!data && !done && !settingUp && <SignInEntry badgeEnabled={badgeSignin} onSubmit={submitSignIn} onSetup={() => { setError(null); setSettingUp(true); }} disabled={busy} error={error} intro="Sign in to start" />}
-      {!data && !done && settingUp && <SetupPin disabled={busy} error={error} done={setupDone} onBack={() => { setSettingUp(false); setSetupDone(false); setError(null); }} onSubmit={submitSetup} />}
+      {!data && !done && !settingUp && (
+        <div className={staffPanel}>
+          <SignInEntry badgeEnabled={badgeSignin} onSubmit={submitSignIn} onSetup={() => { setError(null); setSettingUp(true); }} disabled={busy} error={error} />
+        </div>
+      )}
+      {!data && !done && settingUp && (
+        <div className={staffPanel}>
+          <SetupPin disabled={busy} error={error} done={setupDone} onBack={() => { setSettingUp(false); setSetupDone(false); setError(null); }} onSubmit={submitSetup} />
+        </div>
+      )}
 
       {done && (
-        <section role="status" className="card mx-auto max-w-md space-y-2 text-center">
-          <p className="text-5xl" aria-hidden>✓</p>
-          <h2 ref={heading} tabIndex={-1} className="text-2xl font-bold outline-none">{DONE_LABEL[done.action ?? "return"] ?? "Done"}</h2>
-          <p className="text-lg">{done.asset?.name}</p>
+        <StaffConfirmation action={DONE_LABEL[done.action ?? ""] ?? "Done"} asset={done.asset?.name}
+          at={done.at} timezone={done.timezone ?? timezone} heading={heading} onDone={clear}>
           {done.action === "offer_transfer" && done.transfer?.other_name && <p>Offered to <strong>{done.transfer.other_name}</strong>. It stays yours until they accept.</p>}
           {done.action === "collect" && done.due_at && <p className="font-semibold">Please return it by {formatTimeOnly(done.due_at, done.timezone ?? timezone)}.</p>}
-          <p className="text-slate-600">{done.at ? formatInTimeZone(done.at, done.timezone ?? timezone) : ""}</p>
-          <button className="btn btn-primary mt-3" onClick={clear}>Done</button>
-        </section>
+        </StaffConfirmation>
       )}
 
       {data && (
         <div className="space-y-6">
-          <div className="flex items-center justify-between">
-            <h2 ref={heading} tabIndex={-1} className="text-xl font-semibold outline-none">Hi {data.staff_name}</h2>
-            <GuestNotice returnOnly={data.return_only} expiresAt={data.access_expires_at} timezone={timezone} />
-            <button className="btn btn-secondary" onClick={clear}>Finish</button>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 ref={heading} tabIndex={-1} className="min-w-0 wrap-anywhere text-2xl font-bold tracking-tight outline-none">Hi {data.staff_name}</h2>
+            <button className="btn btn-secondary rounded-xl!" onClick={clear}>Finish</button>
           </div>
-          <p aria-live="assertive" className="min-h-6 font-medium text-red-700">{error ?? ""}</p>
+          <GuestNotice returnOnly={data.return_only} expiresAt={data.access_expires_at} timezone={timezone} />
+          <StaffError message={error} />
 
           {!!data.reminders?.length && (
             <section aria-labelledby="reminders" className="card border-2 border-amber-500 bg-amber-50">
@@ -211,6 +243,32 @@ export function KioskFlow({ facilityName, timezone, badgeSignin }: { facilityNam
               <button className="btn btn-primary" onClick={clear}>{exitInfo.holding_count ? "I'll return it now" : "Finish"}</button>
             </section>
           )}
+
+          <section aria-labelledby="held" className="rounded-3xl border border-[#d8e1d8] bg-[#edf6ed] p-4 sm:p-5">
+            <h3 id="held" className="mb-3 text-lg font-bold">Items you hold</h3>
+            {data.held?.length ? (
+              <ul className="grid gap-3 md:grid-cols-2">
+                {data.held.map((a) => (
+                  <li key={a.id} className="space-y-2 only:col-span-full">
+                    <EquipmentTile name={a.name} detail={`Out for ${formatDuration(a.checked_out_at)}`}
+                      action="Return" disabled={busy} pending={pendingTile === `return:${a.id}`} onClick={() => tap(a.id, "return")} />
+                    {!data.outgoing?.some((o) => o.asset_id === a.id) && (handoverFor === a.id ? (
+                      <form className="card space-y-2" onSubmit={(e) => { e.preventDefault(); if (colleague.trim()) void tap(a.id, "offer_transfer", colleague.trim()); }}>
+                        <label className="label" htmlFor={`to-${a.id}`}>Colleague&apos;s Employee ID</label>
+                        <input id={`to-${a.id}`} className="field" required maxLength={60} value={colleague} onChange={(e) => setColleague(e.target.value)} autoComplete="off" autoCapitalize="none" spellCheck={false} autoFocus />
+                        <div className="flex gap-2">
+                          <button className="btn btn-primary" disabled={busy || !colleague.trim()}>Offer {a.name}</button>
+                          <button type="button" className="btn btn-secondary" onClick={() => { setHandoverFor(null); setColleague(""); }}>Back</button>
+                        </div>
+                      </form>
+                    ) : (
+                      <button className="btn btn-secondary w-full rounded-xl!" disabled={busy} onClick={() => { setError(null); setColleague(""); setHandoverFor(a.id); }}>Hand over {a.name} to a colleague</button>
+                    ))}
+                  </li>
+                ))}
+              </ul>
+            ) : <p className="rounded-xl border border-dashed border-[#b7c7bc] px-4 py-3 text-sm text-slate-700">You are not holding anything.</p>}
+          </section>
 
           {data.handover && (
             <section aria-labelledby="shift-handover" className="card space-y-3 border-2 border-brand-600">
@@ -287,56 +345,26 @@ export function KioskFlow({ facilityName, timezone, badgeSignin }: { facilityNam
             </section>
           )}
 
-          <section aria-labelledby="held">
-            <h3 id="held" className="mb-2 text-lg font-bold">Items you hold <span className="font-normal text-slate-600">(tap to return)</span></h3>
-            {data.held?.length ? (
-              <ul className="grid gap-3 sm:grid-cols-2">
-                {data.held.map((a) => (
-                  <li key={a.id} className="space-y-2">
-                    <button className="btn btn-primary h-20 w-full flex-col" disabled={busy} onClick={() => tap(a.id, "return")}>
-                      <span className="text-lg">{a.name}</span>
-                      <span className="text-sm font-normal opacity-90">Out for {formatDuration(a.checked_out_at)}</span>
-                    </button>
-                    {!data.outgoing?.some((o) => o.asset_id === a.id) && (handoverFor === a.id ? (
-                      <form className="card space-y-2" onSubmit={(e) => { e.preventDefault(); if (colleague.trim()) void tap(a.id, "offer_transfer", colleague.trim()); }}>
-                        <label className="label" htmlFor={`to-${a.id}`}>Colleague&apos;s Employee ID</label>
-                        <input id={`to-${a.id}`} className="field" required maxLength={60} value={colleague} onChange={(e) => setColleague(e.target.value)} autoComplete="off" autoCapitalize="none" spellCheck={false} autoFocus />
-                        <div className="flex gap-2">
-                          <button className="btn btn-primary" disabled={busy || !colleague.trim()}>Offer {a.name}</button>
-                          <button type="button" className="btn btn-secondary" onClick={() => { setHandoverFor(null); setColleague(""); }}>Back</button>
-                        </div>
-                      </form>
-                    ) : (
-                      <button className="btn btn-secondary w-full min-h-10" disabled={busy} onClick={() => { setError(null); setColleague(""); setHandoverFor(a.id); }}>Hand over {a.name} to a colleague</button>
-                    ))}
-                  </li>
-                ))}
-              </ul>
-            ) : <p className="card text-slate-600">You are not holding anything.</p>}
-          </section>
-
-          <section aria-labelledby="avail">
-            <h3 id="avail" className="mb-2 text-lg font-bold">Available <span className="font-normal text-slate-600">(tap to collect)</span></h3>
+          <section aria-labelledby="avail" className="rounded-3xl border border-[#d8e1d8] bg-[#fffdf8] p-4 sm:p-5">
+            <h3 id="avail" className="mb-3 text-lg font-bold">Available</h3>
             {!!data.available?.length && !!data.shift_options?.length && (
               <div className="mb-3"><ShiftPicker options={data.shift_options} timezone={timezone} name={shift.name} double={shift.double} disabled={busy} onChange={(name, double) => setShift({ name, double })} /></div>
             )}
             {data.available?.length ? (
-              <ul className="grid gap-3 sm:grid-cols-2">
+              <ul className="grid gap-3 md:grid-cols-2">
                 {data.available.map((a) => (
-                  <li key={a.id}>
-                    <button className="btn btn-secondary h-20 w-full flex-col border-2 border-brand-600" disabled={busy} onClick={() => tap(a.id, "collect")}>
-                      <span className="text-lg">{a.name}</span>
-                      {a.category && <span className="text-sm font-normal text-slate-600">{a.category}</span>}
-                    </button>
+                  <li key={a.id} className="only:col-span-full">
+                    <EquipmentTile name={a.name} detail={a.category} action="Collect"
+                      disabled={busy} pending={pendingTile === `collect:${a.id}`} onClick={() => tap(a.id, "collect")} />
                   </li>
                 ))}
               </ul>
-            ) : <p className="card text-slate-600">Nothing is available right now.</p>}
+            ) : <p className="rounded-xl border border-dashed border-[#b7c7bc] px-4 py-3 text-sm text-slate-700">Nothing is available right now.</p>}
           </section>
           {data.allocation_enabled && !exitInfo && (
             <div className="text-center"><button className="btn btn-secondary" disabled={busy} onClick={() => dockAct("smart_exit")}>I&apos;m leaving, check I have returned everything</button></div>
           )}
-          <p className="text-center text-sm text-slate-500">This screen clears itself after 30 seconds without a tap.</p>
+          <p className="text-center text-sm text-slate-700">This screen clears after 30 seconds of inactivity.</p>
         </div>
       )}
     </div>
