@@ -1,5 +1,8 @@
 # Launch readiness register
 
+> **8 Dec 2026: the consolidated register is now `docs/FINAL_OWNER_ACTIONS.md`; readiness classes are in `docs/FINAL_DEVELOPMENT_REPORT.md`.** This file is kept as history.
+
+
 **Single authoritative launch checklist.** If another document disagrees, this one wins for launch status; `PROGRESS.md` stays the engineering log. Opened 6 Dec 2026 under the owner's "Final Commercial Launch Readiness Programme" (feature freeze in force).
 
 **Status words (strict):** Not started, In progress, Implemented (code exists, no test evidence), Locally tested (automated tests on a local emulated or local real Postgres), Staging verified (checked on the hosted staging project), Production verified (checked on production), Blocked. Passing automated tests never means "production-ready". **Nothing in this register is Production verified**, because production is still on the first five migrations and has had none of this code.

@@ -31,8 +31,8 @@ Baseline used: OWASP ASVS Level 2, as a checklist, **not a certification**. Scop
 | # | Severity | Finding | Owner or next step |
 | --- | --- | --- | --- |
 | S-1 | Medium | Leaked-password protection is off on the Supabase project (staging advisor warning) | Owner: Supabase setting, may need a paid plan |
-| S-2 | Medium | No suspicious-login detection or alerting | Stage 9 (health centre) |
-| S-3 | Medium | No one-click "revoke all sessions" or "pause sign-ups" yet | Stage 9 (emergency control centre) |
+| S-2 | Medium | No suspicious-login detection or alerting | Partly addressed in Stage 9: System health shows job, alert and control status; no login anomaly detection was built, see FINAL_OWNER_ACTIONS S-07 |
+| S-3 | Medium | No one-click "revoke all sessions" or "pause sign-ups" yet | **Fixed in Stage 9**: Emergency page can sign all managers out and pause sign-ups (`tests/db/emergency-controls.test.ts`) |
 | S-4 | Medium | No firewall or bot protection in front of the app (only app-level rate limits) | Owner decision: Vercel Firewall (plan dependent) or Cloudflare; not added because it is new infrastructure and spend |
 | S-5 | Low | CSP allows inline scripts because the framework's bootstrap needs them | Improve with nonces later; low risk because no user text is rendered as HTML |
 | S-6 | Low | Manager session cookie attributes not independently inspected on the hosted site | Check on staging with a login |

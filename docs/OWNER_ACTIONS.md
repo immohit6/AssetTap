@@ -1,5 +1,8 @@
 # Owner actions
 
+> **8 Dec 2026: superseded by `docs/FINAL_OWNER_ACTIONS.md`.** This file is kept as history.
+
+
 One list of everything only you can do. Updated 6 Dec 2026. Claude never asks for card numbers or API secrets in chat; where a secret is needed it goes straight into the provider's dashboard.
 
 ## Decisions (no cost)

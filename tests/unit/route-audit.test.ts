@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 
 const ROOT = join(__dirname, "..", "..");
 const walk = (dir: string, out: string[] = []): string[] => {
-  for (const n of readdirSync(dir)) { if (n === "node_modules" || n.startsWith(".")) continue; const p = join(dir, n); statSync(p).isDirectory() ? walk(p, out) : out.push(p); }
+  for (const n of readdirSync(dir)) { if (n === "node_modules" || n.startsWith(".")) continue; const p = join(dir, n); if (statSync(p).isDirectory()) walk(p, out); else out.push(p); }
   return out;
 };
 const files = [...walk(join(ROOT, "app")), ...walk(join(ROOT, "components"))].filter((f) => /\.tsx?$/.test(f));

@@ -23,6 +23,12 @@ export default defineConfig({
     { name: "phone", use: { ...phone } },
     { name: "tablet", use: { ...tablet } },
     { name: "desktop", use: { ...desktop } },
+    // Opt-in: needs `npx playwright install firefox webkit` on a machine that is allowed to download them (CI does). Not run in the build sandbox.
+    ...(process.env.E2E_ALL_BROWSERS ? [
+      { name: "firefox-desktop", use: { browserName: "firefox" as const, ...desktop } },
+      { name: "webkit-desktop", use: { browserName: "webkit" as const, ...desktop } },
+      { name: "webkit-phone", use: { browserName: "webkit" as const, viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true } },
+    ] : []),
   ],
   webServer: [
     { command: "node e2e/stack.mjs", url: `http://127.0.0.1:${STUB_PORT}/__health`, reuseExistingServer: false, timeout: 120_000, stdout: "pipe" },

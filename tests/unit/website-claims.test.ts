@@ -18,6 +18,7 @@ describe("public website claims", () => {
     ["certifications we do not hold", /ISO ?27001|SOC ?2|HIPAA|certified|accredited/i],
     ["a free trial being offered", /start (your )?free trial|free trial for|try (it )?free/i],
     ["emergency or clinical use", /emergency (alert|notification)|clinical|resident (tracking|record)/i],
+    ["hardware being quoted or sold (the pricing page says AssetTap sells none)", /hardware[^.<]{0,40}quoted|quoted[^.<]{0,40}hardware|buy (our )?hardware/i],
     ["SMS alerts", /\bSMS\b|text message alerts/i],
   ])("never mentions %s", (_label, re) => {
     const hits = text.filter(({ t }) => re.test(t)).map(({ f }) => f.replace(root, ""));

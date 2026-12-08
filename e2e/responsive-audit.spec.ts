@@ -32,3 +32,16 @@ test.describe("responsive audit", () => {
     }
   });
 });
+
+test("slow network (about 400 kbit/s, 400 ms delay): the sign-in page still loads and can be used", async ({ page, browserName }, info) => {
+  test.skip(info.project.name !== "desktop" || browserName !== "chromium", "uses the Chromium network emulation");
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Network.enable");
+  await cdp.send("Network.emulateNetworkConditions", { offline: false, latency: 400, downloadThroughput: 50_000, uploadThroughput: 25_000 });
+  const t0 = Date.now();
+  await page.goto("/login", { waitUntil: "load", timeout: 40_000 });
+  await expect(page.getByRole("button", { name: /log in/i }).first()).toBeVisible();
+  expect(Date.now() - t0).toBeLessThan(15_000);
+  await cdp.send("Network.emulateNetworkConditions", { offline: true, latency: 0, downloadThroughput: 0, uploadThroughput: 0 });
+  await cdp.send("Network.emulateNetworkConditions", { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
+});

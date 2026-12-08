@@ -32,7 +32,7 @@ export default async function Page() {
         <PlanComparison contactEmail={contactEmail} />
         <div className="pricing-notes">
           <p>Final contract terms and tax treatment are subject to approval. Confirm the terms before subscribing.</p>
-          <p>Hardware and optional onboarding quoted separately.</p>
+          <p>Optional onboarding help is quoted separately. AssetTap does not sell hardware.</p>
         </div>
         <div className="route-actions">
           <Link className="button" href="/contact">Ask about the pilot</Link>
