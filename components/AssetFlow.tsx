@@ -8,7 +8,7 @@ import { useIdleReset } from "@/components/useIdle";
 import { formatInTimeZone, formatTimeOnly } from "@/lib/time";
 import type { StaffAction, StaffActionResult } from "@/lib/staff-api";
 import { assetAction, setupPinAction } from "@/app/a/[token]/actions";
-import type { FaultCategory } from "@/lib/fault-note";
+import { FAULT_SEVERITIES, type FaultCategory } from "@/lib/fault-note";
 
 type Step = "pin" | "setup" | "choose" | "note" | "handover" | "done";
 const ACTION_LABEL = {
@@ -30,6 +30,7 @@ export function AssetFlow({ token, assetName, facilityName, timezone, badgeSigni
   const [result, setResult] = useState<StaffActionResult | null>(null);
   const [note, setNote] = useState("");
   const [category, setCategory] = useState("");
+  const [severity, setSeverity] = useState("");
   const [toRef, setToRef] = useState("");
   const [shift, setShift] = useState<{ name: string; double: boolean }>({ name: "", double: false });
   const pinRef = useRef("");      // memory only: never stored, cleared on reset
@@ -45,7 +46,7 @@ export function AssetFlow({ token, assetName, facilityName, timezone, badgeSigni
   const reset = useCallback(() => {
     session.current += 1;
     pinRef.current = ""; whoRef.current = null; keys.current.clear();
-    setStep("pin"); setSetupDone(false); setShift({ name: "", double: false }); setLookup(null); setResult(null); setError(null); setNote(""); setCategory(""); setToRef(""); setBusy(false);
+    setStep("pin"); setSetupDone(false); setShift({ name: "", double: false }); setLookup(null); setResult(null); setError(null); setNote(""); setCategory(""); setSeverity(""); setToRef(""); setBusy(false);
   }, []);
   const secondsLeft = useIdleReset(60_000, reset, step !== "pin", 10_000);
 
@@ -87,7 +88,7 @@ export function AssetFlow({ token, assetName, facilityName, timezone, badgeSigni
     keys.current.set(action, key);
     try {
       const shiftChoice = action === "collect" && shift.name ? shiftChoiceValue(shift.name, shift.double) : undefined;
-      const r = await assetAction({ token, ...whoRef.current, pin: pinRef.current, action, idempotencyKey: key, note: note || undefined, faultCategory: action === "report_fault" && category ? category : undefined, toRef: colleague, shiftChoice });
+      const r = await assetAction({ token, ...whoRef.current, pin: pinRef.current, action, idempotencyKey: key, note: note || undefined, faultCategory: action === "report_fault" && category ? category : undefined, faultSeverity: action === "report_fault" && severity ? (severity as "minor" | "major" | "safety") : undefined, toRef: colleague, shiftChoice });
       if (s !== session.current) return;
       keys.current.delete(action);
       if (r.ok) { setResult(r); setStep("done"); pinRef.current = ""; whoRef.current = null; }
@@ -170,6 +171,18 @@ export function AssetFlow({ token, assetName, facilityName, timezone, badgeSigni
               </div>
             </fieldset>
           )}
+          <fieldset>
+            <legend className="label">How serious is it? (optional)</legend>
+            <div className="grid gap-2">
+              {FAULT_SEVERITIES.map((s) => (
+                <label key={s.key} className={`flex min-h-12 cursor-pointer items-center rounded border px-3 ${severity === s.key ? (s.key === "safety" ? "border-red-700 bg-red-50 font-semibold" : "border-brand-700 bg-brand-50 font-semibold") : "border-slate-300"}`}>
+                  <input type="radio" name="fault-severity" className="sr-only" value={s.key} checked={severity === s.key} onChange={() => setSeverity(s.key)} />
+                  {s.label}
+                </label>
+              ))}
+            </div>
+            {severity === "safety" && <p className="mt-2 text-sm font-medium text-red-800">Do not use it. Your manager is told straight away. Hand it to a manager.</p>}
+          </fieldset>
           <label className="label" htmlFor="note">{faultCategories.length > 0 ? "Anything to add? (optional)" : "What is wrong? (optional)"}</label>
           <textarea id="note" className="field" rows={3} maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} />
           <p aria-live="assertive" className="min-h-6 font-medium text-red-700">{error ?? ""}</p>

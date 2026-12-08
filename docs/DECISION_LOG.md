@@ -403,3 +403,7 @@ The plan-change preview and the recorded change history now price the "from" sid
 ## D-077 (8 Dec 2026): ten editable alert e-mails with a no-send preview (migration 20270109000200)
 - The platform owner can now also change the wording of the task reminder, missed task, task escalation, quarantine and warranty e-mails. One new approved placeholder: `{task}`. Rules unchanged: no typed links or e-mail addresses, one real link and the footer always added by AssetTap, every change needs a fresh authenticator code and a reason and is recorded.
 - "Preview without saving" renders the wording with invented example facts through the same code that builds real e-mails. It saves nothing and sends nothing. The preview's rules are a TypeScript copy of the database rules and a test keeps the two in step; the database stays the authority.
+
+## D-078 (8 Dec 2026): staff fault severity and mandatory safety-concern alert (migration 20270109000300)
+- Staff choose Minor, Major or Possible safety concern when reporting a fault. The wording is built on the server; a possible safety concern e-mails every eligible manager at once, ignores personal fault-alert choices and cannot be reworded by custom templates.
+- **Decision for the owner (default chosen: no):** should a possible safety concern also quarantine the item automatically? I did not do this, because a mistaken tap would lock equipment and quarantine currently needs a manager. The item is already unavailable once any fault is reported.

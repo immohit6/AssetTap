@@ -44,7 +44,8 @@ export function renderOverride(n: QueuedNotification, appUrl: string, ov: { subj
 
 /** The e-mail for one queued notification. No notes or PINs are ever in the payload. The one staff name is a guest's, in guest_access_ended, so the manager can act on it. */
 export function renderNotification(n: QueuedNotification, appUrl: string, overrides?: Overrides): Message {
-  const custom = (EDITABLE_KINDS as readonly string[]).includes(n.kind) ? overrides?.[n.kind] : undefined;
+  // A possible safety concern always uses the built-in wording, so custom text can never water it down.
+  const custom = (EDITABLE_KINDS as readonly string[]).includes(n.kind) && !(n.kind === "fault" && n.payload.severity === "safety") ? overrides?.[n.kind] : undefined;
   if (custom) return renderOverride(n, appUrl, custom);
   const p = n.payload;
   const tz = clean(p.timezone, 60) || "UTC";
@@ -52,6 +53,13 @@ export function renderNotification(n: QueuedNotification, appUrl: string, overri
   const facility = clean(p.facility_name, 120);
   const link = typeof p.asset_id === "string" && /^[0-9a-f-]{36}$/.test(p.asset_id) ? `${appUrl}/manage/assets/${p.asset_id}` : `${appUrl}/manage`;
   const footer = "\n\nYou get this because you manage equipment at this facility. To stop these emails, change your alert settings under Settings in AssetTap.";
+  if (n.kind === "fault" && p.severity === "safety") {
+    return {
+      to: n.recipient_email,
+      subject: `Possible safety concern: ${asset}`,
+      text: `Staff reported a possible safety concern on ${asset}${facility ? ` at ${facility}` : ""} (${when(p.reported_at, tz)}). Please check it and, if needed, put it in quarantine so nobody uses it until you approve its return.\n\nSee it here: ${link}${footer}`,
+    };
+  }
   if (n.kind === "fault") {
     return {
       to: n.recipient_email,
