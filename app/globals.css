@@ -27,6 +27,14 @@ body { @apply bg-slate-50 text-slate-900 antialiased; }
 .label { @apply mb-1 block text-sm font-medium text-slate-700; }
 .card { @apply rounded-xl border border-slate-200 bg-white p-4 shadow-sm; }
 
+.platform-console form .field {
+  @apply min-w-0 max-w-full rounded-xl border-slate-300 bg-slate-50 transition-colors hover:border-brand-600 focus:bg-white disabled:opacity-60;
+}
+.platform-console form .label { @apply font-semibold text-brand-900; }
+.platform-console form :is(input[type="checkbox"], input[type="radio"]) { @apply size-4 shrink-0 accent-brand-700; }
+.platform-console form .btn { @apply max-w-full rounded-xl text-sm; }
+.platform-console details form:has(.field) { @apply min-w-0 rounded-2xl border border-slate-200 bg-white p-4; }
+
 /* People who ask their device for less motion get none. */
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
