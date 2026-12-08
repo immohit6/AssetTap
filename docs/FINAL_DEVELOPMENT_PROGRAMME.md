@@ -48,15 +48,15 @@ Opened 8 Dec 2026 on branch `dev/final-programme` (created from `dev/plan-gating
 
 | ID | Pri | Requirement | Existing status | Required work | Status |
 | --- | --- | --- | --- | --- | --- |
-| 2.1 | P0 | Platform operator security (separate auth, MFA, DB enforcement) | Staging verified for 5 roles on `rc1`; new pages use `requirePlatform` and database checks | Re-test on this head; direct-URL and escalation tests | In progress (existing) |
-| 2.2 | P1 | Owner commercial dashboard | `/platform` home and `/platform/revenue` exist | Inspect against the list; fill gaps with real data only | Not started |
-| 2.3 | P0 | Pricing and plan management | Plan builder, versions, setup fee, promotions, public catalogue | Verify each listed ability; archive safety | Not started |
-| 2.4 | P1 | Feature catalogue | Done in Stage 2 (keys, states, dependencies, audit) | Verify public description and config fields | Not started |
-| 2.5 | P1 | Release manager (states, plan, org and facility overrides, pilot, grants, emergency disable) | States, plan features, facility grants exist; org-level override and emergency disable not found | Add if missing | Not started |
-| 2.6 | P0 | Deterministic entitlement model plus tests | `_facility_has_feature` documented in D-074 | Write the order of evaluation; conflict tests | Not started |
-| 2.7 | P1 | Pilot console | To inspect | Complete | Not started |
-| 2.8 | P1 | Customer management (support notes, suspend, offboard) | Suspend and offboarding functions exist; support notes not found | Complete; no impersonation | Not started |
-| 2.9 | P0 | Owner audit history, searchable | `platform_audit_log` exists | Previous and new values, search view | Not started |
+| 2.1 | P0 | Platform operator security (separate auth, MFA, DB enforcement) | Staging verified for 5 roles on `rc1`; new pages use `requirePlatform` and database checks | Re-test on this head; direct-URL and escalation tests | Done (staging DB; signed-in browser check pending): Re-tested: direct URLs of every new console page go to the operator sign-in when signed out (e2e); managers, support staff and strangers refused by the database (owner-control tests) |
+| 2.2 | P1 | Owner commercial dashboard | `/platform` home and `/platform/revenue` exist | Inspect against the list; fill gaps with real data only | Done (staging DB; signed-in browser check pending): Done: counts dashboard on `/platform` (organisations, facilities, equipment, overdue, suspended, quiet 14 days, extra access, overrides, by plan); money stays on `/platform/revenue` (real Stripe records only) |
+| 2.3 | P0 | Pricing and plan management | Plan builder, versions, setup fee, promotions, public catalogue | Verify each listed ability; archive safety | Done (staging DB; signed-in browser check pending): Existing plan builder, versions, setup fee, promotions and baseline verified in earlier stages; no new work |
+| 2.4 | P1 | Feature catalogue | Done in Stage 2 (keys, states, dependencies, audit) | Verify public description and config fields | Done (staging DB; signed-in browser check pending): Existing catalogue verified; the kill switch (state 'disabled') now also beats the pilot plan (a gap found and fixed) |
+| 2.5 | P1 | Release manager (states, plan, org and facility overrides, pilot, grants, emergency disable) | States, plan features, facility grants exist; org-level override and emergency disable not found | Add if missing | Done (staging DB; signed-in browser check pending): Done: organisation-level allow/block overrides (optional end date, reason, MFA, audited, cannot be edited), emergency disable already via feature state; fixed order of evaluation |
+| 2.6 | P0 | Deterministic entitlement model plus tests | `_facility_has_feature` documented in D-074 | Write the order of evaluation; conflict tests | Done (staging DB; signed-in browser check pending): Done: order of evaluation written in the migration and tested (kill switch, core, deny, pilot, billing block, plan/grant/allow, expiry, other organisations untouched) |
+| 2.7 | P1 | Pilot console | To inspect | Complete | Done (staging DB; signed-in browser check pending): Done: `/platform/pilots` (days in pilot, equipment, staff, events in 14 days, quiet flag, extra access) |
+| 2.8 | P1 | Customer management (support notes, suspend, offboard) | Suspend and offboarding functions exist; support notes not found | Complete; no impersonation | Done (staging DB; signed-in browser check pending): Done: `/platform/organisations/[id]` with plan, facilities, overrides and append-only support notes; suspension and offboarding already existed; no impersonation |
+| 2.9 | P0 | Owner audit history, searchable | `platform_audit_log` exists | Previous and new values, search view | Done (staging DB; signed-in browser check pending): Done: `/platform/audit` search by text, action and dates; previous and new value recorded for plan, feature state, suspension and billing changes |
 
 ## Stage 3: billing; Stage 4: notifications; Stage 5: integration; Stage 6: verification
 
@@ -119,3 +119,7 @@ If a session ends: check out `dev/final-programme`, read this file, continue at 
 | `npm audit --omit=dev` | 0 vulnerabilities |
 | Security review of Stage 1 SQL | New functions pin `search_path`, are revoked from public/anon, owner wording is owner-gated + MFA + audited; manager functions call the membership check; no table is directly writable |
 | NOT done | Signed-in check of the new report, task-history, Settings and fault screens on staging data and at phone/tablet/kiosk sizes: this session has no staging manager login. The local e2e suite covers the existing pages only |
+
+
+## Stage 2 checkpoint (8 Dec 2026)
+Migration `20270110000100_owner_control.sql` applied to staging (privileges checked: new functions not callable by anonymous or service roles, new tables deny-all with RLS). A stray empty history entry named `owner_control` (a placeholder `select 1`, my mistake) exists on staging before the real entry `owner_control_real`; harmless, listed for the history-drift note. Real-Postgres suite 1456 passed / 0 skipped; e2e 128 passed / 4 skipped; build, lint, typecheck, migration-lint clean. Not verified: signed-in operator pages in a browser (no staging operator login in this session).

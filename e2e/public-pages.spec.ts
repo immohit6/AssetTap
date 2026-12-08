@@ -44,7 +44,7 @@ test("the operator portal is not linked from the login page and sends signed-out
   await expect(page).toHaveURL(/\/platform\/login/);
   await page.goto("/platform");
   await expect(page).toHaveURL(/\/platform\/login/);
-  for (const path of ["/platform/pricing", "/platform/revenue", "/platform/features", "/platform/plans", "/platform/templates", "/platform/email-wording", "/platform/fault-categories"]) {   // money pages: never visible signed out
+  for (const path of ["/platform/pricing", "/platform/revenue", "/platform/features", "/platform/plans", "/platform/templates", "/platform/email-wording", "/platform/fault-categories", "/platform/grants", "/platform/audit", "/platform/pilots", "/platform/organisations/00000000-0000-4000-8000-000000000000"]) {   // money pages: never visible signed out
     await page.goto(path);
     await expect(page).toHaveURL(/\/platform\/login/);
   }

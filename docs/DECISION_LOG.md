@@ -410,3 +410,6 @@ The plan-change preview and the recorded change history now price the "from" sid
 
 ## D-079 (8 Dec 2026): Reports PDF is the browser print, job pop-ups capped at two
 Reports get "Print or save as PDF" through the browser print dialog with print CSS instead of a PDF library (no new dependency, no new external service). Job pop-ups on phones are compact and capped at two with a "more waiting" link so they cannot cover the page; the full list stays in Jobs. Consequence: PDF layout depends on the browser; revisit only if a customer needs generated PDFs.
+
+## D-080 (8 Dec 2026): Owner control: order of evaluation, organisation overrides, wider audit
+(1) A disabled or unreleased feature is now off for everyone including the pilot plan (before, pilot organisations kept it: the kill switch had a hole). (2) Organisation-level allow/block overrides sit above plans and facility grants; block beats everything except core features; allow never beats a billing block. (3) The audit action list is now a name pattern instead of a fixed list, because every stage had to edit it; the table is only written by owner-checked functions. (4) Previous and new values are recorded by wrapping four existing change functions. (5) Support notes are append-only and plain text; the page warns against personal details. No impersonation was added.
