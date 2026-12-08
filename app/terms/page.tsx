@@ -1,10 +1,12 @@
+import { BrandWordmark } from "@/components/BrandWordmark";
 import Link from "next/link";
 
 export const metadata = { title: "Terms of service (draft)" };
 
 export default function Page() {
   return (
-    <main id="main" className="mx-auto max-w-2xl px-4 py-10">
+    <main id="main" className="reading-page mx-auto max-w-3xl px-5 py-10">
+      <BrandWordmark href="/" className="mb-5" />
       <p role="note" className="rounded-lg border-2 border-amber-500 bg-amber-50 p-3 font-bold text-amber-900">
         DRAFT: placeholder only. Not legal advice and not yet reviewed by a lawyer.
       </p>

@@ -1,5 +1,5 @@
+import { AccountFrame } from "@/components/AccountFrame";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { AuthForm } from "@/components/AuthForm";
 import { parseIntentParams } from "@/lib/billing/plans";
 import { planSummary } from "@/lib/billing/catalogue";
@@ -14,15 +14,13 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const choice = parseIntentParams(q.plan, q.interval);
   const summary = choice ? await planSummary(choice.plan, choice.interval) : null;
   return (
-    <main id="main" className="mx-auto max-w-sm px-4 py-12">
-      <p className="mb-6 text-center"><Link href="/" className="text-xl font-bold text-brand-700">AssetTap</Link></p>
-      <h1 className="mb-4 text-center text-2xl font-bold">Create manager account</h1>
+    <AccountFrame title="Create manager account">
       {summary && (
         <p className="mb-4 rounded-lg bg-brand-50 p-3 text-center font-medium text-brand-900" role="note">
           {summary} You choose a plan and pay after confirming your email.
         </p>
       )}
       <AuthForm mode="signup" action={signUpAction} hidden={choice ? { plan: choice.plan, interval: choice.interval } : undefined} />
-    </main>
+    </AccountFrame>
   );
 }

@@ -1,5 +1,5 @@
+import { BrandWordmark } from "@/components/BrandWordmark";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ActivationCard } from "@/components/ActivationCard";
 import { AutoRefresh } from "@/components/AutoRefresh";
@@ -28,8 +28,8 @@ export default async function PaymentPage({ searchParams }: { searchParams: Prom
   const problem = isApiCode(q.problem) ? errorMessage(q.problem) : null;
 
   const shell = (body: React.ReactNode) => (
-    <main id="main" className="mx-auto max-w-3xl px-4 py-10">
-      <p className="mb-6"><Link href="/" className="text-xl font-bold text-brand-700">AssetTap</Link></p>
+    <main id="main" className="reading-page mx-auto max-w-3xl px-5 py-10">
+      <BrandWordmark href="/" className="mb-5" />
       <h1 className="mb-2 text-2xl font-bold">Complete your payment</h1>
       <Alert tone="warning" className="mb-4">Your AssetTap subscription is not active. Please complete your payment to access your account.</Alert>
       {body}

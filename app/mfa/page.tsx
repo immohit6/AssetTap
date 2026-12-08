@@ -1,5 +1,5 @@
+import { AccountFrame } from "@/components/AccountFrame";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { MfaPanel, RecoveryRequest, type MfaMode } from "@/components/MfaPanel";
 import { getAccount } from "@/lib/account";
@@ -30,13 +30,11 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   else redirect("/manage");
   const title = { challenge: "Enter your code", mandatory: "Set up two-step sign-in again", intro: "Extra security for your account", enrol: "Set up two-step sign-in" }[mode];
   return (
-    <main id="main" className="mx-auto max-w-md px-4 py-12">
-      <p className="mb-6 text-center"><Link href="/" className="text-xl font-bold text-brand-700">AssetTap</Link></p>
-      <h1 className="mb-4 text-center text-2xl font-bold">{title}</h1>
+    <AccountFrame title={title}>
       {mode === "mandatory" && <p className="mb-4 rounded-lg bg-amber-50 p-3 text-amber-900">Your authenticator was reset by AssetTap. Set it up again to get back into your account.</p>}
       <MfaPanel mode={mode} next={mode === "enrol" ? "/manage/account/security" : "/manage"} />
       {mode === "challenge" && <RecoveryRequest />}
       <form action={logoutAction} className="mt-4 text-center"><button className="underline text-sm text-slate-700">Log out</button></form>
-    </main>
+    </AccountFrame>
   );
 }

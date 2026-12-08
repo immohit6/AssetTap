@@ -24,10 +24,6 @@
 
   .header { border-bottom: 1px solid var(--line); }
   .header-inner { min-height: 80px; display: flex; align-items: center; justify-content: space-between; gap: 24px; }
-  .brand { display: inline-flex; align-items: center; gap: 10px; width: fit-content; text-decoration: none; font-size: 23px; font-weight: 750; letter-spacing: -.055em; white-space: nowrap; }
-  .brand-mark { display: grid; grid-template-columns: repeat(2, 6px); grid-template-rows: repeat(2, 6px); place-content: center; gap: 3px; width: 34px; height: 34px; background: var(--ink); border-radius: 10px; color: #eff1d8; }
-  .brand-mark i { background: currentColor; border-radius: 1px; }
-  .brand-mark i:last-child { border-radius: 1px 1px 4px 1px; opacity: .55; }
   .nav { display: flex; gap: clamp(12px, 2.3vw, 32px); }
   .nav a, .foot-links a { padding-block: 10px; color: var(--muted); font-size: 14px; font-weight: 650; text-decoration: none; }
   .nav a:hover, .foot-links a:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 4px; }
@@ -92,7 +88,6 @@
   .features { display: grid; gap: 11px; list-style: none; margin: 21px 0 0; padding: 0; }
   .features li { display: grid; grid-template-columns: 22px 1fr; align-items: start; color: var(--muted); font-size: 15px; }
   .features li > span { color: #44705e; font-weight: 800; }
-  .board-frame { display: grid; align-items: center; padding: clamp(13px, 3vw, 36px); border-radius: 21px; background: radial-gradient(at 12% 18%, #f0e6d3, transparent 75%), #e6ebdb; }
   .board { overflow: hidden; border: 1px solid #fff; border-radius: 14px; background: var(--white); box-shadow: 0 12px 30px #19382e13; }
   .board-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px 10px; padding: 17px 19px; border-bottom: 1px solid var(--line); }
   .board-heading h2 { margin: 0; font: 650 15px/1.4 var(--sans); letter-spacing: normal; }
@@ -126,8 +121,6 @@
   .button-peach:hover { background: #ffe0c2; }
   .footer { border-top: 1px solid var(--line); }
   .footer-inner { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px 24px; padding-block: 23px; }
-  .footer .brand { font-size: 19px; }
-  .footer .brand-mark { width: 28px; height: 28px; border-radius: 8px; }
   .foot-links { display: flex; flex-wrap: wrap; gap: 4px 19px; }
 
   @media (max-width: 1050px) {
@@ -152,7 +145,6 @@
     .managers { grid-template-columns: 1fr; gap: 24px; padding-block: 52px; }
   }
   @media (max-width: 350px) {
-    .brand { gap: 7px; }
     .header .button { padding-inline: 10px; }
     .hero-links { gap: 4px 15px; }
     .board ul { padding-inline: 11px; }
@@ -175,5 +167,31 @@
   @media (max-width: 600px) {
     .price-options { grid-template-columns: 1fr; gap: 10px; }
     .site-contact { align-items: flex-start; flex-direction: column; }
+  }
+}
+
+.marketing {
+  .header { background: #fffdf8; }
+  .hero { padding-top: clamp(44px, 6.5vw, 95px); }
+  .hero h1 { text-wrap: balance; }
+  .photo img { box-shadow: 0 22px 60px -39px #19382e95; }
+  .workflow .route-card { min-height: 133px; border-top: 3px solid #9eb9a6; }
+  .workflow .route-card:nth-child(2) { border-top-color: #c99672; }
+  .workflow .route-card:nth-child(3) { border-top-color: #879f96; }
+  .manager-example { min-width: 0; margin: 0; padding: clamp(10px, 2vw, 19px); border-radius: 24px; background: #19382e; }
+  .manager-example img { aspect-ratio: 1.65; height: auto; object-fit: cover; border-radius: 15px 15px 0 0; }
+  .manager-example .board { border-radius: 0 0 15px 15px; }
+  .public-menu { display: none; }
+
+  @media (max-width: 860px) {
+    .header-inner { flex-wrap: wrap; gap: 8px 13px; padding-block: 10px; }
+    .public-desktop-nav { display: none; }
+    .public-menu { display: block; order: 3; flex-basis: 100%; border-top: 1px solid var(--line); }
+    .public-menu summary { display: flex; min-height: 44px; align-items: center; justify-content: space-between; cursor: pointer; list-style: none; font-size: 14px; font-weight: 700; }
+    .public-menu summary::-webkit-details-marker { display: none; }
+    .public-menu summary span { width: 8px; height: 8px; margin-right: 4px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg); }
+    .public-menu[open] summary span { transform: rotate(225deg); }
+    .public-menu .nav { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 14px; padding-bottom: 6px; }
+    .public-menu .nav a { display: flex; min-height: 44px; align-items: center; }
   }
 }

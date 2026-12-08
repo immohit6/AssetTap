@@ -1,3 +1,4 @@
+import { AccountFrame } from "@/components/AccountFrame";
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { MfaPanel } from "@/components/MfaPanel";
@@ -20,12 +21,10 @@ export default async function PlatformMfaPage({ searchParams }: { searchParams: 
   if (me.staff && !reauth) redirect(next);
   const mode = me.has_factor ? "challenge" : "mandatory";
   return (
-    <main id="main" className="mx-auto max-w-md px-4 py-12">
-      <p className="mb-2 text-center text-xl font-bold text-brand-700">AssetTap</p>
-      <h1 className="mb-4 text-center text-2xl font-bold">{reauth ? "Confirm it's you" : mode === "challenge" ? "Enter your code" : "Set up your authenticator"}</h1>
+    <AccountFrame title={reauth ? "Confirm it's you" : mode === "challenge" ? "Enter your code" : "Set up your authenticator"} privateConsole>
       <MfaPanel mode={mode} next={next} prompt={reauth ? "This action needs a fresh code. Enter the 6-digit code from your authenticator app." : undefined} />
       <p className="mt-4 text-center text-sm text-slate-600">Lost your authenticator? Platform staff accounts are recovered only through the platform recovery procedure (another platform owner verifies you). Contact the platform owner.</p>
       <form action={logoutAction} className="mt-4 text-center"><button className="text-sm underline">Log out</button></form>
-    </main>
+    </AccountFrame>
   );
 }

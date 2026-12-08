@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import type { Metadata } from "next";
 
@@ -23,7 +24,9 @@ export default function Page() {
             <li><span aria-hidden="true">✓</span>Filter and export equipment history.</li>
           </ul>
         </div>
-        <div className="board-frame">
+        <figure className="manager-example">
+          <Image src="/shared-equipment.webp" alt="A ward radio, phone and equipment tag on a dark teal surface." width={1320} height={990}
+            sizes="(min-width: 1280px) 565px, (min-width: 761px) 48vw, 100vw" />
           <div className="board">
             <div className="board-heading"><h2>Equipment board</h2><span>Example</span></div>
             <ul role="list">
@@ -35,7 +38,7 @@ export default function Page() {
               ))}
             </ul>
           </div>
-        </div>
+        </figure>
       </section>
       <div className="wrap route-actions">
         <Link className="button" href="/pricing">See pricing for your facility</Link>
