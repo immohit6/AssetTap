@@ -25,7 +25,7 @@ export function AccountFrame({ title, children, privateConsole = false, showPhot
         </div>
         {showPhoto && (
           <figure className="relative isolate m-0 hidden min-h-[28rem] overflow-hidden rounded-[1.8rem] bg-[#19382e] lg:block">
-            <Image src="/assettap-care-station.jpg" alt="An aged care worker scanning the QR label on a shared radio." fill sizes="(min-width: 1024px) 500px, 1px" className="object-cover object-center" />
+            <Image src="/assettap-care-station.jpg" alt="A healthcare worker scanning the QR label on a shared radio." fill sizes="(min-width: 1024px) 500px, 1px" className="object-cover object-center" />
             <figcaption className="absolute right-4 bottom-4 left-4 rounded-2xl bg-[#19382e] px-5 py-4 text-lg font-bold text-white">
               {TAGLINE}
             </figcaption>

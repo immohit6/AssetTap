@@ -10,7 +10,7 @@ export default async function Page() {
     <section className="wrap story-page" aria-labelledby="contact-title">
       <h1 className="page-title" id="contact-title">Contact us</h1>
       <p className="section-intro">
-        Tell us about your care home and the equipment your team needs to track. We can talk through how
+        Tell us about your healthcare facility and the equipment your team needs to track. We can talk through how
         AssetTap would fit into your shifts and answer questions about getting started.
       </p>
       <div className="steps contact-options">

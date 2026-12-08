@@ -17,7 +17,7 @@ export default function Page() {
         <div>
           <p className="kicker">For managers</p>
           <h1 id="managers-title" className="page-title">See what’s out and who has it.</h1>
-          <p className="section-intro">Check what’s available, overdue or awaiting a repair from one equipment board.</p>
+          <p className="section-intro">Give hospital and aged care teams one board to see what’s available, overdue or awaiting repair.</p>
           <ul className="features" role="list">
             <li><span aria-hidden="true">✓</span>Print QR labels for the equipment you already use.</li>
             <li><span aria-hidden="true">✓</span>Set when an item should be flagged as overdue.</li>

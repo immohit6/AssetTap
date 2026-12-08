@@ -5,7 +5,7 @@ import { getSiteSettings } from "@/lib/site-settings";
 import ShiftWalkthrough from "./ShiftWalkthrough";
 
 export const metadata: Metadata = {
-  title: { absolute: "AssetTap | Equipment tracking for Australian aged care" },
+  title: { absolute: "AssetTap | Equipment tracking for hospitals and aged care" },
 };
 
 export default async function Home() {
@@ -14,7 +14,7 @@ export default async function Home() {
     <>
       <section className="wrap hero" aria-labelledby="hero-title">
         <div>
-          <p className="kicker">Equipment tracking for Australian aged care</p>
+          <p className="kicker">Equipment tracking for hospitals and aged care</p>
           <h1 id="hero-title">{settings.heroHeadline}<br /><em>{settings.heroAccent}</em></h1>
           <p className="lead">{settings.heroCopy}</p>
           <div className="hero-links">
@@ -30,7 +30,7 @@ export default async function Home() {
             sizes="(max-width: 760px) 100vw, (max-width: 1332px) 50vw, 565px"
             loading="eager"
             fetchPriority="high"
-            alt="An aged-care worker holds her phone near the QR label on a two-way radio."
+            alt="A healthcare worker holds a phone near the QR label on a two-way radio."
           />
           <figcaption className="photo-caption">
             <span className="tick" aria-hidden="true">✓</span>
@@ -53,8 +53,8 @@ export default async function Home() {
       </section>
       <section className="wrap site-contact" aria-labelledby="home-contact-title">
         <div>
-          <h2 id="home-contact-title">Try AssetTap at your care home.</h2>
-          <p>Tell us what your team needs to track, compare the proposed plans and ask us about pilot access.</p>
+          <h2 id="home-contact-title">Try AssetTap at your facility.</h2>
+          <p>Tell us what your hospital or aged care team needs to track and ask us about pilot access.</p>
         </div>
         <Link className="button button-peach" href="/contact">Contact us <span className="arrow" aria-hidden="true">→</span></Link>
       </section>

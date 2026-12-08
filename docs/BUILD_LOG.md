@@ -144,3 +144,7 @@ Stripe test-mode subscriptions with server-side plan limits, custody transfers, 
 
 - Visitors can collect a fictional radio, see it at handover, return it on the sample shared tablet and replay the shift. The example runs in the browser.
 - Pricing shows the smallest listed plan with room for a visitor's equipment count, using the existing public catalogue. All plans and the monthly and annual options remain available for comparison.
+
+## Public healthcare positioning (9 Dec 2026)
+
+- The homepage, search descriptions, manager overview and pricing now identify hospitals and aged care as the equipment tracking audiences. Contact, demo and onboarding wording refers to healthcare facilities.

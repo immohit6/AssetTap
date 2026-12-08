@@ -32,7 +32,7 @@ const moments = {
     stop: 1,
     screen: "Manager Live board",
     status: "Overdue",
-    note: "At handover, the manager can see who has the radio and how long it’s been out. It’s past the care home’s eight-hour limit.",
+    note: "At handover, the manager can see who has the radio and how long it’s been out. It’s past the facility’s eight-hour limit.",
     details: [["Held by", "Sam Taylor"], ["Out since", "6:30 am · 8 h 5 min ago"]],
     action: "Return radio on tablet",
     next: "returned",
