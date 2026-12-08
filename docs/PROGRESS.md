@@ -212,3 +212,5 @@ Applied to `assettap-staging` (migration 20270106000200, via the Supabase API, c
 - 8 Dec (final programme): Stage 11 validation: route audit, 24-hour simulation, failure tests, commercial consistency, launch register, playbook, pen-test handover, final test results. Status: DEVELOPMENT PARTIALLY COMPLETE, BLOCKERS REMAIN (see FINAL_DEVELOPMENT_REPORT).
 
 - **Design, 8 Dec 2026:** Added the public shift walkthrough and refreshed the staff QR, shared-tablet, and manager Live board screens. Local Chromium verified the full fictional collection-to-return sequence and the Live board fit at 390 px. Signed-in staging audit recheck pending.
+
+- **Design, 9 Dec 2026:** Assets and History now stack rows on phones. Updated the team hand-off for a signed-in staging recheck.

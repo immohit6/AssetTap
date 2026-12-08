@@ -128,3 +128,8 @@ Stripe test-mode subscriptions with server-side plan limits, custody transfers, 
 - The public website follows a fictional radio through collection, overdue handover and return. The example is interactive and uses fixed sample information.
 - The Live board puts overdue, faulty and missing counts before the equipment list. Narrow displays stack the item, holder and due time in the same row.
 - The staff QR and tablet screens bring the equipment and next action forward. Confirmation uses the recorded time in the facility's time zone.
+
+## Assets and History on phones (9 Dec 2026)
+
+- Both pages use stacked equipment and event rows on narrow screens and retain their desktop tables. Search, filters, QR label selection and CSV links use their existing routes.
+- The pages distinguish a failed load from an empty result. The signed-in staging audit is the remaining recheck.
