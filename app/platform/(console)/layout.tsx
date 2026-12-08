@@ -19,6 +19,7 @@ export default async function ConsoleLayout({ children }: { children: React.Reac
     platformCan(me, "owner") && { href: "/platform/grants", label: "Extra access" },
     platformCan(me, "owner") && { href: "/platform/plan-changes", label: "Plan changes" },
     platformCan(me, "owner") && { href: "/platform/pilots", label: "Pilots" },
+    platformCan(me, "owner") && { href: "/platform/jobs", label: "Daily job" },
     platformCan(me, "owner") && { href: "/platform/audit", label: "Audit history" },
     platformCan(me, "owner") && { href: "/platform/admins", label: "Platform staff" },
   ].filter(Boolean) as { href: string; label: string }[];

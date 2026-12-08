@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { serverEnv } from "@/lib/env";
 import { verifyBearer } from "@/lib/job-auth";
 import { logServerError } from "@/lib/log";
+import { runSteps } from "@/lib/jobs/steps";
 import { drainOutbox } from "@/lib/notifications/drain";
 import { autoFlagMissing, dbOutbox, purgeOldNotifications, purgeOldPinAttempts, sweepAlerts, sweepHandovers, sweepJobs, sweepReservations, sweepTasks } from "@/lib/notifications/db-outbox";
 import { adminClient } from "@/lib/supabase/admin";
@@ -23,21 +24,33 @@ async function run(request: NextRequest) {
   if (!verifyBearer(request.headers.get("authorization"), env.CRON_SECRET)) return new NextResponse("Not found", { status: 404 });
   try {
     const now = new Date();
-    const { data: versionsActivated, error: versionsError } = await adminClient().rpc("plan_versions_activate_due");   // scheduled price changes whose day has come
-    if (versionsError) logServerError("plan_versions_activate_failed", versionsError);
-    const missing = await autoFlagMissing(now);   // first, so items it flags are not also reported as overdue
-    const queued = { ...(await sweepAlerts(now)), missing_flagged: missing.flagged, handovers: await sweepHandovers(now), tasks: await sweepTasks(now) };
-    const jobsRaised = await sweepJobs(now);
-    const purged = await purgeOldNotifications(now); // keeps e-mail addresses from piling up in finished queue rows
-    const purgedAttempts = await purgeOldPinAttempts(now);
-    const reservationsExpired = await sweepReservations(now);
-    const { purged: photosPurged } = await purgeEvidence(now);   // inspection photos past 12 months (unless kept)
     const sender = configuredSender();
-    if (!sender) return NextResponse.json({ ok: true, queued, jobsRaised, purged, purgedAttempts, reservationsExpired, photosPurged, versionsActivated, sent: 0, note: "No e-mail provider is connected, so nothing was sent." }, { status: 200 });
-    const result = await drainOutbox({ outbox: dbOutbox, sender, appUrl: env.APP_URL });
-    const accountNotices = await drainAccountNotices(sender, env.APP_URL, SUPPORT_EMAIL);
-    const ownerNotices = await drainOwnerNotices(sender, env.APP_URL);   // retries any plan-change e-mail that failed when sent straight away
-    return NextResponse.json({ ok: true, queued, jobsRaised, purged, purgedAttempts, reservationsExpired, photosPurged, versionsActivated, ...result, accountNotices, ownerNotices });
+    // Each step is isolated: one failing never stops the others (see lib/jobs/steps.ts). Order matters only where noted.
+    const steps = await runSteps([
+      { name: "plan_versions_activate", run: async () => { const { data, error } = await adminClient().rpc("plan_versions_activate_due"); if (error) throw error; return data; } },   // scheduled price changes whose day has come
+      { name: "auto_flag_missing", run: () => autoFlagMissing(now) },     // before the alert sweep, so flagged items are not also reported as overdue
+      { name: "sweep_alerts", run: () => sweepAlerts(now) },
+      { name: "sweep_handovers", run: () => sweepHandovers(now) },
+      { name: "sweep_tasks", run: () => sweepTasks(now) },
+      { name: "sweep_jobs", run: () => sweepJobs(now) },
+      { name: "purge_notifications", run: () => purgeOldNotifications(now) },   // keeps e-mail addresses from piling up in finished queue rows
+      { name: "purge_pin_attempts", run: () => purgeOldPinAttempts(now) },
+      { name: "sweep_reservations", run: () => sweepReservations(now) },
+      { name: "purge_evidence", run: () => purgeEvidence(now) },   // inspection photos past 12 months (unless kept)
+      ...(sender ? [
+        { name: "send_notifications", run: () => drainOutbox({ outbox: dbOutbox, sender, appUrl: env.APP_URL }) },
+        { name: "send_account_notices", run: () => drainAccountNotices(sender, env.APP_URL, SUPPORT_EMAIL) },
+        { name: "send_owner_notices", run: () => drainOwnerNotices(sender, env.APP_URL) },   // retries any plan-change e-mail that failed when sent straight away
+      ] : []),
+    ]);
+    const failed = steps.filter((x) => !x.ok);
+    for (const f of failed) logServerError("notification_job_step_failed", { message: `${f.name}: ${f.error}` });
+    const { error: recordError } = await adminClient().rpc("record_job_run", { p_job: "daily", p_ok: failed.length === 0, p_detail: steps.map((x) => ({ name: x.name, ok: x.ok, ms: x.ms, error: x.error ?? null })) });
+    if (recordError) logServerError("job_run_record_failed", recordError);
+    const value = (n: string) => steps.find((x) => x.name === n)?.value;
+    return NextResponse.json({ ok: failed.length === 0, failed: failed.map((x) => x.name), steps: steps.map((x) => ({ name: x.name, ok: x.ok, ms: x.ms })),
+      queued: { alerts: value("sweep_alerts"), missing_flagged: (value("auto_flag_missing") as { flagged?: number } | undefined)?.flagged, handovers: value("sweep_handovers"), tasks: value("sweep_tasks") },
+      sent: sender ? value("send_notifications") : 0, ...(sender ? {} : { note: "No e-mail provider is connected, so nothing was sent." }) }, { status: failed.length === 0 ? 200 : 500 });
   } catch (e) {
     logServerError("notification_job_failed", e);
     return NextResponse.json({ ok: false }, { status: 500 });

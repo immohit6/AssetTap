@@ -69,7 +69,17 @@ Opened 8 Dec 2026 on branch `dev/final-programme` (created from `dev/plan-gating
 | 3.5 | Payment failure handling | Past-due grace then block of new items; returns always work | Covered in matrix test | Done |
 | Not done | Real Stripe test-mode run, live Stripe, tax invoices (GST/Stripe Tax decision), refunds UI | Need owner decisions or Stripe test credentials | Listed for `FINAL_OWNER_ACTIONS.md` | Open |
 
-## Stage 4: notifications; Stage 5: integration; Stage 6: verification
+## Stage 4: notification engine (done 8 Dec 2026; nothing is sent to anyone)
+
+| ID | Requirement | Finding | Work done | Status |
+| --- | --- | --- | --- | --- |
+| 4.1 | Notification engine | Outbox with dedupe, retries with backoff, leases, personal preferences, owner wording already exist | No change | Done (existing) |
+| 4.2 | In-app notification centre | Did not exist | `/manage/notifications` and a header bell with unread count; each person sees only their own alerts from 30 days (same words as the email, owner wording applied, safety marked); mark all read; migration `20270110000300` (staging applied) | Done |
+| 4.3 | Email and SMS provider abstractions, disabled | Email `Sender` existed; no SMS | `lib/notifications/channels.ts`: SMS interface, both channels report "Off: no provider connected"; shown on `/platform/jobs` | Done; no provider connected, no spend |
+| 4.4 | Scheduler separation | One try/catch: any failure aborted the whole daily run | `lib/jobs/steps.ts`: each step isolated with a timeout, results recorded per run in append-only `job_runs`, visible on `/platform/jobs` with a "has not reported in 36 hours" warning; the route returns 500 when any step failed | Done |
+| Not done | Real email/SMS provider, more frequent scheduling (Vercel plan), emergency alerting | Need your approval, spend or a plan change | Listed for `FINAL_OWNER_ACTIONS.md` | Open |
+
+## Stage 5: integration; Stage 6: verification Stage 5: integration; Stage 6: verification
 
 Same table form will be filled in as each stage starts, after inspecting that area (billing: `lib/billing`, `docs/BILLING_ARCHITECTURE.md`; notifications: `lib/notifications`, outbox; integration: the website branches above). Out of scope and deferred: docking hardware, native apps, AI analytics, payroll, clinical records, medication, resident surveillance, unrestricted impersonation.
 

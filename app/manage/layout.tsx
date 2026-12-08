@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { getJobsContext, getPinStatus } from "@/lib/auth";
 import { JobNotifier } from "@/components/JobNotifier";
+import { NotificationBell } from "@/components/NotificationBell";
 import { ManageNav } from "@/components/ManageNav";
 import { logoutAction } from "../auth-actions";
 import { switchFacilityAction } from "./actions";
@@ -61,6 +62,7 @@ export default async function ManageLayout({ children }: { children: React.React
                 <button className="btn btn-secondary min-h-10">Switch</button>
               </form>
             )}
+            <Suspense fallback={null}><NotificationBell /></Suspense>
             <form action={logoutAction}><button className="btn btn-secondary min-h-10">Log out</button></form>
           </div>
         </div>
