@@ -9,6 +9,7 @@ const money = (cents: number) => format.format(cents / 100);
 
 export default function PlanComparison({ contactEmail }: { contactEmail: string }) {
   const [annual, setAnnual] = useState(false);
+  const [equipmentCount, setEquipmentCount] = useState("");
   const [catalogue, setCatalogue] = useState<PublicCatalogue | null>(null);
   const [loading, setLoading] = useState(true);
   useEffect(() => {
@@ -32,6 +33,14 @@ export default function PlanComparison({ contactEmail }: { contactEmail: string 
   );
   const interval = annual ? "annual" : "monthly";
   const test = catalogue.mode === "test";
+  const count = Number(equipmentCount);
+  const validCount = Number.isSafeInteger(count) && count > 0;
+  const smallestFit = validCount
+    ? catalogue.plans.reduce<PublicCatalogue["plans"][number] | undefined>((best, plan) => {
+      const capacity = plan.active_assets_per_facility;
+      return capacity >= count && (!best || capacity < best.active_assets_per_facility) ? plan : best;
+    }, undefined)
+    : undefined;
   return (
     <>
       <p role="status" style={{ marginTop: 24 }}>
@@ -43,13 +52,28 @@ export default function PlanComparison({ contactEmail }: { contactEmail: string 
         <button type="button" className={annual ? "button" : "button button-outline"} aria-pressed={annual} onClick={() => setAnnual(true)}>Annual</button>
       </div>
       <p role="status" style={{ marginTop: 12 }}>{annual ? "Annual billing selected. Monthly equivalents are rounded; the full yearly amount is billed." : "Monthly billing selected."} Prices in AUD {catalogue.tax === "exclusive" ? "excluding GST" : "including GST"}.</p>
+      <div className="plan-fit">
+        <div>
+          <label htmlFor="equipment-count">How many items do you share at one facility?</label>
+          <input id="equipment-count" type="number" min="1" step="1" inputMode="numeric" placeholder="e.g. 30"
+            value={equipmentCount} onChange={event => setEquipmentCount(event.target.value)}
+            aria-invalid={equipmentCount !== "" && !validCount ? true : undefined} aria-describedby="plan-fit-result" />
+        </div>
+        <p id="plan-fit-result" aria-live="polite" aria-atomic="true">
+          {!equipmentCount ? "Enter a count to find the smallest listed plan with room for your equipment."
+            : !validCount ? "Enter a whole number of items, starting at 1."
+            : smallestFit ? <><strong>{smallestFit.name}</strong> is the smallest listed plan that fits {count.toLocaleString("en-AU")} {count === 1 ? "item" : "items"} at one facility. Compare the features below.</>
+            : <>That’s more than the listed plans cover at one facility. <Link href="/contact#multi-site">Ask us about a quote</Link>.</>}
+        </p>
+      </div>
       <div className="price-options" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 245px), 1fr))", maxWidth: "none" }}>
         {catalogue.plans.map(plan => {
           const subject = encodeURIComponent(`AssetTap enquiry — ${plan.name} — ${interval}`);
           const savings = plan.monthly_cents * 12 - plan.annual_cents;
           return (
-            <article className={plan.key === "professional" ? "price-card price-card-annual" : "price-card"} key={plan.key} style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+            <article className={`price-card ${plan.key === "professional" ? "price-card-annual" : ""} ${plan.key === smallestFit?.key ? "price-card-fit" : ""}`} key={plan.key} style={{ display: "flex", flexDirection: "column", gap: 10 }}>
               <h2>{plan.name}</h2>
+              {plan.key === smallestFit?.key && <p className="plan-fit-label">Fits your equipment count</p>}
               <p className="price"><strong>{money(annual ? plan.annual_cents / 12 : plan.monthly_cents)}</strong> per facility / month{annual ? " (equivalent)" : ""}</p>
               <p>{annual ? `${money(plan.annual_cents)} billed yearly${savings > 0 ? ` · save ${money(savings)}` : ""}` : `${money(plan.monthly_cents)} billed monthly`}</p>
               <p><b>Up to {plan.active_assets_per_facility} active assets per facility</b></p>

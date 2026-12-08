@@ -19,7 +19,7 @@ export default async function Home() {
           <p className="lead">{settings.heroCopy}</p>
           <div className="hero-links">
             <Link className="button" href="/contact">Contact us <span className="arrow" aria-hidden="true">→</span></Link>
-            <Link className="text-link" href="#shift-example">See a shift in action</Link>
+            <Link className="text-link" href="#shift-example">Try a sample shift</Link>
           </div>
         </div>
         <figure className="photo">

@@ -139,3 +139,8 @@ Stripe test-mode subscriptions with server-side plan limits, custody transfers, 
 - Unified the public, account, staff, manager and platform areas with a shared wordmark, lighter workspace surfaces, and consistent form and heading styles. The public navigation opens from a compact menu on phones.
 - Applied the staff frame to inspections, tasks and tablet setup. Added loading views for staff and platform routes and a retry view for the console.
 - Stacked wider reports, inspection history, admin records and platform lists into labelled rows on narrow screens. Existing queries, permissions, forms and links are retained.
+
+## Public website interactions (9 Dec 2026)
+
+- Visitors can collect a fictional radio, see it at handover, return it on the sample shared tablet and replay the shift. The example runs in the browser.
+- Pricing shows the smallest listed plan with room for a visitor's equipment count, using the existing public catalogue. All plans and the monthly and annual options remain available for comparison.

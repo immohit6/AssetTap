@@ -216,3 +216,5 @@ Applied to `assettap-staging` (migration 20270106000200, via the Supabase API, c
 - **Design, 9 Dec 2026:** Assets and History now stack rows on phones. Updated the team hand-off for a signed-in staging recheck.
 
 - **Design, 9 Dec 2026:** Shared visual system across public pages, sign-in, staff tools, manager tabs and the platform console. Wider report and console tables now stack on phones. Signed-in staging audit pending.
+
+- **Design, 9 Dec 2026:** Made the homepage shift walkthrough playable and added equipment-count guidance to public pricing.
