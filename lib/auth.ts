@@ -90,7 +90,7 @@ export function friendlyDbError(message: string | undefined): string {
   if (/Not authorised/i.test(message)) return "You don't have access to that.";
   if (/subscription is not active/i.test(message)) return "Your AssetTap subscription is not active. Please complete your payment to access your account.";
   const known = [
-    /not marked faulty/i, /plan allows up to/i, /subscription has ended/i, /last payment has not gone through/i, /organisation is suspended/i, /already retired/i, /not checked out/i, /Retired items cannot/i, /already belong/i, /time zone/i,
+    /not marked faulty/i, /plan allows up to/i, /subscription has ended/i, /last payment has not gone through/i, /organisation is suspended/i, /already retired/i, /sign-ups are paused/i, /not checked out/i, /Retired items cannot/i, /already belong/i, /time zone/i,
   ];
   return known.some((r) => r.test(message)) ? message : "Something went wrong. Please try again.";
 }

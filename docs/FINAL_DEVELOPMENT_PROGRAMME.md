@@ -113,7 +113,7 @@ Same table form will be filled in as each stage starts, after inspecting that ar
 
 ## Extension registered 8 Dec 2026: Stages 7 to 9 (execute after Stage 6, sequentially)
 
-Owner instruction: append at the next safe checkpoint, do not interrupt Stages 1 to 6, reuse what exists, keep every earlier rule (production protection, additive migrations, staging only, no spending, no live services). Status: **Stage 7 done 8 Dec 2026** (see `docs/CYBERSECURITY_REPORT.md`; no critical or high finding open from what was tested; independent pen test requirements documented); **Stage 8 done 8 Dec 2026** (see `docs/PERFORMANCE_REPORT.md`; lab numbers only; p95 < 1 s holds to 500 simultaneous users, not at 1,000 in an instant burst; 0 duplicate allocations and 0% failures at every level); Stages 9 and 10 not started.
+Owner instruction: append at the next safe checkpoint, do not interrupt Stages 1 to 6, reuse what exists, keep every earlier rule (production protection, additive migrations, staging only, no spending, no live services). Status: **Stage 7 done 8 Dec 2026** (see `docs/CYBERSECURITY_REPORT.md`; no critical or high finding open from what was tested; independent pen test requirements documented); **Stage 8 done 8 Dec 2026** (see `docs/PERFORMANCE_REPORT.md`; lab numbers only; p95 < 1 s holds to 500 simultaneous users, not at 1,000 in an instant burst; 0 duplicate allocations and 0% failures at every level); **Stage 9 done 8 Dec 2026** (System health and Emergency pages, migration 20270110000400 applied to staging only, restore rehearsal passed locally, RPO 1 h NOT met without paid point-in-time recovery; see `docs/DISASTER_RECOVERY_PLAN.md`); Stage 10 not started.
 
 | Stage | Scope (from the owner's brief) | Reuse first | Acceptance (owner's words) | Spending or approval needed |
 | --- | --- | --- | --- | --- |
@@ -172,3 +172,23 @@ If a session ends: check out `dev/final-programme`, read this file, continue at 
 
 ## Stage 2 checkpoint (8 Dec 2026)
 Migration `20270110000100_owner_control.sql` applied to staging (privileges checked: new functions not callable by anonymous or service roles, new tables deny-all with RLS). A stray empty history entry named `owner_control` (a placeholder `select 1`, my mistake) exists on staging before the real entry `owner_control_real`; harmless, listed for the history-drift note. Real-Postgres suite 1456 passed / 0 skipped; e2e 128 passed / 4 skipped; build, lint, typecheck, migration-lint clean. Not verified: signed-in operator pages in a browser (no staging operator login in this session).
+
+## Extension registered 8 Dec 2026: Stage 11 (product excellence and real-world validation), execute after Stage 10
+
+Owner instruction: the final engineering quality gate before production activation. No new business functionality; find and fix defects, simplify existing workflows, validate reliability, establish release readiness. Reuse Stage 1 to 10 evidence and tests. Every earlier rule stays (production protection, additive migrations, staging only, no spending, no live services, no fabricated results). Mocked payment or e-mail is never reported as live verification; emulated devices are never reported as physical-device tests; automated timings are never reported as human usability.
+
+| Part | Scope | Status |
+| --- | --- | --- |
+| 11.1 | Route-by-route audit register (every page, control, link, permission, placeholder, outdated claim) | Not started |
+| 11.2 | Aged-care simulation: 120-bed fictional facility, 85 staff, 5 managers, 100 items, three shifts, a second isolated organisation, one 24-hour cycle with controlled timestamps | Not started |
+| 11.3 | Failure and recovery tests (races, duplicates, interruptions, expiry, revoked access, webhooks, downgrades, suspension, emergency controls, cross-organisation attempts) | Not started |
+| 11.4 | End-to-end role journeys: platform owner, facility manager, staff, new customer (mocked where external) | Not started |
+| 11.5 | Chromium, Firefox, WebKit, mobile/tablet emulation, keyboard, slow network; separate owner-run physical device checklist | Not started |
+| 11.6 | Interaction counts, human usability test plan and scorecard (results pending real participants) | Not started |
+| 11.7 | Commercial consistency (site, catalogue, plan builder, checkout, limits, entitlements, GST, fees) and customer onboarding guide | Not started |
+| 11.8 | Professional finishing audit (Australian English, dates, time zones, cross-midnight, terminology, e-mails, PDF/CSV, empty/loading/error states) | Not started |
+| 11.9 | Final integrated engineering and security review; independent pen test handover package (not marked done without independent evidence) | Not started |
+| 11.10 | One consolidated launch register (requirement, reason, status, owner, provider, one-off and recurring cost as confirmed or estimate, dependencies, verification, blocks demo/pilot/commercial) | Not started |
+| 11.11 | Ordered production activation playbook (19 steps) | Not started |
+
+Deliverables: `FINAL_DEVELOPMENT_REPORT`, `FINAL_FEATURE_MATRIX`, `REAL_WORLD_VALIDATION_REPORT`, `FINAL_TEST_RESULTS`, `PHYSICAL_DEVICE_TEST_CHECKLIST`, `HUMAN_USABILITY_TEST_PLAN`, `FINAL_OWNER_ACTIONS`, `PRODUCTION_ACTIVATION_PLAYBOOK`, `RELEASE_CANDIDATE_CHECKLIST`, `CUSTOMER_ONBOARDING_GUIDE`, `OWNER_OPERATING_GUIDE` (all in `docs/`). Final readiness is reported in five separate classes (engineering complete, demonstration ready, hosted staging verified, controlled pilot ready, commercial production ready), never as one percentage. After Stage 11: development freeze; only verified defects, security issues, failed acceptance criteria or approved launch blockers; next milestone is Production Activation and Controlled Customer Pilot.

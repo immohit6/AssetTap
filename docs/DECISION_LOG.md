@@ -419,3 +419,6 @@ The in-app centre shows each person's own queued alerts rather than a second sto
 
 ## D-082 (8 Dec 2026): Redirect targets in one helper
 The two copies of the post-sign-in redirect pattern are replaced by `lib/safe-next.ts` so the rule exists once and is tested against crafted values. No behaviour change for valid targets.
+
+## D-083 Emergency controls fail open and never touch returns (8 Dec 2026)
+Three switches live in `system_controls` (maintenance, pause sign-ups, optional features off) plus revoke-manager-sessions. Owner role, fresh authenticator code and reason are required, and each change is audited and kept in an append-only list. The proxy reads the status with the server key, caches it for 10 s, and treats an unreachable database as "normal running" so a database fault cannot lock everyone out. Staff scan, collect and return routes are not behind the proxy matcher and core features ignore the optional-features switch. Monitoring that needs an outside service (uptime, errors, e-mail, backups, Stripe) is shown as "Not configured" rather than guessed. RPO 1 h needs paid point-in-time recovery: left as an owner decision.
