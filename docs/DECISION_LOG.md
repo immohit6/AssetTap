@@ -425,3 +425,6 @@ Three switches live in `system_controls` (maintenance, pause sign-ups, optional 
 
 ## D-084 Grouped manager menu from one tested function (8 Dec 2026)
 The flat 20-link manager bar became seven groups built by `lib/manage-nav.ts`, so permission filtering and "no link lost" are unit-tested. Large screens get a side column, small screens a Menu button (`<details>`, no script). No pixel-snapshot baselines were added because they differ across machines; structural checks at six widths are used instead.
+
+## D-085 Development freeze after Stage 11 (8 Dec 2026)
+No further features. Only verified defects, security issues, failed acceptance criteria or approved launch blockers. Next milestone: production activation and controlled pilot, owner-led per `docs/PRODUCTION_ACTIVATION_PLAYBOOK.md`. Firefox and WebKit are opt-in in the Playwright config because the build sandbox cannot download them.
