@@ -12,14 +12,14 @@ const hoursText = (min: number) => (min >= 120 ? `${Math.floor(min / 60)} hours`
 /** Wording the owner has chosen for a kind (subject and opening text, with {asset} {facility} {when} {duration}). */
 export type Overrides = Partial<Record<string, { subject: string; intro: string }>>;
 /** The kinds whose wording the owner can change, and the placeholders every one of them understands. */
-export const EDITABLE_KINDS = ["overdue_manager", "overdue_owner", "fault", "maintenance_due", "missing_auto"] as const;
-export const PLACEHOLDERS = ["asset", "facility", "when", "duration"] as const;
+export const EDITABLE_KINDS = ["overdue_manager", "overdue_owner", "fault", "maintenance_due", "missing_auto", "task_reminder", "task_missed", "task_escalation", "asset_quarantined", "warranty_expiry"] as const;
+export const PLACEHOLDERS = ["asset", "facility", "when", "duration", "task"] as const;
 
 /**
  * An e-mail built from the owner's wording. The facts (item, place, time, how long) come from the system and are cleaned; the single link and the
  * footer are always added here, so no template can drop them or send people somewhere else. An unknown {word} is left out rather than shown.
  */
-function renderOverride(n: QueuedNotification, appUrl: string, ov: { subject: string; intro: string }): Message {
+export function renderOverride(n: QueuedNotification, appUrl: string, ov: { subject: string; intro: string }): Message {
   const p = n.payload;
   const tz = clean(p.timezone, 60) || "UTC";
   const minutes = Number(p.minutes_overdue ?? 0);
@@ -27,11 +27,16 @@ function renderOverride(n: QueuedNotification, appUrl: string, ov: { subject: st
   const values: Record<string, string> = {
     asset: clean(p.asset_name, 120) || "An item",
     facility: clean(p.facility_name, 120) || "your facility",
-    when: when(n.kind === "fault" ? p.reported_at : p.due_at, tz),
-    duration: n.kind === "missing_auto" ? `${days} ${days === 1 ? "day" : "days"}` : hoursText(minutes),
+    when: n.kind === "warranty_expiry" ? (clean(p.expires_on, 10) || "soon") : when(n.kind === "fault" ? p.reported_at : n.kind === "asset_quarantined" ? p.placed_at : p.due_at, tz),
+    duration: n.kind === "missing_auto" ? `${days} ${days === 1 ? "day" : "days"}`
+      : n.kind === "warranty_expiry" ? (() => { const d = Math.max(0, Math.floor(Number(p.days_left ?? 0))); return d === 0 ? "today" : `${d} ${d === 1 ? "day" : "days"}`; })()
+      : hoursText(minutes),
+    task: clean(p.task_title, 80) || "A task",
   };
   const fill = (t: string) => t.replace(/\{([a-z]+)\}/g, (_m, k: string) => values[k] ?? "");
-  const link = n.kind === "maintenance_due" ? `${appUrl}/manage/maintenance`
+  const link = n.kind === "maintenance_due" || n.kind === "warranty_expiry" ? `${appUrl}/manage/maintenance`
+    : n.kind === "task_reminder" || n.kind === "task_missed" || n.kind === "task_escalation" ? `${appUrl}/manage/tasks`
+    : n.kind === "asset_quarantined" ? `${appUrl}/manage/quarantine`
     : typeof p.asset_id === "string" && /^[0-9a-f-]{36}$/.test(p.asset_id) ? `${appUrl}/manage/assets/${p.asset_id}` : `${appUrl}/manage`;
   const footer = "\n\nYou get this because you manage equipment at this facility. To stop these emails, change your alert settings under Settings in AssetTap.";
   return { to: n.recipient_email, subject: clean(fill(ov.subject), 150), text: `${fill(ov.intro).replace(/\u0000/g, "").slice(0, 700)}\n\nSee it here: ${link}${footer}` };

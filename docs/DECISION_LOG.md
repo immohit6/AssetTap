@@ -399,3 +399,7 @@ The plan-change preview and the recorded change history now price the "from" sid
 - **Safety quarantines ignore personal choices** (mandatory); major ones follow the quarantine switch. Behaviour change worth knowing: automatic "missing" alerts used the "overdue" switch and now have their own, so someone who had switched overdue off will now receive missing alerts until they switch that off too.
 - Warranty reminder: 30 days ahead, fixed (not yet configurable per facility), once per item, date and person, retired items skipped. A warranty ending never changes an item's status.
 - Inspection deadlines and maintenance deadlines share one switch (they are the same plan records).
+
+## D-077 (8 Dec 2026): ten editable alert e-mails with a no-send preview (migration 20270109000200)
+- The platform owner can now also change the wording of the task reminder, missed task, task escalation, quarantine and warranty e-mails. One new approved placeholder: `{task}`. Rules unchanged: no typed links or e-mail addresses, one real link and the footer always added by AssetTap, every change needs a fresh authenticator code and a reason and is recorded.
+- "Preview without saving" renders the wording with invented example facts through the same code that builds real e-mails. It saves nothing and sends nothing. The preview's rules are a TypeScript copy of the database rules and a test keeps the two in step; the database stays the authority.
