@@ -5,6 +5,8 @@ import { AutoRefresh } from "@/components/AutoRefresh";
 import { Flash } from "@/components/Flash";
 import { StatusBadge, STATUS_LABELS } from "@/components/StatusBadge";
 import { SubmitButton } from "@/components/SubmitButton";
+import { Alert, Card, EmptyState, LinkButton } from "@/components/ui";
+import { TONE_ALERT } from "@/components/ui/tones";
 import { getManagerContext } from "@/lib/auth";
 import { formatDuration } from "@/lib/time";
 import { boardStatuses } from "@/lib/validators";
@@ -18,10 +20,18 @@ interface Row {
   holder_name: string | null; checked_out_at: string | null; checked_out_local: string | null; due_local: string | null;
 }
 
+const ATTENTION = [
+  { status: "overdue", tone: "danger" },
+  { status: "faulty", tone: "warning" },
+  { status: "missing", tone: "danger" },
+] as const;
+
+const STANDARD_FILTERS = [null, "available", "checked_out", "retired"] as const;
+
 export default async function Board({ searchParams }: { searchParams: Promise<{ status?: string; ok?: string; error?: string }> }) {
   const sp = await searchParams;
   const { supabase, facility, can, orgId } = await getManagerContext();
-  const [{ data }, { data: onboarding }, { count: heldCount }] = await Promise.all([
+  const [{ data, error }, { data: onboarding }, { count: heldCount }] = await Promise.all([
     supabase
       .from("asset_board")
       .select("id, name, category, short_code, status, display_status, holder_name, checked_out_at, checked_out_local, due_local")
@@ -31,7 +41,7 @@ export default async function Board({ searchParams }: { searchParams: Promise<{ 
     supabase.from("asset_holds").select("id", { count: "exact", head: true }).eq("facility_id", facility.id).eq("status", "open"),
   ]);
   const ob = onboarding as { done: number; total: number; welcome_seen: boolean; completed: boolean } | null;
-  if (ob && !ob.welcome_seen) redirect("/manage/welcome"); // first visit after payment: the welcome page
+  if (ob && !ob.welcome_seen) redirect("/manage/welcome");
   const rows = (data ?? []) as Row[];
   const filter = boardStatuses.find((s) => s === sp.status);
   const shown = filter ? rows.filter((r) => r.display_status === filter) : rows;
@@ -40,87 +50,180 @@ export default async function Board({ searchParams }: { searchParams: Promise<{ 
   return (
     <>
       <AutoRefresh />
-      <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
+      <header className="mb-5 flex flex-wrap items-end justify-between gap-4 rounded-xl bg-brand-900 p-5 text-white sm:p-6">
         <div>
-          <h1 className="text-2xl font-bold">Live board</h1>
-          <p className="text-slate-600">Overdue means past the item&apos;s due time (set when it was collected; change the rules under Settings). Times are in {facility.timezone}.</p>
+          <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Live board</h1>
+          <p className="mt-2 max-w-md text-brand-50">See who has each item and when it&apos;s due back. Check overdue, faulty or missing equipment before handover.</p>
         </div>
-        {rows.length > 0 && can("view") && <Link href="/manage/labels?all=1" className="btn btn-secondary min-h-10">Print QR labels for all equipment</Link>}
-      </div>
+        {can("view") && (
+          <Link href="/manage/handover" className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-brand-100/40 px-4 py-2 font-semibold text-white hover:bg-white/10 focus-visible:outline-white!">
+            Shift handover <span aria-hidden="true" className="size-2 -rotate-45 border-r-2 border-b-2" />
+          </Link>
+        )}
+      </header>
       <Flash ok={sp.ok} error={sp.error} />
+
       {ob && !ob.completed && (
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-brand-200 bg-brand-50 p-3">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-brand-100 bg-brand-50 p-3">
           <p className="font-medium text-brand-900">Setting up: {ob.done} of {ob.total} steps done.</p>
-          <Link href="/manage/welcome#checklist" className="btn btn-secondary min-h-10">Continue setup</Link>
+          <LinkButton href="/manage/welcome#checklist">Continue setup</LinkButton>
         </div>
       )}
 
       {(heldCount ?? 0) > 0 && (
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300 bg-amber-50 p-3">
-          <p className="font-medium">{heldCount} {heldCount === 1 ? "item is" : "items are"} in quarantine and cannot be collected.</p>
-          <Link href="/manage/quarantine" className="btn btn-secondary min-h-10">Open quarantine</Link>
-        </div>
+        <Alert tone="warning" className="mb-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p>{heldCount} {heldCount === 1 ? "item is" : "items are"} in quarantine and cannot be collected.</p>
+            <LinkButton href="/manage/quarantine">Open quarantine</LinkButton>
+          </div>
+        </Alert>
       )}
 
-      <nav aria-label="Filter by status" className="mb-4 flex flex-wrap gap-2">
-        <Link href="/manage" aria-current={!filter ? "page" : undefined} className={`btn min-h-10 ${!filter ? "btn-primary" : "btn-secondary"}`}>All ({rows.length})</Link>
-        {boardStatuses.map((s) => (
-          <Link key={s} href={`/manage?status=${s}`} aria-current={filter === s ? "page" : undefined} className={`btn min-h-10 ${filter === s ? "btn-primary" : "btn-secondary"}`}>
-            {STATUS_LABELS[s]} ({count(s)})
-          </Link>
-        ))}
-      </nav>
-
-      {rows.length === 0 ? (
-        <div className="card">
-          <h2 className="text-lg font-semibold">Setting up this facility</h2>
-          <p className="mt-1 text-slate-700">Work down this list. Each step opens the right page.</p>
-          <ol className="mt-3 list-decimal space-y-2 pl-5">
-            <li><Link className="underline" href="/manage/settings">Check the rules</Link> (how long equipment may be out, shift times).</li>
-            <li><Link className="underline" href="/manage/assets/import">Import your equipment from a spreadsheet</Link>, or <Link className="underline" href="/manage/assets">add items one by one</Link>.</li>
-            <li><strong>Print the QR labels</strong> for everything you added, then stick one on each item. The import screen and the equipment list both have a print button.</li>
-            <li><Link className="underline" href="/manage/staff">Add your staff</Link> and give each person a setup code.</li>
-            <li>Optional: <Link className="underline" href="/manage/kiosks">set up a shared ward tablet</Link>.</li>
-          </ol>
-          <Link href="/manage/assets/import" className="btn btn-primary mt-4">Start with the equipment</Link>
-        </div>
-      ) : shown.length === 0 ? (
-        <p className="card text-slate-700">Nothing is {STATUS_LABELS[filter ?? ""]?.toLowerCase()} right now.</p>
+      {error ? (
+        <Alert tone="danger" title="Equipment couldn’t be loaded">Refresh the page to try again.</Alert>
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
-          <table className="w-full min-w-[40rem] text-left">
-            <caption className="sr-only">Equipment status</caption>
-            <thead className="bg-slate-100 text-sm text-slate-700">
-              <tr><th scope="col" className="p-3">Item</th><th scope="col" className="p-3">Status</th><th scope="col" className="p-3">Held by</th><th scope="col" className="p-3">Out since</th><th scope="col" className="p-3">Due back</th><th scope="col" className="p-3"><span className="sr-only">Actions</span></th></tr>
-            </thead>
-            <tbody className="divide-y divide-slate-200">
-              {shown.map((r) => (
-                <tr key={r.id}>
-                  <th scope="row" className="p-3 font-semibold"><Link className="underline" href={`/manage/assets/${r.id}`}>{r.name}</Link><span className="block text-sm font-normal text-slate-600">{r.short_code}{r.category ? ` · ${r.category}` : ""}</span></th>
-                  <td className="p-3"><StatusBadge status={r.display_status} /></td>
-                  <td className="p-3">{r.holder_name ?? "–"}</td>
-                  <td className="p-3">{r.checked_out_at ? <>{r.checked_out_local}<span className="block text-sm text-slate-600">{formatDuration(r.checked_out_at)} ago</span></> : "–"}</td>
-                  <td className="p-3">{r.status === "checked_out" && r.due_local ? r.due_local : "–"}</td>
-                  <td className="p-3">
-                    {can("manage_assets") && r.status === "checked_out" && (
-                      <form action={manageAssetAction}>
-                        <input type="hidden" name="assetId" value={r.id} /><input type="hidden" name="action" value="force_return" /><input type="hidden" name="returnTo" value="/manage" />
-                        <SubmitButton className="btn btn-secondary min-h-10" pendingText="…">Mark returned</SubmitButton>
-                      </form>
-                    )}
-                    {can("manage_assets") && r.status === "faulty" && (
-                      <form action={manageAssetAction}>
-                        <input type="hidden" name="assetId" value={r.id} /><input type="hidden" name="action" value="resolve_fault" /><input type="hidden" name="returnTo" value="/manage" />
-                        <SubmitButton className="btn btn-secondary min-h-10" pendingText="…">Fault resolved</SubmitButton>
-                      </form>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <>
+          <nav aria-label="Filter by status" className="mb-5 space-y-3">
+            <p className="font-semibold text-slate-900">Needs attention</p>
+            <div className="grid grid-cols-3 gap-2 sm:gap-3">
+              {ATTENTION.map(({ status, tone }) => {
+                const total = count(status);
+                return (
+                  <Link
+                    key={status}
+                    href={`/manage?status=${status}`}
+                    aria-current={filter === status ? "page" : undefined}
+                    className={`flex min-h-19 flex-col justify-between gap-1 rounded-xl border px-2.5 py-2.5 transition-colors hover:shadow-sm sm:min-h-22 sm:px-4 sm:py-3 ${total > 0 ? TONE_ALERT[tone] : "border-slate-200 bg-white text-slate-900"} ${filter === status ? "ring-2 ring-brand-600" : ""}`}
+                  >
+                    <span className={`text-sm font-semibold ${filter === status ? "underline underline-offset-4" : ""}`}>{STATUS_LABELS[status]}</span>
+                    <span className="text-3xl leading-none font-bold tracking-tight tabular-nums">{total}</span>
+                  </Link>
+                );
+              })}
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {STANDARD_FILTERS.map((status) => {
+                const active = (filter ?? null) === status;
+                return (
+                  <Link
+                    key={status ?? "all"}
+                    href={status ? `/manage?status=${status}` : "/manage"}
+                    aria-current={active ? "page" : undefined}
+                    className={`inline-flex min-h-11 items-center gap-1.5 rounded-lg border px-3 py-2 text-sm font-semibold transition-colors ${active ? "border-brand-600 bg-brand-50 text-brand-900 underline underline-offset-4" : "border-slate-200 bg-white text-slate-800 hover:bg-slate-100"}`}
+                  >
+                    {status ? STATUS_LABELS[status] : "All equipment"}
+                    <span className="tabular-nums">({status ? count(status) : rows.length})</span>
+                  </Link>
+                );
+              })}
+            </div>
+          </nav>
+
+          <section aria-labelledby="equipment-heading">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+              <div>
+                <h2 id="equipment-heading" className="text-xl font-bold tracking-tight text-slate-900">
+                  {filter ? `${STATUS_LABELS[filter]} equipment` : "Equipment"}
+                </h2>
+                <p className="mt-1 text-sm text-slate-700">Local times in {facility.timezone.replaceAll("_", " ")}.</p>
+              </div>
+              {rows.length > 0 && can("view") && <LinkButton href="/manage/labels?all=1">Print QR labels for all equipment</LinkButton>}
+            </div>
+            {rows.length === 0 ? (
+              <Card title="Setting up this facility">
+                <p className="mt-1 text-slate-700">Work down this list. Each step opens the right page.</p>
+                <ol className="mt-3 list-decimal space-y-2 pl-5">
+                  <li><Link className="underline" href="/manage/settings">Check the rules</Link> (how long equipment may be out, shift times).</li>
+                  <li><Link className="underline" href="/manage/assets/import">Import your equipment from a spreadsheet</Link>, or <Link className="underline" href="/manage/assets">add items one by one</Link>.</li>
+                  <li><strong>Print the QR labels</strong> for everything you added, then stick one on each item. The import screen and the equipment list both have a print button.</li>
+                  <li><Link className="underline" href="/manage/staff">Add your staff</Link> and give each person a setup code.</li>
+                  <li>Optional: <Link className="underline" href="/manage/kiosks">set up a shared ward tablet</Link>.</li>
+                </ol>
+                <LinkButton href="/manage/assets/import" variant="primary" className="mt-4">Start with the equipment</LinkButton>
+              </Card>
+            ) : shown.length === 0 ? (
+              <EmptyState
+                title={`No ${STATUS_LABELS[filter ?? ""]?.toLowerCase()} equipment right now`}
+                action={<LinkButton href="/manage">Show all equipment</LinkButton>}
+              />
+            ) : (
+              <EquipmentTable rows={shown} canManage={can("manage_assets")} />
+            )}
+          </section>
+        </>
       )}
     </>
+  );
+}
+
+function EquipmentTable({ rows, canManage }: { rows: Row[]; canManage: boolean }) {
+  return (
+    <div className="xl:rounded-xl xl:border xl:border-slate-200 xl:bg-white xl:shadow-sm">
+      <table role="table" className="block w-full text-left xl:table">
+        <caption className="sr-only">Equipment status</caption>
+        <thead role="rowgroup" className="sr-only text-sm text-slate-700 xl:not-sr-only xl:table-header-group">
+          <tr role="row" className="bg-slate-50">
+            <th role="columnheader" scope="col" className="w-[24%] rounded-tl-xl px-3 py-3 font-semibold">Item</th>
+            <th role="columnheader" scope="col" className="px-3 py-3 font-semibold">Status</th>
+            <th role="columnheader" scope="col" className="px-3 py-3 font-semibold">Held by</th>
+            <th role="columnheader" scope="col" className="px-3 py-3 font-semibold">Out since</th>
+            <th role="columnheader" scope="col" className={`px-3 py-3 font-semibold ${canManage ? "" : "rounded-tr-xl"}`}>Due back</th>
+            {canManage && <th role="columnheader" scope="col" className="rounded-tr-xl px-3 py-3"><span className="sr-only">Actions</span></th>}
+          </tr>
+        </thead>
+        <tbody role="rowgroup" className="grid gap-3 xl:table-row-group">
+          {rows.map((r) => (
+            <tr key={r.id} role="row" className="grid grid-cols-2 items-start gap-3 rounded-xl border border-slate-200 bg-white px-3.5 py-3 shadow-sm xl:table-row xl:border-x-0 xl:border-b-0 xl:bg-transparent xl:align-middle xl:shadow-none xl:hover:bg-slate-50">
+              <th role="rowheader" scope="row" className="min-w-0 text-left wrap-anywhere xl:px-3 xl:py-3">
+                <Link className="font-semibold text-brand-900 underline decoration-brand-600/40 underline-offset-4 hover:decoration-brand-700" href={`/manage/assets/${r.id}`}>{r.name}</Link>
+                <span className="mt-0.5 block text-sm font-normal text-slate-700">{r.short_code}{r.category ? ` · ${r.category}` : ""}</span>
+              </th>
+              <td role="cell" className="min-w-0 text-right break-words xl:px-3 xl:py-3 xl:text-left">
+                <StatusBadge status={r.display_status} />
+              </td>
+              <td role="cell" className="min-w-0 border-t border-slate-100 pt-2 text-sm wrap-anywhere xl:border-0 xl:px-3 xl:py-3">
+                <span aria-hidden="true" className="mb-0.5 block font-medium text-slate-700 xl:hidden">Held by</span>
+                {r.holder_name ?? "–"}
+              </td>
+              <td role="cell" className="min-w-0 border-t border-slate-100 pt-2 text-sm wrap-anywhere xl:border-0 xl:px-3 xl:py-3">
+                <span aria-hidden="true" className="mb-0.5 block font-medium text-slate-700 xl:hidden">Out since</span>
+                {r.checked_out_at ? <>{r.checked_out_local}<span className="block text-slate-700">{formatDuration(r.checked_out_at)} ago</span></> : "–"}
+              </td>
+              <td role="cell" className="min-w-0 text-sm wrap-anywhere xl:px-3 xl:py-3">
+                <span aria-hidden="true" className="mb-0.5 block font-medium text-slate-700 xl:hidden">Due back</span>
+                {r.status === "checked_out" && r.due_local ? (
+                  <span className={r.display_status === "overdue" ? "font-semibold" : ""}>{r.due_local}</span>
+                ) : "–"}
+              </td>
+              {canManage && (
+                <td role="cell" className="col-span-2 max-xl:empty:hidden xl:px-3 xl:py-3 xl:text-right">
+                  {r.status === "checked_out" && (
+                    <RowAction assetId={r.id} action="force_return" label="Mark returned" pendingText="Returning…" />
+                  )}
+                  {r.status === "faulty" && (
+                    <RowAction assetId={r.id} action="resolve_fault" label="Fault resolved" pendingText="Saving…" />
+                  )}
+                </td>
+              )}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function RowAction({ assetId, action, label, pendingText }: {
+  assetId: string; action: "force_return" | "resolve_fault"; label: string; pendingText: string;
+}) {
+  return (
+    <form action={manageAssetAction}>
+      <input type="hidden" name="assetId" value={assetId} />
+      <input type="hidden" name="action" value={action} />
+      <input type="hidden" name="returnTo" value="/manage" />
+      <SubmitButton className="btn btn-secondary w-full text-sm! xl:w-auto" pendingText={pendingText}>
+        {label}
+      </SubmitButton>
+    </form>
   );
 }

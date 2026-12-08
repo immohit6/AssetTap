@@ -6,7 +6,7 @@ One place for "I need something from the other side". Add a line, say who has it
 
 | Status | Page | Problem | Found by |
 | --- | --- | --- | --- |
-| Open | `/manage` (Live board) | Scrolls sideways on a phone (390 px): 146 px too wide | Signed-in audit, 8 Dec 2026 |
+| Ready for staging recheck | `/manage` (Live board) | Equipment rows now stack on narrow screens. Chromium verified no overflow at 390 px using fictional data. | Signed-in audit, 8 Dec 2026 |
 | Open | `/manage/assets` | Scrolls sideways on a phone: 159 px too wide | Signed-in audit, 8 Dec 2026 |
 | Open | `/manage/history` | Scrolls sideways on a phone: 229 px too wide | Signed-in audit, 8 Dec 2026 |
 
