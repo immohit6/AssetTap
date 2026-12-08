@@ -9,7 +9,7 @@ const STEPS = [
   ["Add your equipment", "On the Assets page, add each phone, radio, key or tablet with a name and category."],
   ["Generate QR labels", "On the Labels page, print a QR label for each item and stick it somewhere easy to scan."],
   ["Configure allocation rules", "On the Equipment allocation page, choose which roles may take which equipment, and which phones belong to particular people."],
-  ["Set up a kiosk tablet or docking station (if you use one)", "Optional. On the Tablets page, create a tablet link and open it on a shared tablet so staff can collect and return in one place."],
+  ["Set up a shared kiosk tablet (optional)", "Optional. On the Tablets page, create a tablet link and open it on a shared tablet so staff can collect and return in one place."],
   ["Begin tracking", "Ask a staff member to scan a label and collect an item. It appears on the live board straight away."],
 ] as const;
 

@@ -2,12 +2,25 @@ import { expect, test } from "@playwright/test";
 import { expectNoA11yViolations } from "./support";
 
 for (const [path, label] of [["/", "landing page"], ["/login", "login"], ["/signup", "sign up"], ["/privacy", "privacy"], ["/terms", "terms"],
-  ["/forgot-password", "forgot password"], ["/platform/login", "operator sign-in"], ["/help/getting-started", "getting-started guide"], ["/pricing", "pricing"]] as const) {
+  ["/forgot-password", "forgot password"], ["/platform/login", "operator sign-in"], ["/help/getting-started", "getting-started guide"], ["/pricing", "pricing"],
+  ["/about", "about"], ["/contact", "contact"], ["/for-managers", "for managers"], ["/how-it-works", "how it works"]] as const) {
   test(`${label} has no accessibility violations and no horizontal scroll`, async ({ page }) => {
     await page.goto(path);
     await expectNoA11yViolations(page, label);
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow).toBeLessThanOrEqual(0);
+  });
+}
+
+// Public pages at the owner's reference widths (Stage 5 responsive check): nothing may scroll sideways.
+for (const width of [360, 390, 768, 1440]) {
+  test(`public pages do not scroll sideways at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    for (const path of ["/", "/pricing", "/about", "/contact", "/for-managers", "/how-it-works", "/help/getting-started", "/signup", "/login"]) {
+      await page.goto(path);
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      expect(overflow, `${path} at ${width}px`).toBeLessThanOrEqual(0);
+    }
   });
 }
 

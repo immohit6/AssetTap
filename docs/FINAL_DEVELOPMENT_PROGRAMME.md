@@ -79,7 +79,22 @@ Opened 8 Dec 2026 on branch `dev/final-programme` (created from `dev/plan-gating
 | 4.4 | Scheduler separation | One try/catch: any failure aborted the whole daily run | `lib/jobs/steps.ts`: each step isolated with a timeout, results recorded per run in append-only `job_runs`, visible on `/platform/jobs` with a "has not reported in 36 hours" warning; the route returns 500 when any step failed | Done |
 | Not done | Real email/SMS provider, more frequent scheduling (Vercel plan), emergency alerting | Need your approval, spend or a plan change | Listed for `FINAL_OWNER_ACTIONS.md` | Open |
 
-## Stage 5: integration; Stage 6: verification Stage 5: integration; Stage 6: verification
+## Stage 5: website integration (8 Dec 2026)
+
+Finding: the website branch (`codex/public-website`, 13 commits) is already part of this stack (merged earlier through `integration/rc1`): `git merge` of it into the current head reports "Already up to date". The `/admin` console and its colliding migration are gone (you chose `/platform`); the migration chain has a single `20261203000100`. So no merge was needed and nothing was merged into `main`.
+
+| ID | Requirement | Result |
+| --- | --- | --- |
+| 5.1 | Website and app in one isolated branch | Done (this branch; `main` untouched) |
+| 5.2 | `/admin` vs `/platform` | Resolved: `/platform` only |
+| 5.3 | Claims audit (docks, trials, testimonials, certifications, SMS, emergency use) | Two claims removed ("docking station" in the guide; "NFC readers and other hardware would be quoted" on pricing, now "AssetTap does not sell hardware"). Guarded by `tests/unit/website-claims.test.ts` |
+| 5.4 | Internal links | Test checks every fixed internal link resolves to a page |
+| 5.5 | Responsive and accessibility | All public pages incl. about, contact, for managers, how it works: no accessibility violations (desktop and mobile) and no sideways scroll at 360, 390, 768 and 1440 px (e2e, 69 passed) |
+| 5.6 | Pricing from the canonical catalogue, no free-trial wording | Verified by reading the code and FAQ ("No free trials") |
+| 5.7 | Onboarding journey (sign up, organisation, plan, welcome) | Pieces exist and are tested separately; the whole journey needs a hosted sign-up with real email confirmation, which this environment cannot do. **Not verified end to end** |
+| Not done | Sitemap, social previews, interactive demo (Stage 10.8); Vercel Production Branch change; merging to `main` | Owner approval or Stage 10 |
+
+## Stage 6: verification Stage 5: integration; Stage 6: verification
 
 Same table form will be filled in as each stage starts, after inspecting that area (billing: `lib/billing`, `docs/BILLING_ARCHITECTURE.md`; notifications: `lib/notifications`, outbox; integration: the website branches above). Out of scope and deferred: docking hardware, native apps, AI analytics, payroll, clinical records, medication, resident surveillance, unrestricted impersonation.
 

@@ -16,7 +16,7 @@ const faqs = [
   ["What happens if a renewal payment fails?", "The planned system will notify the authorised billing contact and allow a grace period. Growth and premium access may be restricted while essential staff equipment operations continue under the proposed aged-care safety policy."],
   ["Do staff need their own paid account?", "No per-staff charge is proposed. Staff use the equipment QR workflow or shared kiosk with the facility's supported credentials."],
   ["Can we manage several facilities?", "Contact us for an organisation-wide quote. Multi-site billing and per-facility entitlements must be validated before commercial release."],
-  ["Are labels and NFC hardware included?", "Physical labels, readers and other hardware would be quoted separately. Premium features marked planned are not included until released."],
+  ["Are labels and hardware included?", "AssetTap does not sell hardware. You print QR labels from AssetTap on your own printer. Features marked planned are not included until they are released."],
 ] as const;
 
 export default async function Page() {
