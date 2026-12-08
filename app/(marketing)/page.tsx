@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { getSiteSettings } from "@/lib/site-settings";
+import ShiftWalkthrough from "./ShiftWalkthrough";
 
 export const metadata: Metadata = {
   title: { absolute: "AssetTap | Equipment tracking for Australian aged care" },
@@ -18,7 +19,7 @@ export default async function Home() {
           <p className="lead">{settings.heroCopy}</p>
           <div className="hero-links">
             <Link className="button" href="/contact">Contact us <span className="arrow" aria-hidden="true">→</span></Link>
-            <Link className="text-link" href="/pricing">Compare proposed plans</Link>
+            <Link className="text-link" href="#shift-example">See a shift in action</Link>
           </div>
         </div>
         <figure className="photo">
@@ -37,6 +38,8 @@ export default async function Home() {
           </figcaption>
         </figure>
       </section>
+
+      <ShiftWalkthrough />
 
       <section className="workflow" aria-labelledby="start-heading">
         <div className="wrap">

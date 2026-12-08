@@ -122,3 +122,9 @@ Stripe test-mode subscriptions with server-side plan limits, custody transfers, 
 
 - The platform console shares the manager area's responsive grouped navigation. Each role sees the same destinations it had before. Console forms use the shared colours and clearer field styling.
 - The guest form explains that AssetTap assigns the Employee ID and displays it with the setup code. The guest page shows a retry message if guest staff or equipment information could not load.
+
+## Shift walkthrough (8 Dec 2026)
+
+- The public website follows a fictional radio through collection, overdue handover and return. The example is interactive and uses fixed sample information.
+- The Live board puts overdue, faulty and missing counts before the equipment list. Narrow displays stack the item, holder and due time in the same row.
+- The staff QR and tablet screens bring the equipment and next action forward. Confirmation uses the recorded time in the facility's time zone.

@@ -56,6 +56,26 @@
   .photo-caption small { color: var(--muted); font-size: 12px; }
   .tick { display: grid; place-items: center; flex: 0 0 auto; width: 35px; height: 35px; border-radius: 50%; color: var(--ink); background: var(--mint); font-size: 17px; font-weight: 750; }
 
+  .shift-example { display: grid; grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr); gap: clamp(24px, 5vw, 72px); align-items: center; padding-block: 27px clamp(44px, 7vw, 90px); }
+  .shift-controls { display: grid; gap: 8px; margin: 24px 0 0; padding: 0; list-style: none; }
+  .shift-controls button { width: 100%; min-height: 50px; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 15px; border: 1px solid #a8baad; border-radius: 10px; background: var(--white); color: var(--ink); font-weight: 700; text-align: left; cursor: pointer; }
+  .shift-controls button span:last-child { font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .shift-controls button:hover { background: var(--mint); }
+  .shift-controls button[aria-pressed="true"] { border-color: var(--ink); background: var(--ink); color: var(--white); }
+  .shift-stage { padding: clamp(13px, 3vw, 32px); border-radius: 22px; background: radial-gradient(ellipse at top right, #3a6652, var(--ink) 72%); }
+  .shift-preview { overflow: hidden; border: 1px solid #fffff733; border-radius: 14px; background: var(--white); }
+  .shift-preview-heading { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 5px 15px; padding: 12px 18px; border-bottom: 1px solid var(--line); background: var(--mint); }
+  .shift-preview-heading p { margin: 0; color: var(--ink); font-size: 13px; font-weight: 700; }
+  .shift-item { padding: clamp(15px, 3vw, 24px); }
+  .shift-item-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+  .shift-item-heading h3 { margin: 0; font-size: clamp(20px, 3vw, 29px); font-weight: 750; letter-spacing: -.04em; }
+  .shift-status { padding: 5px 10px; border-radius: 999px; background: var(--mint); color: #254d3c; font-size: 13px; font-weight: 750; }
+  .shift-status-overdue { background: #f6e6d0; color: #633912; }
+  .shift-item dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 19px 0 0; padding-top: 13px; border-top: 1px solid var(--line); }
+  .shift-item dt { color: var(--muted); font-size: 12px; }
+  .shift-item dd { margin: 2px 0 0; font-size: 14px; font-weight: 650; }
+  .shift-note { margin: 0; padding: 12px 18px; border-top: 1px solid var(--line); background: #f4f6ee; color: var(--ink); font-size: 14px; }
+
   .workflow { padding-block: 61px 67px; background: #eef0e7; border-block: 1px solid var(--line); }
   h2 { margin-bottom: 13px; font-size: clamp(37px, 4.5vw, 64px); line-height: 1.04; letter-spacing: -.062em; }
   .section-intro { max-width: 530px; margin-bottom: 0; color: var(--muted); font-size: 17px; }
@@ -124,6 +144,7 @@
     h1 { font-size: clamp(49px, 11vw, 77px); }
     .photo img { height: auto; aspect-ratio: 1.1; border-radius: 17px; }
     .photo-caption { left: 12px; bottom: 12px; max-width: calc(100% - 24px); padding: 9px 11px; }
+    .shift-example { grid-template-columns: 1fr; }
     .workflow { padding-block: 43px; }
     .steps { grid-template-columns: 1fr; gap: 10px; margin-top: 22px; }
     .step { padding: 20px; }

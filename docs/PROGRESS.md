@@ -210,3 +210,5 @@ Applied to `assettap-staging` (migration 20270106000200, via the Supabase API, c
 - 8 Dec (final programme): Stage 9: owner Emergency controls (maintenance, pause sign-ups, optional features off, sign managers out), System health with thresholds and Not configured items, restore rehearsal script, DR plan, incident runbook, health guide. Staging migration applied.
 - 8 Dec (final programme): Stage 10: manager menu in seven groups (side column / Menu button), six-width responsive audit test, design system, component guide, UX audit and visual regression report with honest gaps.
 - 8 Dec (final programme): Stage 11 validation: route audit, 24-hour simulation, failure tests, commercial consistency, launch register, playbook, pen-test handover, final test results. Status: DEVELOPMENT PARTIALLY COMPLETE, BLOCKERS REMAIN (see FINAL_DEVELOPMENT_REPORT).
+
+- **Design, 8 Dec 2026:** Added the public shift walkthrough and refreshed the staff QR, shared-tablet, and manager Live board screens. Local Chromium verified the full fictional collection-to-return sequence and the Live board fit at 390 px. Signed-in staging audit recheck pending.
