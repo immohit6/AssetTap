@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { getJobsContext, getPinStatus } from "@/lib/auth";
+import { BrandWordmark } from "@/components/BrandWordmark";
 import { JobNotifier } from "@/components/JobNotifier";
 import { NotificationBell } from "@/components/NotificationBell";
 import { ManageNav } from "@/components/ManageNav";
@@ -16,20 +17,20 @@ export default async function ManageLayout({ children }: { children: React.React
   return (
     <div className="min-h-screen">
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-10 focus:rounded focus:bg-white focus:p-2">Skip to content</a>
-      <header className="no-print border-b border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-3">
-          <div>
-            <Link href="/manage" className="text-lg font-bold text-brand-700">AssetTap</Link>
-            {facilities.length <= 1 && <span className="ml-2 text-sm text-slate-600">{facility.name}</span>}
+      <header className="workspace-header no-print">
+        <div className="mx-auto flex max-w-[90rem] flex-wrap items-center justify-between gap-x-5 gap-y-2 px-4 py-3 sm:px-6 lg:px-8">
+          <div className="flex min-w-0 flex-wrap items-center gap-x-3">
+            <BrandWordmark href="/manage" className="text-brand-900" />
+            {facilities.length <= 1 && <span className="min-w-0 wrap-anywhere text-sm font-semibold text-slate-700">{facility.name}</span>}
           </div>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
             {facilities.length > 1 && (
-              <form action={switchFacilityAction} className="flex items-center gap-2">
+              <form action={switchFacilityAction} className="flex min-w-0 max-w-full items-center gap-2">
                 <label htmlFor="facilitySwitch" className="text-sm font-medium text-slate-700">Facility</label>
-                <select id="facilitySwitch" name="facilityId" defaultValue={facility.id} className="field min-h-10 py-1">
+                <select id="facilitySwitch" name="facilityId" defaultValue={facility.id} className="field min-w-0 max-w-64!">
                   {facilities.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
                 </select>
-                <button className="btn btn-secondary min-h-10">Switch</button>
+                <button className="btn btn-secondary shrink-0">Switch</button>
               </form>
             )}
             <Suspense fallback={null}><NotificationBell /></Suspense>

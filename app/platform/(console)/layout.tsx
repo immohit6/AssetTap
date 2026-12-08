@@ -1,4 +1,5 @@
 import { logoutAction } from "@/app/auth-actions";
+import { BrandWordmark } from "@/components/BrandWordmark";
 import { ManageNav } from "@/components/ManageNav";
 import { Badge, Button } from "@/components/ui";
 import type { NavGroup } from "@/lib/manage-nav";
@@ -61,10 +62,10 @@ export default async function ConsoleLayout({ children }: { children: React.Reac
   return (
     <>
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-10 focus:rounded focus:bg-white focus:p-2">Skip to content</a>
-      <header className="no-print border-b border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-3">
+      <header className="workspace-header no-print">
+        <div className="mx-auto flex max-w-[90rem] flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <span className="text-lg font-bold text-brand-700">AssetTap</span>
+            <BrandWordmark className="text-brand-900" />
             <Badge>{me.role === "owner" ? "Platform owner" : "Service administrator"}</Badge>
           </div>
           <form action={logoutAction} className="flex min-w-0 items-center gap-3 text-sm text-slate-700">

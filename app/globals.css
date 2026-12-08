@@ -12,20 +12,22 @@
 }
 
 html { -webkit-text-size-adjust: 100%; }
-body { @apply bg-slate-50 text-slate-900 antialiased; }
+body { @apply bg-[#f6f7f1] text-slate-900 antialiased; }
 
 :where(a, button, input, select, textarea, summary):focus-visible {
   outline: 3px solid var(--color-focus);
   outline-offset: 2px;
 }
 
-.btn { @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 py-2 text-base font-semibold transition disabled:cursor-not-allowed disabled:opacity-50; }
+.btn { @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 py-2 text-base font-semibold transition disabled:cursor-not-allowed disabled:opacity-50; }
 .btn-primary { @apply bg-brand-600 text-white hover:bg-brand-700; }
 .btn-secondary { @apply border border-slate-300 bg-white text-slate-900 hover:bg-slate-100; }
 .btn-danger { @apply bg-red-700 text-white hover:bg-red-800; }
-.field { @apply block min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base text-slate-900; }
-.label { @apply mb-1 block text-sm font-medium text-slate-700; }
-.card { @apply rounded-xl border border-slate-200 bg-white p-4 shadow-sm; }
+.field { @apply block min-h-11 w-full min-w-0 max-w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-base text-slate-900 transition-colors hover:border-brand-600 focus:border-brand-700; }
+.label { @apply mb-1 block text-sm font-semibold text-slate-700; }
+@layer components {
+  .card { @apply min-w-0 rounded-2xl border border-[#dce4db] bg-white p-4 shadow-[0_7px_24px_-21px_#19382e70]; }
+}
 
 .platform-console form .field {
   @apply min-w-0 max-w-full rounded-xl border-slate-300 bg-slate-50 transition-colors hover:border-brand-600 focus:bg-white disabled:opacity-60;
@@ -49,4 +51,75 @@ body { @apply bg-slate-50 text-slate-900 antialiased; }
   body { background: white; }
   .no-print { display: none !important; }
   .label-cell { border-color: #ddd; }
+}
+
+/* The same surfaces and interaction detail carry through every workspace tab. */
+.workspace-header {
+  background: #fffdf8;
+  border-bottom: 1px solid #d8e2db;
+  box-shadow: 0 1px 0 #19382e08;
+}
+.workspace-mobile-nav {
+  background: #eef5ef;
+  border-bottom: 1px solid #d8e2db;
+}
+.workspace-rail {
+  padding: .7rem;
+  border: 1px solid #d8e2db;
+  border-radius: 1rem;
+  background: #fffdf8;
+  box-shadow: 0 8px 24px -20px #19382e55;
+}
+.workspace-nav-group { padding-block: .45rem; }
+.workspace-nav-group + .workspace-nav-group { border-top: 1px solid #d8e2db; }
+.workspace-main { overflow-wrap: anywhere; }
+.workspace-main > h1 { color: var(--color-brand-900); font-size: clamp(1.65rem, 3.2vw, 2.25rem); line-height: 1.12; }
+.workspace-main h1 { letter-spacing: -.035em; }
+.workspace-main :is(.btn, .field) { max-width: 100%; }
+.workspace-main :is(form, fieldset, details) { min-width: 0; }
+.workspace-main .field:where(input, select, textarea) { min-width: 0; }
+.workspace-main :is(input[type="checkbox"], input[type="radio"]) { accent-color: var(--color-brand-700); }
+.workspace-main table { overflow-wrap: anywhere; }
+.workspace-main table th[scope="col"] { color: var(--color-brand-900); }
+
+.record-table-frame { min-width: 0; }
+.record-table { table-layout: fixed; }
+.record-table :is(th, td) { padding: .75rem; vertical-align: top; white-space: normal; overflow-wrap: anywhere; }
+.record-table thead { background: #f1f6f1; }
+.record-label { display: none; }
+
+@media (max-width: 79.999rem) {
+  .record-table,
+  .record-table tbody { display: block; }
+  .record-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .record-table tbody { display: grid; gap: .65rem; }
+  .record-table tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .6rem .85rem;
+    padding: .85rem;
+    border: 1px solid #dce4db;
+    border-radius: .8rem;
+    background: white;
+  }
+  .record-table tbody :is(th, td) { min-width: 0; padding: 0; }
+  .record-table tbody th { grid-column: 1 / -1; order: -1; color: var(--color-brand-900); }
+  .record-label { display: block; margin-bottom: .18rem; color: #4c6056; font-size: .75rem; font-weight: 700; }
+}
+
+.reading-page { overflow-wrap: anywhere; }
+.reading-page h1 {
+  color: var(--color-brand-900);
+  font-size: clamp(1.8rem, 5vw, 2.7rem);
+  line-height: 1.1;
+  letter-spacing: -.035em;
 }
