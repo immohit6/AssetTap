@@ -10,6 +10,7 @@ import { writeFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { chromium } from "playwright";
 import AxeBuilder from "@axe-core/playwright";
+import { totp } from "./totp.mjs";
 
 const email = process.env.STAGING_MANAGER_EMAIL, pw = process.env.STAGING_MANAGER_PASSWORD;
 if (!email || !pw) { console.error("Set STAGING_MANAGER_EMAIL and STAGING_MANAGER_PASSWORD"); process.exit(1); }
@@ -43,6 +44,16 @@ await page.getByLabel(/email/i).fill(email);
 await page.getByLabel(/password/i).fill(pw);
 await page.getByRole("button", { name: /sign in|log in/i }).click();
 await page.waitForURL((u) => !/\/login/.test(u.pathname), { timeout: 30000 }).catch(() => {});
+// Owners and administrators must use two-step sign-in: enter the authenticator code whenever it is asked for.
+async function stepUp() {
+  if (!/\/mfa/.test(page.url())) return;
+  if (!process.env.STAGING_MANAGER_TOTP_SECRET) throw new Error("Set STAGING_MANAGER_TOTP_SECRET (the authenticator key) for this account");
+  await page.locator("#code").fill(totp(process.env.STAGING_MANAGER_TOTP_SECRET));
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.waitForURL((u) => !/\/mfa/.test(u.pathname), { timeout: 30000 });
+}
+await page.goto(B + "/manage", { waitUntil: "networkidle" });
+await stepUp();
 console.log("after sign-in:", new URL(page.url()).pathname);
 
 const results = [];
