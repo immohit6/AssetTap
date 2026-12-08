@@ -1,45 +1,87 @@
-import Link from "next/link";
 import { logoutAction } from "@/app/auth-actions";
+import { ManageNav } from "@/components/ManageNav";
+import { Badge, Button } from "@/components/ui";
+import type { NavGroup } from "@/lib/manage-nav";
 import { platformCan, requirePlatform } from "@/lib/platform";
 
 export default async function ConsoleLayout({ children }: { children: React.ReactNode }) {
   const { me, user } = await requirePlatform("view_customers");
-  const links = [
-    platformCan(me, "owner") && { href: "/platform", label: "Organisations" },
-    { href: "/platform/customers", label: "Customers" },
-    { href: "/platform/mfa-recovery", label: "MFA recovery" },
-    platformCan(me, "owner") && { href: "/platform/pricing", label: "Billing and pricing" },
-    platformCan(me, "owner") && { href: "/platform/revenue", label: "Revenue" },
-    platformCan(me, "owner") && { href: "/platform/billing-health", label: "Billing health" },
-    platformCan(me, "owner") && { href: "/platform/plans", label: "Plans" },
-    platformCan(me, "owner") && { href: "/platform/features", label: "Features" },
-    platformCan(me, "owner") && { href: "/platform/templates", label: "Templates" },
-    platformCan(me, "owner") && { href: "/platform/email-wording", label: "E-mail wording" },
-    platformCan(me, "owner") && { href: "/platform/fault-categories", label: "Fault categories" },
-    platformCan(me, "owner") && { href: "/platform/grants", label: "Extra access" },
-    platformCan(me, "owner") && { href: "/platform/plan-changes", label: "Plan changes" },
-    platformCan(me, "owner") && { href: "/platform/pilots", label: "Pilots" },
-    platformCan(me, "owner") && { href: "/platform/health", label: "System health" },
-    platformCan(me, "owner") && { href: "/platform/emergency", label: "Emergency" },
-    platformCan(me, "owner") && { href: "/platform/jobs", label: "Daily job" },
-    platformCan(me, "owner") && { href: "/platform/audit", label: "Audit history" },
-    platformCan(me, "owner") && { href: "/platform/admins", label: "Platform staff" },
-  ].filter(Boolean) as { href: string; label: string }[];
+  const owner = platformCan(me, "owner");
+  const groups: NavGroup[] = [
+    {
+      id: "customers",
+      label: "Customer support",
+      items: [
+        ...(owner ? [{ href: "/platform", label: "Organisations" }] : []),
+        { href: "/platform/customers", label: "Customers" },
+        { href: "/platform/mfa-recovery", label: "Sign-in recovery" },
+      ],
+    },
+  ];
+
+  if (owner) {
+    groups.push(
+      {
+        id: "billing",
+        label: "Billing and plans",
+        items: [
+          { href: "/platform/pricing", label: "Billing and pricing" },
+          { href: "/platform/revenue", label: "Revenue" },
+          { href: "/platform/billing-health", label: "Billing health" },
+          { href: "/platform/plans", label: "Plans" },
+          { href: "/platform/plan-changes", label: "Plan changes" },
+          { href: "/platform/pilots", label: "Pilots" },
+          { href: "/platform/grants", label: "Extra access" },
+        ],
+      },
+      {
+        id: "product",
+        label: "Product settings",
+        items: [
+          { href: "/platform/features", label: "Features" },
+          { href: "/platform/templates", label: "Templates" },
+          { href: "/platform/email-wording", label: "E-mail wording" },
+          { href: "/platform/fault-categories", label: "Fault categories" },
+        ],
+      },
+      {
+        id: "operations",
+        label: "Platform operations",
+        items: [
+          { href: "/platform/health", label: "System health" },
+          { href: "/platform/emergency", label: "Emergency" },
+          { href: "/platform/jobs", label: "Scheduled tasks" },
+          { href: "/platform/audit", label: "Audit history" },
+          { href: "/platform/admins", label: "Platform staff" },
+        ],
+      },
+    );
+  }
+
   return (
     <>
-      <header className="border-b border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
-          <span className="text-lg font-bold text-brand-700">AssetTap</span>
-          <span className="rounded bg-slate-800 px-2 py-0.5 text-xs font-semibold uppercase tracking-wide text-white">{me.role === "owner" ? "Platform owner" : "Service administrator"}</span>
-          <nav aria-label="Operator" className="flex flex-wrap gap-3 text-sm">
-            {links.map((l) => <Link key={l.href} href={l.href} className="underline-offset-4 hover:underline">{l.label}</Link>)}
-          </nav>
-          <form action={logoutAction} className="ml-auto flex items-center gap-2 text-sm text-slate-600">
-            <span className="hidden sm:inline">{user.email}</span><button className="underline">Log out</button>
+      <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-10 focus:rounded focus:bg-white focus:p-2">Skip to content</a>
+      <header className="no-print border-b border-slate-200 bg-white">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-3">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span className="text-lg font-bold text-brand-700">AssetTap</span>
+            <Badge>{me.role === "owner" ? "Platform owner" : "Service administrator"}</Badge>
+          </div>
+          <form action={logoutAction} className="flex min-w-0 items-center gap-3 text-sm text-slate-700">
+            <span className="hidden wrap-anywhere sm:inline">{user.email}</span>
+            <Button type="submit" variant="secondary" className="shrink-0">Log out</Button>
           </form>
         </div>
       </header>
-      <main id="main" className="mx-auto max-w-6xl px-4 py-6">{children}</main>
+      <ManageNav
+        groups={groups}
+        rootHref="/platform"
+        rootSections={["/platform/organisations", "/platform/clients"]}
+        navLabel="Platform console"
+        mainClassName="platform-console"
+      >
+        {children}
+      </ManageNav>
     </>
   );
 }

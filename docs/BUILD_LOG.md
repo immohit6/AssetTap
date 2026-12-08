@@ -117,3 +117,8 @@ Stripe test-mode subscriptions with server-side plan limits, custody transfers, 
 - The owner console at `/admin` manages public website content, facility names, time zones and overdue thresholds, and organisation manager access. A manager must have a confirmed account before assignment. Membership changes and website and facility edits are audited without adding direct data access to app roles.
 - To enable the console, apply migration `20261203000100_platform_admin.sql` through the project's normal migration process and set `ASSETTAP_PLATFORM_OWNER_ID` to the confirmed owner's Auth user ID in the server environment. Without an owner ID, the console returns 404. Ordinary managers continue using `/login`.
 - Local lint, typecheck, production build and tests passed (175 tests passed, six real-Postgres concurrency tests skipped). Browser checks covered all five public pages, current-page navigation, mobile pricing and the enquiry and manager-login links. Owner access and platform mutations were tested locally without changing the live Supabase project.
+
+## Platform console and guest form (8 Dec 2026)
+
+- The platform console shares the manager area's responsive grouped navigation. Each role sees the same destinations it had before. Console forms use the shared colours and clearer field styling.
+- The guest form explains that AssetTap assigns the Employee ID and displays it with the setup code. The guest page shows a retry message if guest staff or equipment information could not load.
