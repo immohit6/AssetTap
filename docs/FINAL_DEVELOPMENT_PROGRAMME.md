@@ -105,3 +105,17 @@ Order of work: design system, manager navigation and dashboard, live board, owne
 ## Resume point
 
 If a session ends: check out `dev/final-programme`, read this file, continue at the first row above whose status is not Staging verified or Deferred.
+
+
+## Stage 1 checkpoint (8 Dec 2026, branch dev/final-programme)
+
+| Check | Result |
+| --- | --- |
+| Typecheck, lint | Clean (2 pre-existing warnings) |
+| `npm test` with real Postgres 16 (`TEST_DATABASE_URL`) | 118 files, 1442 passed, 0 skipped |
+| `node scripts/migration-lint.mjs` | Passed (additive, none edited) |
+| `npm run build` (includes server-secret scan) | Passed |
+| Browser + accessibility suite (`npm run test:e2e`) | 128 passed, 4 skipped (the same 4 as before) |
+| `npm audit --omit=dev` | 0 vulnerabilities |
+| Security review of Stage 1 SQL | New functions pin `search_path`, are revoked from public/anon, owner wording is owner-gated + MFA + audited; manager functions call the membership check; no table is directly writable |
+| NOT done | Signed-in check of the new report, task-history, Settings and fault screens on staging data and at phone/tablet/kiosk sizes: this session has no staging manager login. The local e2e suite covers the existing pages only |

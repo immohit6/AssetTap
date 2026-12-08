@@ -407,3 +407,6 @@ The plan-change preview and the recorded change history now price the "from" sid
 ## D-078 (8 Dec 2026): staff fault severity and mandatory safety-concern alert (migration 20270109000300)
 - Staff choose Minor, Major or Possible safety concern when reporting a fault. The wording is built on the server; a possible safety concern e-mails every eligible manager at once, ignores personal fault-alert choices and cannot be reworded by custom templates.
 - **Decision for the owner (default chosen: no):** should a possible safety concern also quarantine the item automatically? I did not do this, because a mistaken tap would lock equipment and quarantine currently needs a manager. The item is already unavailable once any fault is reported.
+
+## D-079 (8 Dec 2026): Reports PDF is the browser print, job pop-ups capped at two
+Reports get "Print or save as PDF" through the browser print dialog with print CSS instead of a PDF library (no new dependency, no new external service). Job pop-ups on phones are compact and capped at two with a "more waiting" link so they cannot cover the page; the full list stays in Jobs. Consequence: PDF layout depends on the browser; revisit only if a customer needs generated PDFs.
