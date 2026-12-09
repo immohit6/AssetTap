@@ -35,6 +35,10 @@ No production deployment or live billing activation was part of this work. The b
 
 The combined build uses the shared public catalogue validator and plan-level checkout flag, the owner plan preview from the same server projection, and the existing shift policy action. In the local signed-in fixture, published Essential version 2 showed the same $49.00 setup fee in the owner comparison and public pricing and carried the monthly choice into registration. This was a fixture check. The real test-mode publication and payment confirmation are still on the approval checklist.
 
-Claude should confirm the two new migrations are applied on staging before the combined app is deployed there. The final 108-observation screen sweep and 14 focused catalogue, shift and kiosk browser cases passed again on the integrated build.
+The backend report confirms both migrations were applied to the staging database. Its signed-in rerun of the prior integration build checked 36 manager pages and found no mobile overflow or axe violations. This review branch still needs its own deployed staging walkthrough. The final 108-observation screen sweep and 14 focused catalogue, shift and kiosk browser cases passed again on the integrated build.
 
 The final integrated unit and database run passed 1,612 tests across 139 files, using the disposable PostgreSQL server for the real-database cases.
+
+### Follow-up to the full browser job
+
+The full local Chromium run reproduced the same pricing FAQ regression in the phone, tablet and desktop projects. All other runnable tests passed (208 passed, 26 intentionally skipped). The public pricing FAQ again states the existing free-trial policy. A fresh production build passed the three focused assertions.

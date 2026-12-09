@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 const faqs = [
   ["What happens if we reach our equipment limit?", "You can keep using the equipment you’ve already added. To add more, move to a plan with a higher limit or retire an item you no longer use."],
   ["How do we subscribe?", "When online subscriptions are available, choose a plan, verify your manager account and set up your facility. You’ll see your payment details before you confirm."],
-  ["Can we see it before subscribing?", "Contact us to ask about a demonstration or pilot for your facility."],
+  ["Can we see it before subscribing?", "AssetTap does not offer free trials. Contact us to ask about a demonstration or pilot for your facility."],
   ["Do staff need a paid account?", "Staff use the QR label or shared tablet to sign in with their staff details. Billing is managed by your organisation."],
   ["Can we manage several facilities?", "Contact us for an organisation-wide quote."],
   ["What do we need for QR labels?", "Print the QR labels from AssetTap on your own printer and attach them to your shared equipment. AssetTap does not sell hardware."],
