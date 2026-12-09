@@ -118,3 +118,10 @@ Run as a throwaway owner account (deleted afterwards) against the staging databa
 - **Sideways scrolling at phone width (390 px):** 3 pages, owned by the design team: Live board `/manage` (146 px too wide), Assets `/manage/assets` (159 px), History `/manage/history` (229 px).
 - **Slowest:** Guests 10.3 s, Live board 8.4 s, Facilities 8.4 s. These numbers include the sandbox's long distance to the Australian database and a build run from this sandbox, so they are not a user-facing measure; re-time from Australia before judging.
 - **Not covered:** facility-manager and other limited roles, pages that need a specific record state, any button that changes data, staff-facing pages (they need the service key), and the platform console. The run used the build from before the design team's latest commits; re-run after they land.
+
+## Signed-in re-run, 9 Dec 2026 (after Codex's overflow fixes)
+
+Same method as the 8 Dec pass: throwaway owner login on the staging demo organisation, local build of the latest `dev/final-programme`, 36 manager pages, 390 px phone width.
+Result: 36 of 36 pages loaded with no errors, 0 accessibility violations, 0 pages scrolling sideways. The three earlier overflow pages (Live board, Assets, History) are fixed.
+Not covered: limited roles, platform console, actions that change data. Load times are inflated by the sandbox distance to the Sydney database. The login was deleted afterwards.
+

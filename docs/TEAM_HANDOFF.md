@@ -6,9 +6,9 @@ One place for "I need something from the other side". Add a line, say who has it
 
 | Status | Page | Problem | Found by |
 | --- | --- | --- | --- |
-| Ready for staging recheck | `/manage` (Live board) | Equipment rows now stack on narrow screens. Chromium verified no overflow at 390 px using fictional data. | Signed-in audit, 8 Dec 2026 |
-| Ready for staging recheck | `/manage/assets` | Stacked mobile rows and wrapping search controls. | Signed-in audit, 8 Dec 2026 |
-| Ready for staging recheck | `/manage/history` | Stacked mobile history rows and wrapping date and item filters. | Signed-in audit, 8 Dec 2026 |
+| Verified 9 Dec 2026 | `/manage` (Live board) | Equipment rows now stack on narrow screens. Chromium verified no overflow at 390 px using fictional data. | Signed-in audit, 8 Dec 2026 |
+| Verified 9 Dec 2026 | `/manage/assets` | Stacked mobile rows and wrapping search controls. | Signed-in audit, 8 Dec 2026 |
+| Verified 9 Dec 2026 | `/manage/history` | Stacked mobile history rows and wrapping date and item filters. | Signed-in audit, 8 Dec 2026 |
 
 ## Backend to Design: new interface contracts (8 Dec 2026 onward)
 

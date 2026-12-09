@@ -6,6 +6,20 @@
 
 **Blocks:** D = demonstration, P = controlled pilot, C = commercial launch. A letter means that gate cannot be passed without the item.
 
+## Update 9 Dec 2026 (backend programme)
+
+The detailed, current position is in `docs/BACKEND_COMPLETION_REPORT.md`. Changes since the first version of this register:
+
+| Ref | Change |
+| --- | --- |
+| I-06, B-10 | Done (see their rows) |
+| M-01 | Partly done; new finding: the Stripe test account has one webhook endpoint and it points at an old preview address (`assettap-git-dev-new-features-...vercel.app`), not at the staging site. Owner action N-01 below |
+| N-01 (new) | **Owner:** in the Stripe dashboard (test mode), add or edit a webhook endpoint for `https://<staging address>/api/stripe/webhook`, copy its new signing secret into the staging Vercel setting `STRIPE_WEBHOOK_SECRET`, and redeploy. Blocks genuine payment verification (pilot, commercial) |
+| N-02 (new) | **Owner:** the Stripe test account holds one stray price (`price_1Ujx2N...`, A$29 monthly, tagged starter version 0). It matches no published plan. Archive it in Stripe so nobody uses it by mistake. Does not block anything |
+| N-03 (new) | **Owner decision:** the draft price versions (Essential A$29, Professional A$49, Business A$89 a month, with setup fees A$99 / A$199 / A$299) have no Stripe prices yet. Approving them (B-01, B-02) is what lets us create those prices and run the paid test properly |
+| T-03 | Partly done: signed-in audit of 36 manager screens run 8 Dec (`docs/ROUTE_AUDIT.md`); re-run pending after the design team's fixes |
+| S-05 | Penetration test package unchanged (`docs/PENTEST_HANDOVER.md`); nothing here is independent certification |
+
 ## Infrastructure
 
 | ID | Requirement | Reason | Status | Who | Provider | One-off (est.) | Recurring (est.) | Configuration | Depends on | Verify | Blocks |
@@ -15,7 +29,7 @@
 | I-03 | One real restore drill on a spare Supabase project | Only a local restore has been rehearsed | Not done | Owner + Claude | Supabase | 0 | 0 (temporary project) | Restore latest backup to a new project, record time | I-01 | Time recorded; row counts match | P |
 | I-04 | Backup of evidence photos (Supabase Storage) | A database backup does not contain stored files | Not decided | Owner | Supabase / other | 0 | Small | Decide: periodic export, or accept loss risk in writing | I-01 | Written decision | P |
 | I-05 | Vercel production configuration | Commercial use needs a suitable plan, domain and env vars | Not inspected | Owner | Vercel | 0 | USD 20 per user per month (Pro) | Production env vars, region `syd1` (already in `vercel.json`), Production Branch set | none | Deploy preview works; `/robots.txt` 200 | P C |
-| I-06 | Set Vercel Production Branch (staging currently serves an old branch) | Staging site still shows `dev/stage7-owner-totals` | Not done | Owner | Vercel | 0 | 0 | Change branch to `dev/final-programme` for staging only | none | Staging shows `/platform/health` after login | D P |
+| I-06 | Set Vercel Production Branch (staging currently serves an old branch) | Staging site still shows `dev/stage7-owner-totals` | Done 8 Dec 2026 (owner changed the branch; staging serves `dev/final-programme`). Re-verify the deployed commit before each test round | Owner | Vercel | 0 | 0 | Change branch to `dev/final-programme` for staging only | none | Staging shows `/platform/health` after login | D P |
 | I-07 | Domain and DNS | A branded address and e-mail sending domain | Not done | Owner | Domain registrar | AUD 20 to 50 per year | same | Register domain, point to Vercel | none | `https://` works with the new name | P C |
 | I-08 | Production migration readiness | Production has 5 of about 100 migrations | Rehearsed locally (92 checks pass) | Owner approves; Claude runs | Supabase | 0 | 0 | Follow `RUNBOOK_PRODUCTION_UPGRADE.md` after a fresh backup | I-01, I-03 | Rehearsal script passes against a copy; advisors clean | P C |
 | I-09 | Database capacity and connection pooling | 1,000 simultaneous users exceeded the 1 s target in the lab | Measured locally only | Owner | Supabase | 0 | Included or per usage | Use the pooled connection string; re-run `scripts/load-test.mjs` from Australia against staging | I-01 | p95 under 1 s at the expected load | C |
@@ -28,7 +42,7 @@
 
 | ID | Requirement | Reason | Status | Who | Provider | One-off (est.) | Recurring (est.) | Configuration | Depends on | Verify | Blocks |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| M-01 | Stripe test-mode verification | Billing has only been tested against a local stand-in | Not done (no Stripe test key given) | Owner gives test key via the secure form; Claude runs | Stripe | 0 | 0 | Test key, test webhook to `/api/stripe/webhook`, `STRIPE_ALLOW_LIVE` unset | none | Run checkout in test mode; `/platform/billing-health` reconciliation shows no differences | P C |
+| M-01 | Stripe test-mode verification | Billing has only been tested against a local stand-in | Partly: test keys are in Vercel and the Stripe test account is reachable (9 Dec). NOT complete: the account's only webhook points at an old preview, not at staging, so no genuine payment has reached the app. See BACKEND_COMPLETION_REPORT.md section 4 | Owner gives test key via the secure form; Claude runs | Stripe | 0 | 0 | Test key, test webhook to `/api/stripe/webhook`, `STRIPE_ALLOW_LIVE` unset | none | Run checkout in test mode; `/platform/billing-health` reconciliation shows no differences | P C |
 | M-02 | Stripe live activation | Real payments | Not done, **not authorised** | Owner | Stripe | 0 | Per-transaction fees (about 1.7 % plus 30 cents for Australian cards; verify) | Live keys, live webhook, tax settings | M-01, B-01, B-02, S-05 | A small real payment and refund succeed | C |
 | M-03 | GST and tax invoice treatment | Prices show "excluding GST"; invoices not designed | Not decided | Owner with accountant | Accountant | Advice fee | 0 | Decide inclusive or exclusive display; Stripe tax invoice settings | none | Test invoice reviewed by accountant | C |
 | M-04 | Refund and cancellation procedure | Customers will ask | Process not written | Owner | none | 0 | 0 | Write a one-page policy; use Stripe dashboard to refund | B-04 | Policy reviewed | C |
@@ -63,7 +77,7 @@
 | B-07 | Controlled pilot acceptance criteria | When is the pilot a success? | Proposed below | Owner | none | 0 | 0 | Agree criteria | none | Signed off | P |
 | B-08 | Advanced analytics on the public Business plan | Listed as "not yet available"; not built; analytics is out of scope | Owner decision | Owner | none | 0 | 0 | Keep labelled, or remove from the plan in the plan builder | none | Pricing page reviewed | C |
 | B-09 | Smart Exit wording | Meaning never confirmed by owner | Open since 6 Dec | Owner | none | 0 | 0 | Tell Claude the meaning | none | Wording updated | P |
-| B-10 | Owner portal access | You are not yet a platform admin | **Waiting for you to say "yes, add me"** | Owner | none | 0 | 0 | Claude adds your login as owner on staging | none | You log in with authenticator and see `/platform/health` | D P C |
+| B-10 | Owner portal access | You are not yet a platform admin | Done 8 Dec 2026: owner login added as platform owner on staging only | Owner | none | 0 | 0 | Claude adds your login as owner on staging | none | You log in with authenticator and see `/platform/health` | D P C |
 
 ## Testing the owner must run or approve
 

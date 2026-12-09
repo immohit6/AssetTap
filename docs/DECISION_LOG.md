@@ -428,3 +428,15 @@ The flat 20-link manager bar became seven groups built by `lib/manage-nav.ts`, s
 
 ## D-085 Development freeze after Stage 11 (8 Dec 2026)
 No further features. Only verified defects, security issues, failed acceptance criteria or approved launch blockers. Next milestone: production activation and controlled pilot, owner-led per `docs/PRODUCTION_ACTIVATION_PLAYBOOK.md`. Firefox and WebKit are opt-in in the Playwright config because the build sandbox cannot download them.
+
+## D-086 (9 Dec 2026): shift policy is explicit; new facilities default to end-of-shift
+
+Context: with the end-of-shift rule, a collection when no shift was running silently used a fixed number of hours, which contradicted the configured policy; hours were mandatory even for shift rules; early collection had no allowance.
+Decision: two explicit per-facility settings, `early_collect_minutes` (new facilities 15, existing 0) and `out_of_shift_policy` (`block` for new facilities, `fixed_hours` for every existing one so nothing changes). Facilities created by the product start on end-of-shift with AM, PM and Night shifts. Direct database inserts keep the old column defaults so imports and tests are unaffected. A refused collection returns the plain staff message code `no_shift_running`; returns are never blocked.
+Reversal path: set the policy back to `fixed_hours` per facility (audited). The migration is additive.
+
+## D-087 (9 Dec 2026): one public catalogue projection, ten-second freshness
+
+Context: the portal preview, the public API and the website each described a plan slightly differently; scheduled prices waited for the daily job; the website rejected unlimited plans and required exactly three.
+Decision: one database projection feeds the public catalogue and the portal preview; the API applies due versions and caches for at most 10 seconds; the contract (`docs/CATALOGUE_CONTRACT.md`) allows one to three self-service plans and null as unlimited. No new plan types.
+
