@@ -9,6 +9,7 @@ One place for "I need something from the other side". Add a line, say who has it
 | Verified 9 Dec 2026 | `/manage` (Live board) | Equipment rows now stack on narrow screens. Chromium verified no overflow at 390 px using fictional data. | Signed-in audit, 8 Dec 2026 |
 | Verified 9 Dec 2026 | `/manage/assets` | Stacked mobile rows and wrapping search controls. | Signed-in audit, 8 Dec 2026 |
 | Verified 9 Dec 2026 | `/manage/history` | Stacked mobile history rows and wrapping date and item filters. | Signed-in audit, 8 Dec 2026 |
+| Open | `/manage/handover` | Colour contrast: shift link secondary text #cfe4e2 on #0f766e is 4.13:1, needs 4.5:1 (selector `a[href="/manage/handover?shift=AM"] > .ml-1.opacity-80`). Found by the role audit, 9 Dec 2026. | `docs/ROUTE_AUDIT.md` |
 
 ## Backend to Design: new interface contracts (8 Dec 2026 onward)
 
@@ -30,6 +31,3 @@ One place for "I need something from the other side". Add a line, say who has it
 
 - Pages that were slow in the audit (Guests, Live board, Facilities) were measured from a sandbox far from the Australian database. Re-time from Australia before treating them as problems.
 - Re-run the signed-in audit after each design batch: it needs a throwaway staging login (the backend side creates and deletes it).
-
-| Open | `/manage/handover` | Colour contrast: shift link secondary text #cfe4e2 on #0f766e is 4.13:1, needs 4.5:1 (selector `a[href="/manage/handover?shift=AM"] > .ml-1.opacity-80`). Found by the role audit, 9 Dec 2026. | `docs/ROUTE_AUDIT.md` |
-
