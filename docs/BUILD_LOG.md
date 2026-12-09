@@ -161,3 +161,7 @@ Stripe test-mode subscriptions with server-side plan limits, custody transfers, 
 ## Hospital and aged care sample shifts (9 Dec 2026)
 
 - The homepage demo follows a ward phone at a sample hospital or a floor radio at a sample aged care facility. Staff and manager views share the same shift, so visitors can compare collection, overdue handover and return without restarting. All sample data and interactions stay in the browser.
+
+## Commercial frontend completion pass (9 Dec 2026)
+
+- Kept the current integration implementations after comparing the PR #31 squash on main. Used the existing action contracts for shift settings, staff transactions and plan publishing. Recorded remaining contract and staging checks in the team handoff.

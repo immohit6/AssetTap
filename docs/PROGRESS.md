@@ -226,3 +226,5 @@ Applied to `assettap-staging` (migration 20270106000200, via the Supabase API, c
 - **Design, 9 Dec 2026:** Applied the ink blue and sea glass palette across the public website.
 
 - **Design, 9 Dec 2026:** Added hospital and aged care sample shifts to the homepage, with staff and manager views that follow the same equipment.
+
+- **Design, 9 Dec 2026:** Commercial frontend review on `dev/commercial-frontend` from `4f3b443`. Added shift settings, public pricing and catalogue presentation, owner plan comparison and version review, manager and staff refinements, and public layout polish. Review status and launch dependencies are in [the frontend completion report](FRONTEND_COMPLETION_REPORT.md) and [team handoff](TEAM_HANDOFF.md).

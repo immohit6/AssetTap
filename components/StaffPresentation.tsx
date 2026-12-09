@@ -38,10 +38,11 @@ export function StaffError({ message }: { message?: string | null }) {
   );
 }
 
-export function StaffConfirmation({ action, asset, at, timezone, heading, children, onDone }: {
+export function StaffConfirmation({ action, asset, at, dueAt, timezone, heading, children, onDone }: {
   action: string;
   asset?: string;
   at?: string;
+  dueAt?: string | null;
   timezone: string;
   heading: Ref<HTMLHeadingElement>;
   children?: ReactNode;
@@ -53,9 +54,19 @@ export function StaffConfirmation({ action, asset, at, timezone, heading, childr
         <span aria-hidden="true" className="mx-auto grid size-13 place-items-center rounded-full bg-[#19382e] text-white">
           <span className="mb-1 h-2.5 w-5 -rotate-45 border-b-2 border-l-2 border-current" />
         </span>
-        <h2 ref={heading} tabIndex={-1} className="mt-3 wrap-anywhere text-3xl font-bold tracking-tight outline-none">{action}</h2>
+        <h2 ref={heading} tabIndex={-1} aria-describedby={dueAt ? "staff-return-deadline" : undefined}
+          className="mt-3 wrap-anywhere text-3xl font-bold tracking-tight outline-none">{action}</h2>
         {asset && <p className="mt-1 wrap-anywhere text-lg font-semibold">{asset}</p>}
-        {at && <p className="mt-1 text-sm text-[#456456]"><time dateTime={at}>{formatInTimeZone(at, timezone)}</time> local time</p>}
+        {at && <p className="mt-1 text-sm text-[#456456]">Recorded <time dateTime={at}>{formatInTimeZone(at, timezone)}</time> local time</p>}
+        {dueAt && (
+          <dl id="staff-return-deadline" className="mt-4 rounded-2xl border border-brand-100 bg-white px-3 py-3 text-brand-900">
+            <dt className="text-sm font-bold">Return by</dt>
+            <dd className="mt-0.5 text-lg font-bold tabular-nums">
+              <time dateTime={dueAt}>{formatInTimeZone(dueAt, timezone)}</time>
+              <span className="block text-xs font-normal text-slate-700">Facility time</span>
+            </dd>
+          </dl>
+        )}
       </div>
       <div className="p-5">
         {children && <div className="mb-4 space-y-2 text-sm text-slate-700 empty:hidden">{children}</div>}

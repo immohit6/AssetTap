@@ -28,3 +28,9 @@ Manager menu = seven groups: Today, Equipment, People, Inspections and tasks, Re
 2. Plain language, Australian English, no developer terms.
 3. Every list has an empty state, every fetch a loading state, every form an error state.
 4. Never remove a security or safety step to save a tap.
+
+## Public and commercial screens
+
+Public marketing and public account frames share the ink-blue and sea-glass tokens in `app/public-brand.css`. Use the public palette when a visitor follows a website action into registration or sign-in. Staff and manager pages continue to use their shared operational components.
+
+The shift timetable is a preview of nominal local times. Use explicit text for overlaps, overnight shifts and unsaved edits. Staff collection confirmations use the deadline returned by the server, formatted in the facility's time zone. Pricing and plan versions use explicit labels for billing mode, release state, draft and published values.

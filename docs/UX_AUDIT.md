@@ -20,3 +20,9 @@ Plain statement of what was and was not done. Items are marked **Done**, **Partl
 - **Signed-in manager and owner screens were not visually checked in a browser** (no staging login available in this session). The new menu is covered by unit tests and by the style-guide sample, not by a real signed-in page.
 - No physical device or screen-reader testing (see Stage 11 checklists).
 - No pixel-level visual regression baseline exists (see `docs/VISUAL_REGRESSION_REPORT.md`).
+
+## Commercial completion pass, 9 December 2026
+
+This pass extends the current integration branch. The main additions are the shift settings editor, catalogue-driven pricing presentation, owner plan comparison and version review, manager Live board refinements, staff confirmations and public layout polish. The Getting started guide now uses a single main landmark. The notification link exposes the visible unread count as part of its accessible name.
+
+The revised shift contract, hosted staging checks and the full published-plan checkout journey remain tracked in [the team handoff](TEAM_HANDOFF.md). See [the frontend completion report](FRONTEND_COMPLETION_REPORT.md) for scope and approval evidence.

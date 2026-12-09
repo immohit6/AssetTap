@@ -45,3 +45,35 @@ test("slow network (about 400 kbit/s, 400 ms delay): the sign-in page still load
   await cdp.send("Network.emulateNetworkConditions", { offline: true, latency: 0, downloadThroughput: 0, uploadThroughput: 0 });
   await cdp.send("Network.emulateNetworkConditions", { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
 });
+
+test("a phone visitor can act on either sample shift after arriving from the hero", async ({ page }, info) => {
+  test.skip(info.project.name !== "phone", "checks the phone viewport");
+  await page.goto("/");
+  await page.getByRole("link", { name: "Try a sample shift" }).click();
+  const demo = page.getByRole("region", { name: "Try a sample shift." });
+  const collect = demo.getByRole("button", { name: "Collect ward phone" });
+  await expect(collect).toBeInViewport({ ratio: 1 });
+  await collect.click();
+  await demo.getByRole("button", { name: "See it at handover" }).click();
+  await demo.getByRole("radio", { name: "Manager" }).check();
+  await expect(demo.getByText("Overdue", { exact: true })).toBeVisible();
+  await demo.getByRole("button", { name: "See the return" }).click();
+  await expect(demo.getByText("The next shift", { exact: true })).toBeVisible();
+  await demo.getByRole("radio", { name: /Aged care/ }).check();
+  await demo.getByRole("radio", { name: "Staff" }).check();
+  await expect(demo.getByRole("button", { name: "Collect floor radio" })).toBeVisible();
+});
+
+test("the getting started guide uses a single main landmark and the skip link reaches it", async ({ page }, info) => {
+  test.skip(info.project.name !== "phone", "checks mobile navigation");
+  await page.goto("/help/getting-started");
+  const main = page.getByRole("main");
+  await expect(main).toHaveCount(1);
+  await page.keyboard.press("Tab");
+  const skip = page.getByRole("link", { name: "Skip to content" });
+  await expect(skip).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(main).toBeFocused();
+  await expect(main.getByRole("heading", { level: 2 })).toHaveCount(7);
+  await expectNoA11yViolations(page, "getting started guide");
+});

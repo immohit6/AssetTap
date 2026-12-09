@@ -1,6 +1,6 @@
 "use client";
 import type { ShiftOption } from "@/lib/staff-api";
-import { formatTimeOnly } from "@/lib/time";
+import { formatInTimeZone } from "@/lib/time";
 
 /** The value sent to the server: a shift name, optionally followed by "|double". */
 export function shiftChoiceValue(name: string, double: boolean): string {
@@ -18,19 +18,33 @@ export function ShiftPicker({ options, timezone, name, double, onChange, disable
   if (options.length < 2) return null;
   const chosen = options.find((o) => o.name === name) ?? options[0]!;
   return (
-    <fieldset className="card space-y-2" disabled={disabled}>
-      <legend className="px-1 font-semibold">Which shift are you working?</legend>
-      <p className="text-sm text-slate-600">Two shifts are overlapping for handover. Your return time depends on your shift.</p>
-      {options.map((o) => (
-        <label key={o.name} className="flex min-h-11 items-center gap-3 rounded-lg border border-slate-300 px-3">
-          <input type="radio" name="shift-choice" value={o.name} checked={chosen.name === o.name} onChange={() => onChange(o.name, false)} className="h-5 w-5" />
-          <span><strong>{o.name}</strong> <span className="text-slate-700">(return by {formatTimeOnly(o.ends_at, timezone)})</span></span>
+    <fieldset className="min-w-0 space-y-2" disabled={disabled}>
+      <legend className="mb-1 font-semibold">Which shift are you working?</legend>
+      <p className="text-sm text-slate-700">Shifts overlap during handover. Your return time is confirmed after you collect.</p>
+      {options.map((option, index) => (
+        <label key={option.name} className="flex min-h-12 items-center gap-3 rounded-xl border border-slate-400 bg-white px-3 py-2 has-checked:border-brand-700 has-checked:bg-brand-50 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-focus">
+          <input type="radio" name="shift-choice" value={option.name} checked={chosen.name === option.name}
+            onChange={() => onChange(option.name, false)} className="size-5 shrink-0 accent-brand-700" />
+          <span className="min-w-0">
+            <span className="flex flex-wrap items-center gap-x-2">
+              <strong className="wrap-anywhere">{option.name}</strong>
+              {index === 0 && <span className="text-xs font-semibold text-brand-700">Default</span>}
+            </span>
+            <span className="block text-sm text-slate-700">
+              Shift ends <time dateTime={option.ends_at}>{formatInTimeZone(option.ends_at, timezone)}</time>
+            </span>
+          </span>
         </label>
       ))}
       {chosen.double_until && (
-        <label className="flex min-h-11 items-center gap-3 px-1">
-          <input type="checkbox" checked={double} onChange={(e) => onChange(chosen.name, e.target.checked)} className="h-5 w-5" />
-          <span>I&apos;m working a double shift (return by {formatTimeOnly(chosen.double_until, timezone)})</span>
+        <label className="flex min-h-12 items-center gap-3 rounded-xl border border-slate-400 bg-white px-3 py-2 has-checked:border-brand-700 has-checked:bg-brand-50 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-focus">
+          <input type="checkbox" checked={double} onChange={(e) => onChange(chosen.name, e.target.checked)} className="size-5 shrink-0 accent-brand-700" />
+          <span className="min-w-0">
+            <span className="block font-semibold">I&apos;m working a double shift</span>
+            <span className="block text-sm text-slate-700">
+              Double shift ends <time dateTime={chosen.double_until}>{formatInTimeZone(chosen.double_until, timezone)}</time>
+            </span>
+          </span>
         </label>
       )}
     </fieldset>

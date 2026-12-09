@@ -6,7 +6,7 @@ import { SetupPin } from "@/components/SetupPin";
 import { ShiftPicker, shiftChoiceValue } from "@/components/ShiftPicker";
 import { SignInEntry, type Who } from "@/components/SignInEntry";
 import { useIdleReset } from "@/components/useIdle";
-import { formatInTimeZone, formatTimeOnly } from "@/lib/time";
+import { formatInTimeZone } from "@/lib/time";
 import type { StaffAction, StaffActionResult } from "@/lib/staff-api";
 import { assetAction, setupPinAction } from "@/app/a/[token]/actions";
 import { FAULT_SEVERITIES, type FaultCategory } from "@/lib/fault-note";
@@ -137,6 +137,7 @@ export function AssetFlow({ token, assetName, facilityName, timezone, badgeSigni
             </p>
           )}
           <StaffError message={error} />
+          <p role="status" className="sr-only">{busy ? "Waiting for confirmation…" : ""}</p>
           {state === "available" && !!lookup.shift_options?.length && (
             <ShiftPicker options={lookup.shift_options} timezone={timezone} name={shift.name} double={shift.double} disabled={busy} onChange={(name, double) => setShift({ name, double })} />
           )}
@@ -224,8 +225,8 @@ export function AssetFlow({ token, assetName, facilityName, timezone, badgeSigni
 
       {step === "done" && result && (
         <StaffConfirmation action={ACTION_LABEL[resultAction] || "Done"} asset={result.asset?.name ?? assetName}
-          at={result.at} timezone={result.timezone ?? timezone} heading={heading} onDone={reset}>
-          {result.action === "collect" && result.due_at && <p className="font-semibold">Please return it by {formatTimeOnly(result.due_at, result.timezone ?? timezone)}.</p>}
+          at={result.at} dueAt={result.action === "collect" ? result.due_at : undefined} timezone={result.timezone ?? timezone}
+          heading={heading} onDone={reset}>
           {result.transfer?.other_name && result.action === "offer_transfer" && <p>Offered to <strong>{result.transfer.other_name}</strong>.</p>}
           {ACTION_NOTE[resultAction] && <p>{ACTION_NOTE[resultAction]}</p>}
         </StaffConfirmation>

@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { SubmitButton } from "@/components/SubmitButton";
-import { Alert, Badge, Card, PageHeader } from "@/components/ui";
+import { Alert, Badge, Card, EmptyState, LinkButton, PageHeader } from "@/components/ui";
 import { centsToDollars } from "@/lib/billing/money";
 import { requirePlatform } from "@/lib/platform";
 import { Notice } from "../Notice";
+import { PlanEditForm } from "../PlanEditForm";
 import { archivePlanAction, createPlanAction, reorderPlansAction, setBaselineAction, setPlanFeaturesAction, updateCustomPlanAction } from "./actions";
 
-export const metadata: Metadata = { title: "Plans", robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: "Plan builder", robots: { index: false, follow: false } };
 
 type FState = "development" | "internal_testing" | "pilot" | "available" | "deprecated" | "disabled";
 interface PlanRow {
@@ -17,7 +19,8 @@ interface PlanRow {
 interface Feature { key: string; name: string; category: string; state: FState; core: boolean; requires: string[] }
 const STATE_LABEL: Record<FState, string> = { development: "In development", internal_testing: "Internal testing", pilot: "Pilot", available: "Available", deprecated: "Deprecated", disabled: "Disabled" };
 const lim = (n: number | null) => (n === null ? "Unlimited" : String(n));
-const money = (c: number) => `$${centsToDollars(c)}`;
+const money = centsToDollars;
+const cell = "border-b border-slate-200 px-3 py-3 align-top";
 
 /**
  * Plans: the public plans (their prices and limits change through plan versions on the pricing page), and custom private plans the owner can build.
@@ -26,46 +29,64 @@ const money = (c: number) => `$${centsToDollars(c)}`;
 export default async function PlansPage({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string }> }) {
   const sp = await searchParams;
   const { supabase } = await requirePlatform("owner");
-  const [plansRes, featuresRes] = await Promise.all([supabase.rpc("platform_plans_overview"), supabase.rpc("platform_features_overview")]);
+  const [plansRes, featuresRes, pricingRes] = await Promise.all([
+    supabase.rpc("platform_plans_overview"), supabase.rpc("platform_features_overview"), supabase.rpc("platform_pricing_overview"),
+  ]);
   if (plansRes.error || featuresRes.error) return <Alert tone="danger">Could not load plans. Please try again.</Alert>;
   const plans = (plansRes.data ?? []) as PlanRow[];
   const features = (featuresRes.data ?? []) as Feature[];
+  const pricing = (pricingRes.data as { plans: { key: string; versions: { status: string; setup_fee_cents: number }[] }[] } | null)?.plans ?? [];
+  const publishedSetup = new Map(pricing.flatMap(({ key, versions }) => {
+    const published = versions.find(({ status }) => status === "published");
+    return published ? [[key, published.setup_fee_cents] as const] : [];
+  }));
   const pub = plans.filter((p) => p.is_public);
   const custom = plans.filter((p) => p.custom);
   const onEvery = new Set(features.filter((f) => pub.length > 0 && pub.every((p) => p.features.some((x) => x.key === f.key))).map((f) => f.key));
   const system = plans.filter((p) => !p.is_public && !p.custom);
   return (
     <>
-      <PageHeader title="Plans" intro="Public plans are sold on the website; change their prices and limits on the pricing page (new versions keep existing customers on their price). Custom plans are private: you build them here and give them to a customer or facility. Every change needs a fresh authenticator code and is logged." />
+      <PageHeader
+        title="Plan builder"
+        intro="Compare plans, check which features they include and manage private plans for individual customers."
+        actions={<LinkButton href="/pricing">View public pricing</LinkButton>}
+      />
       <Notice ok={sp.ok} error={sp.error} />
-      <div className="mt-4 grid gap-6">
-        <Card title="Included in every plan">
+      <nav aria-label="Plan builder sections" className="mb-6 flex flex-wrap gap-2">
+        <LinkButton href="#public-plans">Public plans</LinkButton>
+        <LinkButton href="#private-plans">Private plans</LinkButton>
+        <LinkButton href="/platform/pricing">Pricing versions and promotions</LinkButton>
+      </nav>
+      <section id="public-plans" aria-labelledby="public-plan-heading" className="scroll-mt-5">
+        <h2 id="public-plan-heading" className="mb-2 text-xl font-bold text-slate-900">Compare public plans</h2>
+        <p className="mb-4 text-sm text-slate-700">The columns follow the order customers see on the website. Prices are in AUD, excluding GST.</p>
+        {pub.length > 0 ? <PublicPlanComparison plans={pub} features={features} setupFees={publishedSetup} /> : <EmptyState title="No public plans to compare" />}
+      </section>
+      <div className="mt-6 grid gap-6">
+        {pub.length > 0 && <Card title="Included in every plan">
           <p className="text-sm text-slate-700">Tick what every public plan gets. The website shows exactly this, and a customer who subscribes on their own gets what they were shown. Anything extra for one plan is set on that plan below. A feature cannot be taken off every plan once customers are on a plan that has it.</p>
-          <form action={setBaselineAction} className="mt-3 grid gap-3">
+          <PlanEditForm action={setBaselineAction} className="mt-3 grid gap-3">
             <fieldset>
               <legend className="label">Features every plan gets</legend>
-              <div className="mt-1 flex flex-wrap gap-x-5 gap-y-1">
+              <div className="mt-1 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
                 {features.filter((f) => f.state === "available" || f.core || onEvery.has(f.key)).map((f) => (
-                  <label key={f.key} className="flex items-center gap-1 text-sm text-slate-800">
-                    <input type="checkbox" name="features" value={f.key} defaultChecked={f.core || onEvery.has(f.key)} />
-                    {f.name}{f.core && <span className="text-slate-600"> (always on)</span>}
-                  </label>
+                  <FeatureOption key={f.key} feature={f} features={features} checked={onEvery.has(f.key)} disabled={false} />
                 ))}
               </div>
             </fieldset>
             <div><label className="label" htmlFor="baseline-reason">Reason</label><input id="baseline-reason" name="reason" required minLength={5} maxLength={300} className="field max-w-xl" /></div>
             <SubmitButton pendingText="Saving…">Save what every plan gets</SubmitButton>
-          </form>
-        </Card>
+          </PlanEditForm>
+        </Card>}
 
-        <Card title="Public plans, in the order shown on the website">
-          <form action={reorderPlansAction} className="grid gap-3">
+        {pub.length > 0 && <Card title="Website display order">
+          <PlanEditForm action={reorderPlansAction} className="grid gap-3">
             <ul className="divide-y divide-slate-200">
               {pub.map((p) => (
                 <li key={p.key} className="flex flex-wrap items-center justify-between gap-3 py-3">
                   <div>
-                    <p className="font-semibold text-slate-900">{p.name} <span className="text-sm font-normal text-slate-600">({p.key}, version {p.version})</span></p>
-                    <p className="text-sm text-slate-700">{money(p.monthly_cents)} a month, {money(p.annual_cents)} a year (ex GST). {lim(p.max_assets)} items per facility. {p.features.length} features. {p.organisations} {p.organisations === 1 ? "organisation" : "organisations"}, {p.facilities} {p.facilities === 1 ? "facility" : "facilities"}.</p>
+                    <p className="font-semibold text-slate-900">{p.name}</p>
+                    <p className="text-sm text-slate-700">Current position {p.sort_order}</p>
                   </div>
                   <div>
                     <label className="label" htmlFor={`pos-${p.key}`}>Position</label>
@@ -77,31 +98,44 @@ export default async function PlansPage({ searchParams }: { searchParams: Promis
             <p className="text-sm text-slate-600">The order also decides what counts as an upgrade and what counts as a downgrade.</p>
             <div><label className="label" htmlFor="reorder-reason">Reason</label><input id="reorder-reason" name="reason" required minLength={5} maxLength={300} className="field max-w-xl" /></div>
             <SubmitButton pendingText="Saving…">Save the order</SubmitButton>
-          </form>
-        </Card>
+          </PlanEditForm>
+        </Card>}
 
-        {pub.map((p) => (
-          <FeatureCard key={p.key} plan={p} features={features} editable={false} />
-        ))}
+        {pub.length > 0 && (
+          <Card title="Edit public plan features">
+            <div className="divide-y divide-slate-200">
+              {pub.map((plan) => (
+                <details key={plan.key} className="py-2">
+                  <summary className="min-h-11 cursor-pointer py-2 font-semibold text-slate-900">{plan.name}</summary>
+                  <FeatureForm plan={plan} features={features} />
+                </details>
+              ))}
+            </div>
+          </Card>
+        )}
 
-        <Card title="Create a plan">
-          <form action={createPlanAction} className="grid max-w-xl gap-3">
+        <section id="private-plans" aria-labelledby="private-plan-heading" className="scroll-mt-5">
+          <h2 id="private-plan-heading" className="mb-2 text-xl font-bold text-slate-900">Private plans</h2>
+          <p className="text-sm text-slate-700">Private plans are assigned to customers or facilities from their own records.</p>
+        </section>
+        <Card title="Create a private plan">
+          {plans.some((plan) => !plan.archived) ? <form action={createPlanAction} className="grid max-w-xl gap-3">
             <p className="text-sm text-slate-700">Starts as a private copy of an existing plan (its limits, prices and features), which you can then change. It is never shown on the website.</p>
             <div><label className="label" htmlFor="new-name">Name</label><input id="new-name" name="name" required minLength={3} maxLength={40} className="field" /></div>
             <div><label className="label" htmlFor="new-copy">Copy from</label>
-              <select id="new-copy" name="copy_from" className="field" defaultValue="professional">
+              <select id="new-copy" name="copy_from" className="field" defaultValue={plans.some((p) => p.key === "professional" && !p.archived) ? "professional" : plans.find((p) => !p.archived)?.key}>
                 {plans.filter((p) => !p.archived).map((p) => <option key={p.key} value={p.key}>{p.name} ({p.key})</option>)}
               </select></div>
             <div><label className="label" htmlFor="new-reason">Reason</label><input id="new-reason" name="reason" required minLength={5} maxLength={300} className="field" /></div>
             <SubmitButton pendingText="Creating…">Create the plan</SubmitButton>
-          </form>
+          </form> : <p className="text-sm text-slate-700">No active plan is available to copy.</p>}
         </Card>
 
         {custom.map((p) => (
           <Card key={p.key} title={`${p.name}${p.archived ? " (archived)" : ""}`}>
-            <p className="text-sm text-slate-700">Key {p.key}. Private. {p.organisations} {p.organisations === 1 ? "organisation" : "organisations"}, {p.facilities} {p.facilities === 1 ? "facility" : "facilities"} on it.</p>
+            <p className="flex flex-wrap items-center gap-2 text-sm text-slate-700"><Badge>Private</Badge>{p.archived && <Badge>Archived</Badge>} <span>{p.organisations} {p.organisations === 1 ? "organisation" : "organisations"} · {p.facilities} {p.facilities === 1 ? "facility" : "facilities"}</span></p>
             {!p.archived && (
-              <form action={updateCustomPlanAction} className="mt-3 grid gap-3 sm:grid-cols-2">
+              <PlanEditForm action={updateCustomPlanAction} className="mt-3 grid gap-3 sm:grid-cols-2">
                 <input type="hidden" name="plan" value={p.key} />
                 <div className="sm:col-span-2"><label className="label" htmlFor={`n-${p.key}`}>Name</label><input id={`n-${p.key}`} name="name" required minLength={3} maxLength={40} defaultValue={p.name} className="field" /></div>
                 <div><label className="label" htmlFor={`mf-${p.key}`}>Facilities (blank = unlimited)</label><input id={`mf-${p.key}`} name="max_facilities" inputMode="numeric" defaultValue={p.max_facilities ?? ""} className="field" /></div>
@@ -112,7 +146,7 @@ export default async function PlansPage({ searchParams }: { searchParams: Promis
                 <div><label className="label" htmlFor={`pa-${p.key}`}>Annual price, dollars ex GST</label><input id={`pa-${p.key}`} name="annual" required inputMode="decimal" defaultValue={centsToDollars(p.annual_cents)} className="field" /></div>
                 <div className="sm:col-span-2"><label className="label" htmlFor={`r-${p.key}`}>Reason</label><input id={`r-${p.key}`} name="reason" required minLength={5} maxLength={300} className="field" /></div>
                 <div className="sm:col-span-2"><SubmitButton pendingText="Saving…">Save the plan</SubmitButton></div>
-              </form>
+              </PlanEditForm>
             )}
             <form action={archivePlanAction} className="mt-4 grid max-w-xl gap-2">
               <input type="hidden" name="plan" value={p.key} />
@@ -137,19 +171,77 @@ export default async function PlansPage({ searchParams }: { searchParams: Promis
   );
 }
 
-function FeatureCard({ plan, features, editable }: { plan: PlanRow; features: Feature[]; editable: boolean }) {
+function PublicPlanComparison({ plans, features, setupFees }: { plans: PlanRow[]; features: Feature[]; setupFees: Map<string, number> }) {
+  const included = features.filter((f) => f.core || plans.some((p) => p.features.some((item) => item.key === f.key)));
+  const stats: { label: string; value: (plan: PlanRow) => string }[] = [
+    { label: "Monthly price", value: (plan) => money(plan.monthly_cents) },
+    { label: "Annual price", value: (plan) => money(plan.annual_cents) },
+    { label: "One-time setup fee", value: (plan) => setupFees.has(plan.key) ? money(setupFees.get(plan.key)!) : "Unavailable" },
+    { label: "Items per facility", value: (plan) => lim(plan.max_assets) },
+    { label: "Facilities per account", value: (plan) => lim(plan.max_facilities) },
+    { label: "Staff limit", value: (plan) => lim(plan.max_staff) },
+    { label: "Shared tablet limit", value: (plan) => lim(plan.max_kiosks) },
+    { label: "Organisations on this plan", value: (plan) => String(plan.organisations) },
+    { label: "Facilities on this plan", value: (plan) => String(plan.facilities) },
+  ];
   return (
-    <Card title={`${plan.name}: features`}>
-      {editable ? <FeatureForm plan={plan} features={features} /> : (
-        <>
-          <ul className="flex flex-wrap gap-2">{plan.features.map((f) => <li key={f.key}><Badge tone={f.core ? "info" : "neutral"}>{f.name}</Badge></li>)}</ul>
-          <details className="mt-3">
-            <summary className="cursor-pointer text-sm font-medium text-slate-900">Change the features of this public plan</summary>
-            <div className="mt-3"><FeatureForm plan={plan} features={features} /></div>
-          </details>
-        </>
-      )}
-    </Card>
+    <>
+      <p className="mb-2 text-sm text-slate-700 lg:hidden">Scroll across the table to see all plans.</p>
+      <div role="region" aria-label="Public plan comparison" tabIndex={0} className="relative max-w-full overflow-x-auto rounded-xl border border-slate-200 bg-white">
+        <table className="w-full min-w-[38rem] text-left text-sm">
+          <caption className="sr-only">Published prices, limits and included features by plan</caption>
+          <thead className="bg-brand-50">
+            <tr><th className={cell} scope="col">Price, limits and access</th>{plans.map((plan) => (
+              <th className={cell} scope="col" key={plan.key}>
+                <p className="text-base font-bold">{plan.name}</p>
+                <Link href={`/platform/pricing#version-${plan.key}`} className="inline-flex min-h-11 items-center font-medium underline underline-offset-4">Version {plan.version}<span className="sr-only"> of {plan.name}</span></Link>
+              </th>
+            ))}</tr>
+          </thead>
+          <tbody>
+            {stats.map(({ label, value }) => <tr key={label}>
+              <th scope="row" className={`${cell} font-semibold`}>{label}</th>
+              {plans.map((plan) => <td className={cell} key={plan.key}>{value(plan)}</td>)}
+            </tr>)}
+            {included.map((feature) => <tr key={feature.key}>
+              <th scope="row" className={`${cell} font-semibold`}>{feature.name}
+                {feature.requires.length > 0 && <p className="mt-1 text-xs font-normal text-slate-700">{requirements(feature, features)}</p>}
+              </th>
+              {plans.map((plan) => <td className={cell} key={plan.key}>
+                {feature.core ? <Badge tone="info">Always included</Badge> : plan.features.some((f) => f.key === feature.key)
+                  ? <Badge tone={feature.state === "available" ? "success" : "neutral"}>{feature.state === "available" ? "Included" : STATE_LABEL[feature.state]}</Badge> : "—"}
+              </td>)}
+            </tr>)}
+          </tbody>
+        </table>
+      </div>
+    </>
+  );
+}
+
+function requirements(feature: Feature, features: Feature[]) {
+  const names = feature.requires.map((key) => features.find((item) => item.key === key)?.name ?? key.replaceAll("_", " "));
+  return `Requires ${names.join(", ")}`;
+}
+
+function FeatureOption({ feature, features, checked, disabled }: { feature: Feature; features: Feature[]; checked: boolean; disabled: boolean }) {
+  if (feature.core) return (
+    <div className="flex min-h-11 min-w-0 flex-wrap items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 p-2 text-sm">
+      <input type="hidden" name="features" value={feature.key} />
+      {feature.name}
+      <Badge tone="info">Always included</Badge>
+    </div>
+  );
+
+  return (
+    <label className="flex min-h-11 items-start gap-2 rounded-lg border border-slate-200 p-2 text-sm text-slate-800 has-[:checked]:border-brand-600 has-[:checked]:bg-brand-50">
+      <input className="mt-0.5" type="checkbox" name="features" value={feature.key} defaultChecked={checked} disabled={disabled} />
+      <span>
+        <span className="block font-semibold">{feature.name}</span>
+        {feature.state !== "available" && <span className="block text-slate-700">{STATE_LABEL[feature.state]}</span>}
+        {feature.requires.length > 0 && <span className="block text-slate-700">{requirements(feature, features)}</span>}
+      </span>
+    </label>
   );
 }
 
@@ -160,30 +252,21 @@ function FeatureForm({ plan, features }: { plan: PlanRow; features: Feature[] })
   const groups = new Map<string, Feature[]>();
   for (const f of features) groups.set(f.category, [...(groups.get(f.category) ?? []), f]);
   return (
-    <form action={setPlanFeaturesAction} className="grid gap-3">
+    <PlanEditForm action={setPlanFeaturesAction} className="grid gap-3">
       <input type="hidden" name="plan" value={plan.key} />
       {[...groups.entries()].map(([category, list]) => (
         <fieldset key={category}>
           <legend className="label">{category}</legend>
-          <div className="mt-1 flex flex-wrap gap-x-5 gap-y-1">
-            {list.map((f) => {
-              const on = have.has(f.key);
-              const disabled = f.core || (!allowed(f) && !on);
-              return (
-                <label key={f.key} className="flex items-center gap-1 text-sm text-slate-800">
-                  <input type="checkbox" name="features" value={f.key} defaultChecked={on || f.core} disabled={disabled && !on && !f.core} />
-                  {f.name}
-                  {f.core && <span className="text-slate-600"> (always on)</span>}
-                  {!f.core && f.state !== "available" && <span className="text-slate-600"> ({STATE_LABEL[f.state]})</span>}
-                </label>
-              );
-            })}
+          <div className="mt-1 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+            {list.map((feature) => (
+              <FeatureOption key={feature.key} feature={feature} features={features} checked={have.has(feature.key)} disabled={!allowed(feature) && !have.has(feature.key)} />
+            ))}
           </div>
         </fieldset>
       ))}
       <p className="text-sm text-slate-600">What a feature needs must be ticked too. Features cannot be taken away while customers are on the plan.</p>
       <div><label className="label" htmlFor={`fr-${plan.key}`}>Reason</label><input id={`fr-${plan.key}`} name="reason" required minLength={5} maxLength={300} className="field max-w-xl" /></div>
       <SubmitButton pendingText="Saving…">Save the features</SubmitButton>
-    </form>
+    </PlanEditForm>
   );
 }

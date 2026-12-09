@@ -5,10 +5,10 @@ import { AutoRefresh } from "@/components/AutoRefresh";
 import { Flash } from "@/components/Flash";
 import { StatusBadge, STATUS_LABELS } from "@/components/StatusBadge";
 import { SubmitButton } from "@/components/SubmitButton";
-import { Alert, Card, EmptyState, LinkButton } from "@/components/ui";
+import { Alert, Card, EmptyState, LinkButton, PageHeader } from "@/components/ui";
 import { TONE_ALERT } from "@/components/ui/tones";
 import { getManagerContext } from "@/lib/auth";
-import { formatDuration } from "@/lib/time";
+import { formatDuration, formatInTimeZone } from "@/lib/time";
 import { boardStatuses } from "@/lib/validators";
 import { manageAssetAction } from "./actions";
 
@@ -31,7 +31,7 @@ const STANDARD_FILTERS = [null, "available", "checked_out", "retired"] as const;
 export default async function Board({ searchParams }: { searchParams: Promise<{ status?: string; ok?: string; error?: string }> }) {
   const sp = await searchParams;
   const { supabase, facility, can, orgId } = await getManagerContext();
-  const [{ data, error }, { data: onboarding }, { count: heldCount }] = await Promise.all([
+  const [{ data, error }, { data: onboarding }, { count: heldCount, error: heldError }] = await Promise.all([
     supabase
       .from("asset_board")
       .select("id, name, category, short_code, status, display_status, holder_name, checked_out_at, checked_out_local, due_local")
@@ -43,24 +43,16 @@ export default async function Board({ searchParams }: { searchParams: Promise<{ 
   const ob = onboarding as { done: number; total: number; welcome_seen: boolean; completed: boolean } | null;
   if (ob && !ob.welcome_seen) redirect("/manage/welcome");
   const rows = (data ?? []) as Row[];
+  const loaded = !error && data !== null;
+  const checkedAt = loaded ? new Date().toISOString() : null;
   const filter = boardStatuses.find((s) => s === sp.status);
   const shown = filter ? rows.filter((r) => r.display_status === filter) : rows;
   const count = (s: string) => rows.filter((r) => r.display_status === s).length;
 
   return (
     <>
-      <AutoRefresh />
-      <header className="mb-5 flex flex-wrap items-end justify-between gap-4 rounded-xl bg-brand-900 p-5 text-white sm:p-6">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Live board</h1>
-          <p className="mt-2 max-w-md text-brand-50">See who has each item and when it&apos;s due back. Check overdue, faulty or missing equipment before handover.</p>
-        </div>
-        {can("view") && (
-          <Link href="/manage/handover" className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-brand-100/40 px-4 py-2 font-semibold text-white hover:bg-white/10 focus-visible:outline-white!">
-            Shift handover <span aria-hidden="true" className="size-2 -rotate-45 border-r-2 border-b-2" />
-          </Link>
-        )}
-      </header>
+      <PageHeader title="Live board" intro={`See who has equipment at ${facility.name} and when it’s due back.`}
+        actions={can("view") && <LinkButton href="/manage/handover">Shift handover</LinkButton>} />
       <Flash ok={sp.ok} error={sp.error} />
 
       {ob && !ob.completed && (
@@ -70,7 +62,9 @@ export default async function Board({ searchParams }: { searchParams: Promise<{ 
         </div>
       )}
 
-      {(heldCount ?? 0) > 0 && (
+      {heldError ? (
+        <Alert tone="warning" className="mb-4">The quarantine count couldn’t be checked.</Alert>
+      ) : (heldCount ?? 0) > 0 && (
         <Alert tone="warning" className="mb-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p>{heldCount} {heldCount === 1 ? "item is" : "items are"} in quarantine and cannot be collected.</p>
@@ -79,12 +73,18 @@ export default async function Board({ searchParams }: { searchParams: Promise<{ 
         </Alert>
       )}
 
-      {error ? (
-        <Alert tone="danger" title="Equipment couldn’t be loaded">Refresh the page to try again.</Alert>
+      {!loaded ? (
+        <div className="space-y-3">
+          <Alert tone="danger" title="Equipment couldn’t be loaded">Refresh the board to try again.</Alert>
+          <AutoRefresh />
+        </div>
       ) : (
         <>
           <nav aria-label="Filter by status" className="mb-5 space-y-3">
-            <p className="font-semibold text-slate-900">Needs attention</p>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-lg font-bold text-slate-900">Needs attention</h2>
+              <AutoRefresh snapshot={checkedAt ? { at: checkedAt, local: formatInTimeZone(checkedAt, facility.timezone) } : undefined} />
+            </div>
             <div className="grid grid-cols-3 gap-2 sm:gap-3">
               {ATTENTION.map(({ status, tone }) => {
                 const total = count(status);
@@ -93,7 +93,7 @@ export default async function Board({ searchParams }: { searchParams: Promise<{ 
                     key={status}
                     href={`/manage?status=${status}`}
                     aria-current={filter === status ? "page" : undefined}
-                    className={`flex min-h-19 flex-col justify-between gap-1 rounded-xl border px-2.5 py-2.5 transition-colors hover:shadow-sm sm:min-h-22 sm:px-4 sm:py-3 ${total > 0 ? TONE_ALERT[tone] : "border-slate-200 bg-white text-slate-900"} ${filter === status ? "ring-2 ring-brand-600" : ""}`}
+                    className={`flex min-h-17 flex-col justify-between gap-1 rounded-xl border p-2 sm:min-h-20 sm:px-4 sm:py-3 ${total > 0 ? TONE_ALERT[tone] : "border-slate-200 bg-white text-slate-900"} ${filter === status ? "ring-2 ring-brand-600" : "hover:shadow-sm"}`}
                   >
                     <span className={`text-sm font-semibold ${filter === status ? "underline underline-offset-4" : ""}`}>{STATUS_LABELS[status]}</span>
                     <span className="text-3xl leading-none font-bold tracking-tight tabular-nums">{total}</span>
@@ -125,9 +125,9 @@ export default async function Board({ searchParams }: { searchParams: Promise<{ 
                 <h2 id="equipment-heading" className="text-xl font-bold tracking-tight text-slate-900">
                   {filter ? `${STATUS_LABELS[filter]} equipment` : "Equipment"}
                 </h2>
-                <p className="mt-1 text-sm text-slate-700">Local times in {facility.timezone.replaceAll("_", " ")}.</p>
+                <p className="mt-1 text-sm text-slate-700">{shown.length} {shown.length === 1 ? "item" : "items"} · Times shown for this facility.</p>
               </div>
-              {rows.length > 0 && can("view") && <LinkButton href="/manage/labels?all=1">Print QR labels for all equipment</LinkButton>}
+              {rows.length > 0 && can("view") && <LinkButton href="/manage/labels?all=1">Print all QR labels</LinkButton>}
             </div>
             {rows.length === 0 ? (
               <Card title="Setting up this facility">

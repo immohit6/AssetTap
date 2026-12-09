@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
+import "./public-brand.css";
 
 export const metadata: Metadata = {
   title: { default: "AssetTap: Scan. Collect. Return.", template: "%s | AssetTap" },

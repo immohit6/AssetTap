@@ -7,8 +7,8 @@ export async function NotificationBell() {
   const { data } = await supabase.rpc("my_unread_notifications");
   const n = typeof data === "number" ? data : 0;
   return (
-    <Link href="/manage/notifications" className="btn btn-secondary min-h-10" aria-label={n > 0 ? `Notifications, ${n} unread` : "Notifications"}>
-      Notifications{n > 0 && <span className="ml-2 rounded-full bg-red-700 px-2 text-xs font-semibold text-white" aria-hidden="true">{n > 99 ? "99+" : n}</span>}
+    <Link href="/manage/notifications" className="btn btn-secondary min-h-11">
+      Notifications{n > 0 && <><span className="ml-2 rounded-full bg-red-700 px-2 text-xs font-semibold text-white">{n > 99 ? "99+" : n}</span><span className="sr-only"> unread</span></>}
     </Link>
   );
 }
