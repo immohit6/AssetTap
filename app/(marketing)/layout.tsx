@@ -10,7 +10,7 @@ export default function MarketingLayout({ children }: { children: React.ReactNod
       <a className="skip" href="#main">Skip to content</a>
       <header className="header">
         <div className="wrap header-inner">
-          <BrandWordmark href="/" className="text-[#19382e]" />
+          <BrandWordmark href="/" className="marketing-wordmark" />
           <PublicNav />
           <Link className="button button-outline account-link" href="/login">Manager log in</Link>
         </div>
@@ -18,7 +18,7 @@ export default function MarketingLayout({ children }: { children: React.ReactNod
       <main id="main" tabIndex={-1}>{children}</main>
       <footer className="footer">
         <div className="wrap footer-inner">
-          <div><BrandWordmark href="/" className="text-[#19382e]" /><p className="copyright">© {new Date().getFullYear()} {SITE_NAME}</p></div>
+          <div><BrandWordmark href="/" className="marketing-wordmark" /><p className="copyright">© {new Date().getFullYear()} {SITE_NAME}</p></div>
           <nav className="foot-links" aria-label="Footer navigation">
             <Link href="/about">About us</Link>
             <Link href="/contact">Contact us</Link>

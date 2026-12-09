@@ -153,3 +153,7 @@ Stripe test-mode subscriptions with server-side plan limits, custody transfers, 
 
 - Made the sample shift the main homepage action, kept contact beside it, and tightened the layout on phones.
 - Clarified which links lead to staff workflows, the manager view and plan sizing. The lower contact button now identifies the pilot enquiry.
+
+## Ink blue and sea glass (9 Dec 2026)
+
+- Applied the selected colour direction to the public website. Ink blue carries headings and the wordmark, teal marks primary actions, and sea glass frames the shift demo and pricing. Amber continues to identify overdue equipment in the demo.

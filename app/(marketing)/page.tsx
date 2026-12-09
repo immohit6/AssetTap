@@ -56,7 +56,7 @@ export default async function Home() {
           <h2 id="home-contact-title">Try AssetTap at your facility.</h2>
           <p>Tell us what your hospital or aged care team needs to track and ask us about pilot access.</p>
         </div>
-        <Link className="button button-peach" href="/contact">Ask about pilot access <span className="home-arrow" aria-hidden="true" /></Link>
+        <Link className="button button-tint" href="/contact">Ask about pilot access <span className="home-arrow" aria-hidden="true" /></Link>
       </section>
     </>
   );
