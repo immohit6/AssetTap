@@ -337,9 +337,10 @@ export async function saveNotificationPrefsAction(formData: FormData) {
 
 const rulesSchema = z.object({
   dueRule: z.enum(["hours", "end_of_shift"]),
-  hours: z.coerce.number().int().min(1).max(720),
+  // The number of hours is only needed for the fixed-hours rule. With end-of-shift returns it may be left blank (the saved value is kept).
+  hours: z.preprocess((v) => (v === "" || v == null ? undefined : v), z.coerce.number().int().min(1).max(720).optional()),
   grace: z.coerce.number().int().min(0).max(1440),
-});
+}).refine((v) => v.dueRule === "end_of_shift" || v.hours !== undefined, { path: ["hours"], message: "Enter the number of hours" });
 
 export async function saveRulesAction(formData: FormData) {
   const parsed = rulesSchema.safeParse({ dueRule: formData.get("dueRule"), hours: formData.get("hours"), grace: formData.get("grace") });
@@ -354,7 +355,29 @@ export async function saveRulesAction(formData: FormData) {
   }
   const { supabase, facility } = await getManagerContext();
   const { error } = await supabase.rpc("set_facility_rules", {
-    p_facility_id: facility.id, p_due_rule: parsed.data!.dueRule, p_hours: parsed.data!.hours, p_grace_minutes: parsed.data!.grace, p_shifts: shifts,
+    p_facility_id: facility.id, p_due_rule: parsed.data!.dueRule, p_hours: parsed.data!.hours ?? null, p_grace_minutes: parsed.data!.grace, p_shifts: shifts,
+  });
+  if (error) {
+    const friendly = ruleMessage(error.message);
+    if (friendly) redirect(`/manage/settings?error=rules_invalid&detail=${encodeURIComponent(friendly)}`);
+    backError("/manage/settings", errorCodeFromDb(error.message));
+  }
+  revalidatePath("/manage", "layout");
+  backOk("/manage/settings", "rules_saved");
+}
+
+const policySchema = z.object({
+  early: z.coerce.number().int().min(0).max(60),
+  outOfShift: z.enum(["block", "fixed_hours"]),
+});
+
+/** Early-collection allowance and what happens when nobody's shift is running. Manager-only, audited by the database function. */
+export async function saveShiftPolicyAction(formData: FormData) {
+  const parsed = policySchema.safeParse({ early: formData.get("early"), outOfShift: formData.get("outOfShift") });
+  if (!parsed.success) backError("/manage/settings", "rules_invalid");
+  const { supabase, facility } = await getManagerContext();
+  const { error } = await supabase.rpc("set_facility_shift_policy", {
+    p_facility_id: facility.id, p_early_minutes: parsed.data!.early, p_out_of_shift_policy: parsed.data!.outOfShift,
   });
   if (error) {
     const friendly = ruleMessage(error.message);
@@ -370,7 +393,7 @@ function ruleMessage(message: string): string | null {
   const known = [
     "Shifts must not overlap", "At most two shifts can overlap at the same time", "Two shifts can overlap by at most 2 hours (a handover)", "Shift names cannot contain |", "Shift times must look like 07:00", "A shift must start and end at different times", "Shift names must be different",
     "Each shift needs a name of up to 40 characters", "Add at least one shift to use end-of-shift due times", "Hours must be between 1 and 720",
-    "Grace must be between 0 and 1440 minutes", "Use at most 6 shifts",
+    "Grace must be between 0 and 1440 minutes", "Use at most 6 shifts", "Early collection must be between 0 and 60 minutes", "Unknown out-of-shift rule",
   ];
   return known.find((k) => message.includes(k)) ?? null;
 }

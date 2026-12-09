@@ -65,6 +65,10 @@ try {
     check(`rows kept: ${t}`, (await count(t)) === before[k], `${before[k]} -> ${await count(t)}`);
   check("manager keeps the owner role", (await one(`select role from public.memberships where user_id = $1`, [user])).role === "owner");
   check("asset statuses unchanged (5 available, 1 faulty)", JSON.stringify((await db.query(`select status, count(*)::int n from public.assets group by 1 order by 1`)).rows) === JSON.stringify([{ status: "available", n: 5 }, { status: "faulty", n: 1 }]));
+  // Shift policy (20270111000100): an existing facility keeps exactly its behaviour. New defaults apply only to facilities created afterwards.
+  const fac0 = await one(`select due_rule, early_collect_minutes, out_of_shift_policy, overdue_hours from public.facilities where id = $1`, [fac]);
+  check("existing facility keeps fixed-hours returns, no early allowance, explicit fixed-hours policy", fac0.due_rule === "hours" && fac0.early_collect_minutes === 0 && fac0.out_of_shift_policy === "fixed_hours" && fac0.overdue_hours === 12, JSON.stringify(fac0));
+  check("existing facility did not gain any shifts", (await count("shifts")) === 0);
   // Known, intended consequences.
   const person = await one(`select credential_state, pin_hash is null as no_pin from public.people where id = $1`, [staff]);
   check("existing staff member becomes a legacy credential (needs a new setup code)", person?.credential_state === "legacy");

@@ -13,6 +13,10 @@ export interface Facility {
   overdue_hours: number;
   due_rule: "hours" | "end_of_shift";
   grace_minutes: number;
+  /** Minutes before a shift starts that staff may already collect for it (0 to 60). */
+  early_collect_minutes: number;
+  /** When no shift is running: refuse the collection ("block") or use the fixed hours ("fixed_hours"). */
+  out_of_shift_policy: "block" | "fixed_hours";
   alerts_enabled: boolean;
   escalate_after_minutes: number;
   auto_missing_days: number | null;
@@ -44,7 +48,7 @@ const loadManagerContext = cache(async () => {
   // Every facility this person can see (row level security decides), oldest first; the cookie only picks among them.
   const { data: visible } = await supabase
     .from("facilities")
-    .select("id, org_id, name, timezone, overdue_hours, due_rule, grace_minutes, alerts_enabled, escalate_after_minutes, auto_missing_days, badge_signin")
+    .select("id, org_id, name, timezone, overdue_hours, due_rule, grace_minutes, early_collect_minutes, out_of_shift_policy, alerts_enabled, escalate_after_minutes, auto_missing_days, badge_signin")
     .is("archived_at", null)
     .order("created_at")
     .order("id")

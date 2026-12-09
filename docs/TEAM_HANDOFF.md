@@ -10,6 +10,16 @@ One place for "I need something from the other side". Add a line, say who has it
 | Ready for staging recheck | `/manage/assets` | Stacked mobile rows and wrapping search controls. | Signed-in audit, 8 Dec 2026 |
 | Ready for staging recheck | `/manage/history` | Stacked mobile history rows and wrapping date and item filters. | Signed-in audit, 8 Dec 2026 |
 
+## Backend to Design: new interface contracts (8 Dec 2026 onward)
+
+| Status | What changed in the backend | What design needs to do |
+| --- | --- | --- |
+| Open | **Shift policy** (`20270111000100_shift_policy.sql`, `saveShiftPolicyAction`, `saveRulesAction`). New facilities start on end-of-shift returns with AM 07:00-15:15, PM 15:00-23:15, Night 23:00-07:15, a 15-minute early-collection allowance, zero grace, and collecting outside every shift refused. | `/manage/settings`: (1) the "hours" box must be optional (not `required`) and hidden or disabled when "end of shift" is selected; `saveRulesAction` now accepts it blank. (2) Add two controls posting to `saveShiftPolicyAction`: `early` (0 to 60, whole minutes) and `outOfShift` (`block` = "Refuse collection when no shift is running", `fixed_hours` = "Use the fixed hours instead"). Both values are on the facility object (`early_collect_minutes`, `out_of_shift_policy`). |
+| Open | **Staff message** `no_shift_running` | The staff collect screen and kiosk receive `{ ok: false, code: "no_shift_running", message }` when collecting is refused. Show the message as is (plain English, already written) and keep the person signed in with a clear "ask your manager" path. Returns are unaffected. |
+| Open | **Shift choice list** (`shift_options` in the lookup answer) now also lists the shift about to start inside the early allowance, flagged `starting_soon: true` (extra keys `starts_at`, `starting_soon`). | Show it as a normal choice during the overlap, labelled so staff know it has not started yet ("starts 15:00"). The first entry is still the default. |
+| Open | **Public catalogue** (`docs/CATALOGUE_CONTRACT.md`) | Adopt `lib/billing/public-catalogue.ts` or mirror it; show unlimited as "Unlimited"; show the setup fee; keep the API's order; use `billing_available` to choose Buy or Enquire. `components/ActivationCard.tsx` prints a null limit today. |
+| Open | **Reconcile `main`** | `main` has only one commit that `dev/final-programme` lacks: the squash of your frontend PR (`98ca110`, PR 31). A trial merge conflicts in 14 files, all yours (see below). Please confirm nothing from the squash is missing on `dev/final-programme`, then I will merge `main` into it taking this branch's versions of those files. I will not resolve design files myself. Conflicts: `app/a/[token]/page.tsx`, `app/kiosk/enrol/[token]/page.tsx`, `app/kiosk/page.tsx`, `app/login/page.tsx`, `app/manage/layout.tsx`, `app/manage/page.tsx`, `app/page.tsx`, `app/signup/page.tsx`, `components/AssetFlow.tsx`, `components/AuthForm.tsx`, `components/CredentialEntry.tsx`, `components/KioskFlow.tsx`, `components/StaffPresentation.tsx`, `docs/BUILD_LOG.md`. |
+
 ## Design to Backend (needs a backend change)
 
 | Status | Need | Why |
