@@ -125,3 +125,21 @@ Same method as the 8 Dec pass: throwaway owner login on the staging demo organis
 Result: 36 of 36 pages loaded with no errors, 0 accessibility violations, 0 pages scrolling sideways. The three earlier overflow pages (Live board, Assets, History) are fixed.
 Not covered: limited roles, platform console, actions that change data. Load times are inflated by the sandbox distance to the Sydney database. The login was deleted afterwards.
 
+## Role, isolation and action checks, 9 Dec 2026 (staging, fictional organisation)
+
+Script: `e2e/staging-roles-audit.mjs`. It uses a fictional organisation with two facilities and four throwaway logins (owner, facility manager and viewer limited to one facility, platform administrator). Part A makes real calls as each user; part B opens every page as each role in a browser. 44 checks: 41 passed, 3 failed, and all 3 are the same single defect.
+
+Verified (real behaviour, not page loads):
+- A facility manager and a viewer see only their own facility's equipment and history. Neither can read another organisation's facility. A signed-out request reads nothing.
+- No role can write the equipment table directly or delete history or audit records.
+- A facility manager can add equipment in their facility and cannot in another (refused, 403). A viewer cannot add equipment or change settings. A facility manager cannot add staff or change the shift policy in another facility.
+- An owner can add a staff member and change the shift policy. The change is saved and appears in the audit log; an invalid early-collection value is refused.
+- The staff collect/return function cannot be called by an owner, a facility manager or a signed-out visitor.
+- Billing pages return "not found" to a facility manager and a viewer. The all-facilities report refuses a facility manager with a clear message. Viewers are also kept out of Equipment, Guests and the role import page. Nothing the viewer can open is closed to the facility manager, and nothing the facility manager can open is closed to the owner.
+- Every `/platform` page returns "not found" to a facility manager and to an organisation owner. A platform administrator (after the authenticator code) opens all 21 pages with no server errors and no accessibility violations.
+- Customer managers are offered two-step sign-in once ("Set up now" or "Set up later"); the script chose "Set up later".
+
+Defect for Codex (design): colour contrast on Handover, `/manage/handover`. The shift link's secondary text (`a[href="/manage/handover?shift=AM"] > .ml-1.opacity-80`) is #cfe4e2 on #0f766e, a ratio of 4.13 where 4.5 is needed. It appears for every role.
+
+Not covered: the staff collect/return flow itself (needs a real staff PIN and the kiosk), the kiosk, the new-customer sign-up with payment, and the guest set-up. Data-changing actions were run through the same manager functions the pages call, not by clicking each form. The fictional organisation stays on staging, labelled "(fictional)", with no logins; its history cannot be deleted by design.
+
