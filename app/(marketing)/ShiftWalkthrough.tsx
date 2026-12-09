@@ -1,65 +1,148 @@
 "use client";
 
 import { useState } from "react";
-import { TAGLINE } from "@/lib/site";
 
-const stops = [
-  { label: "Collect", time: "6:30 am" },
-  { label: "Handover", time: "2:35 pm" },
-  { label: "Return", time: "2:42 pm" },
+const scenarios = [
+  {
+    id: "hospital",
+    label: "Hospital",
+    item: "Ward phone 12",
+    equipment: "ward phone",
+    facility: "Harbourbank Hospital",
+    holder: "Alex Morgan",
+    collected: "7:00 am",
+    due: "3:00 pm",
+    handover: "3:05 pm",
+    returned: "3:12 pm",
+  },
+  {
+    id: "aged-care",
+    label: "Aged care",
+    item: "Floor radio 03",
+    equipment: "floor radio",
+    facility: "Wattle House",
+    holder: "Sam Taylor",
+    collected: "6:30 am",
+    due: "2:30 pm",
+    handover: "2:35 pm",
+    returned: "2:42 pm",
+  },
 ] as const;
 
-const moments = {
-  available: {
-    stop: 0,
-    screen: "Staff phone",
-    status: "Available",
-    note: "It’s the start of Sam’s shift. The radio is available after Sam scans its label and signs in.",
-    details: [["Equipment", "Radio · R-03"], ["Facility", "Wattle House"]],
-    action: "Collect radio",
-    next: "collected",
-  },
-  collected: {
-    stop: 0,
-    screen: "Staff phone",
-    status: "Collected",
-    note: "Sam now has the radio. The Live board shows who collected it and when it went out.",
-    details: [["Held by", "Sam Taylor"], ["Collected at", "6:30 am"]],
-    action: "See it at handover",
-    next: "overdue",
-  },
-  overdue: {
-    stop: 1,
-    screen: "Manager Live board",
-    status: "Overdue",
-    note: "At handover, the manager can see who has the radio and how long it’s been out. It’s past the facility’s eight-hour limit.",
-    details: [["Held by", "Sam Taylor"], ["Out since", "6:30 am · 8 h 5 min ago"]],
-    action: "Return radio on tablet",
-    next: "returned",
-  },
-  returned: {
-    stop: 2,
-    screen: "Shared tablet",
-    status: "Returned",
-    note: "The tablet confirms the return. The Live board shows the radio as available for the next shift.",
-    details: [["Returned at", "2:42 pm"], ["Now", "Available to collect"]],
-    action: "Try the shift again",
-    next: "available",
-  },
-} as const;
+const views = [
+  { id: "staff", label: "Staff" },
+  { id: "manager", label: "Manager" },
+] as const;
+
+type Scenario = (typeof scenarios)[number];
+type View = (typeof views)[number]["id"];
+type Step = "available" | "collected" | "handover" | "returned";
+
+type Moment = {
+  stop: "Collect" | "Handover" | "Return";
+  status: string;
+  tone?: "out" | "overdue";
+  details: [label: string, value: string][];
+  note: string;
+  action: string;
+  next: Step;
+};
+
+function getMoment(scenario: Scenario, step: Step, view: View): Moment {
+  const { equipment, holder, due, collected, returned } = scenario;
+  const manager = view === "manager";
+
+  switch (step) {
+    case "available":
+      return {
+        stop: "Collect",
+        status: "Available",
+        details: [["Held by", "No one"], ["Collected at", "—"]],
+        note: manager
+          ? `The ${equipment} is ready at the start of the shift. Once someone collects it, their name appears on the live board.`
+          : `${holder} has scanned the label and signed in. The ${equipment} is ready to collect.`,
+        action: manager ? "See the collection" : `Collect ${equipment}`,
+        next: "collected",
+      };
+    case "collected":
+      return {
+        stop: "Collect",
+        status: manager ? "Checked out" : "Collected",
+        tone: "out",
+        details: [["Held by", holder], ["Collected at", collected], ["Due back", due]],
+        note: manager
+          ? `The live board shows who has the ${equipment}, when they collected it and when it’s due back.`
+          : `The phone confirms the collection. ${holder} can take the ${equipment} on shift.`,
+        action: "See it at handover",
+        next: "handover",
+      };
+    case "handover":
+      return {
+        stop: "Handover",
+        status: manager ? "Overdue" : "With you",
+        tone: manager ? "overdue" : "out",
+        details: [["Held by", holder], ["Collected at", collected], ["Due back", due]],
+        note: manager
+          ? `The ${equipment} is five minutes overdue at handover. The live board shows who to check with.`
+          : `${holder} still has the ${equipment} at handover and can return it on a shared tablet.`,
+        action: manager ? "See the return" : `Return ${equipment}`,
+        next: "returned",
+      };
+    case "returned":
+      return {
+        stop: "Return",
+        status: manager ? "Available" : "Returned",
+        details: [["Returned at", returned], ["Ready for", "The next shift"]],
+        note: manager
+          ? `The ${equipment} is available on the live board again. The return time is recorded in its history.`
+          : `The shared tablet confirms the return. The next shift can collect the ${equipment}.`,
+        action: "Try the shift again",
+        next: "available",
+      };
+  }
+}
 
 export default function ShiftWalkthrough() {
-  const [current, setCurrent] = useState<keyof typeof moments>("available");
-  const moment = moments[current];
+  const [scenario, setScenario] = useState<Scenario>(scenarios[0]);
+  const [view, setView] = useState<View>("staff");
+  const [step, setStep] = useState<Step>("available");
+
+  const moment = getMoment(scenario, step, view);
+  const screen = view === "manager" ? "Manager live board" : step === "returned" ? "Shared tablet" : "Staff phone";
+  const stops = [
+    { label: "Collect", time: scenario.collected },
+    { label: "Handover", time: scenario.handover },
+    { label: "Return", time: scenario.returned },
+  ];
 
   return (
     <section className="wrap shift-example" id="shift-example" aria-labelledby="shift-title">
       <div className="shift-story">
-        <h2 id="shift-title">One radio, one shift.</h2>
-        <p className="section-intro"><strong>{TAGLINE}</strong> Try the staff and manager experience with a fictional radio at Wattle House.</p>
+        <h2 id="shift-title">Try a sample shift.</h2>
+        <p className="section-intro">Follow a sample item from collection to return. Switch between the staff and manager views at any step.</p>
+        <fieldset className="shift-scenarios">
+          <legend>Choose a setting</legend>
+          <div className="shift-choice-grid">
+            {scenarios.map((option) => (
+              <label className="shift-choice" key={option.id}>
+                <input
+                  type="radio"
+                  name="sample-shift-setting"
+                  value={option.id}
+                  checked={scenario.id === option.id}
+                  onChange={() => {
+                    setScenario(option);
+                    setStep("available");
+                  }}
+                />
+                <span className="shift-choice-copy"><strong>{option.label}</strong><small>{option.item}</small></span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
         <ol className="shift-controls" role="list" aria-label="Shift timeline">
-          {stops.map(({ label, time }, index) => (
-            <li key={label} aria-current={moment.stop === index ? "step" : undefined}>
+          {stops.map(({ label, time }) => (
+            <li key={label} aria-current={moment.stop === label ? "step" : undefined}>
               <span aria-hidden="true" className="shift-stop-dot" />
               <span>{label}</span>
               <span className="shift-stop-time">{time}</span>
@@ -70,15 +153,32 @@ export default function ShiftWalkthrough() {
 
       <div className="shift-stage">
         <div className="shift-preview">
+          <fieldset className="shift-view">
+            <legend>View as</legend>
+            <div className="shift-choice-grid">
+              {views.map((option) => (
+                <label className="shift-choice" key={option.id}>
+                  <input
+                    type="radio"
+                    name="sample-shift-view"
+                    value={option.id}
+                    checked={view === option.id}
+                    onChange={() => setView(option.id)}
+                  />
+                  <span className="shift-choice-copy"><strong>{option.label}</strong></span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
           <div id="shift-preview" aria-live="polite" aria-atomic="true">
             <header className="shift-preview-heading">
-              <p>{moment.screen}</p>
-              <p>Wattle House</p>
+              <p>{screen}</p>
+              <p>{scenario.facility}</p>
             </header>
             <div className="shift-item">
               <div className="shift-item-heading">
-                <h3>Ward radio 03</h3>
-                <span className={current === "overdue" ? "shift-status shift-status-overdue" : "shift-status"}>{moment.status}</span>
+                <h3>{scenario.item}</h3>
+                <span className={moment.tone ? `shift-status shift-status-${moment.tone}` : "shift-status"}>{moment.status}</span>
               </div>
               <dl>
                 {moment.details.map(([label, value]) => (
@@ -89,7 +189,7 @@ export default function ShiftWalkthrough() {
             <p className="shift-note">{moment.note}</p>
           </div>
           <div className="shift-action">
-            <button type="button" className="button" aria-controls="shift-preview" onClick={() => setCurrent(moment.next)}>
+            <button type="button" className="button" aria-controls="shift-preview" onClick={() => setStep(moment.next)}>
               {moment.action}<span className="shift-action-arrow" aria-hidden="true" />
             </button>
           </div>

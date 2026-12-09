@@ -157,3 +157,7 @@ Stripe test-mode subscriptions with server-side plan limits, custody transfers, 
 ## Ink blue and sea glass (9 Dec 2026)
 
 - Applied the selected colour direction to the public website. Ink blue carries headings and the wordmark, teal marks primary actions, and sea glass frames the shift demo and pricing. Amber continues to identify overdue equipment in the demo.
+
+## Hospital and aged care sample shifts (9 Dec 2026)
+
+- The homepage demo follows a ward phone at a sample hospital or a floor radio at a sample aged care facility. Staff and manager views share the same shift, so visitors can compare collection, overdue handover and return without restarting. All sample data and interactions stay in the browser.

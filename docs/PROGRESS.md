@@ -224,3 +224,5 @@ Applied to `assettap-staging` (migration 20270106000200, via the Supabase API, c
 - **Design, 9 Dec 2026:** Refined homepage calls to action, phone spacing and links to staff, manager and pricing pages.
 
 - **Design, 9 Dec 2026:** Applied the ink blue and sea glass palette across the public website.
+
+- **Design, 9 Dec 2026:** Added hospital and aged care sample shifts to the homepage, with staff and manager views that follow the same equipment.
