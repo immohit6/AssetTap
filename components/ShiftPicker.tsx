@@ -12,15 +12,15 @@ export function shiftChoiceValue(name: string, double: boolean): string {
  * is preselected, so a person who doesn't touch it gets the same result as before. The database checks the choice.
  */
 export function ShiftPicker({ options, timezone, name, double, onChange, disabled }: {
-  options: ShiftOption[]; timezone: string; name: string; double: boolean;
+  options: (ShiftOption & { starts_at?: string; starting_soon?: boolean })[]; timezone: string; name: string; double: boolean;
   onChange: (name: string, double: boolean) => void; disabled?: boolean;
 }) {
-  if (options.length < 2) return null;
+  if (options.length < 2 && !options[0]?.starting_soon) return null;
   const chosen = options.find((o) => o.name === name) ?? options[0]!;
   return (
     <fieldset className="min-w-0 space-y-2" disabled={disabled}>
       <legend className="mb-1 font-semibold">Which shift are you working?</legend>
-      <p className="text-sm text-slate-700">Shifts overlap during handover. Your return time is confirmed after you collect.</p>
+      <p className="text-sm text-slate-700">Choose from the shifts available to you. Your return time is confirmed after you collect.</p>
       {options.map((option, index) => (
         <label key={option.name} className="flex min-h-12 items-center gap-3 rounded-xl border border-slate-400 bg-white px-3 py-2 has-checked:border-brand-700 has-checked:bg-brand-50 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-focus">
           <input type="radio" name="shift-choice" value={option.name} checked={chosen.name === option.name}
@@ -31,7 +31,7 @@ export function ShiftPicker({ options, timezone, name, double, onChange, disable
               {index === 0 && <span className="text-xs font-semibold text-brand-700">Default</span>}
             </span>
             <span className="block text-sm text-slate-700">
-              Shift ends <time dateTime={option.ends_at}>{formatInTimeZone(option.ends_at, timezone)}</time>
+              {option.starting_soon && option.starts_at && <>Starts <time dateTime={option.starts_at}>{formatInTimeZone(option.starts_at, timezone)}</time> · </>}Shift ends <time dateTime={option.ends_at}>{formatInTimeZone(option.ends_at, timezone)}</time>
             </span>
           </span>
         </label>

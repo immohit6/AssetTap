@@ -1,3 +1,4 @@
+import { capacityLabel } from "@/lib/billing/public-catalogue";
 import { Alert, Card } from "@/components/ui";
 import { SubmitButton } from "@/components/SubmitButton";
 import { checkoutAction, portalAction } from "@/app/manage/billing/actions";
@@ -38,7 +39,7 @@ export function ActivationCard({ act, mode, catalogue, justReturned, setupFeeNot
             {catalogue.plans.map((p) => (
               <li key={p.key} className="rounded-lg border border-slate-200 p-3">
                 <p className="font-semibold">{p.name}</p>
-                <p className="text-sm text-slate-700">{p.active_assets_per_facility} active items per facility, unlimited staff</p>
+                <p className="text-sm text-slate-700">{capacityLabel(p)}, unlimited staff</p>
                 {act.setup_fee_due && (p.setup_fee_cents ?? 0) > 0 && <p className="text-sm text-slate-700">Plus a one-time setup fee of {dollars(p.setup_fee_cents ?? 0)} + GST on your first payment</p>}
                 <form action={checkoutAction} className="mt-2 grid gap-2">
                   <input type="hidden" name="plan" value={p.key} />

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { PERSONAL_ALERT_KINDS } from "@/lib/notification-kinds";
 import { Flash } from "@/components/Flash";
-import { ShiftRulesEditor } from "@/components/ShiftRulesEditor";
+import { ShiftCollectionPolicy, ShiftRulesEditor } from "@/components/ShiftRulesEditor";
 import { storedClockTime } from "@/components/shift-schedule";
 import { SubmitButton } from "@/components/SubmitButton";
 import { Alert, Card, PageHeader } from "@/components/ui";
@@ -33,6 +33,9 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
       {shiftsError ? (
         <Alert tone="danger" title="Shift rules could not be loaded">Refresh the page to try again.</Alert>
       ) : <ShiftRulesEditor key={JSON.stringify([facility.id, rules])} saved={rules} canEdit={canEdit} timezone={facility.timezone} />}
+
+      <ShiftCollectionPolicy key={JSON.stringify([facility.id, facility.early_collect_minutes, facility.out_of_shift_policy])}
+        initialEarly={facility.early_collect_minutes} initialPolicy={facility.out_of_shift_policy} hours={facility.overdue_hours} canEdit={canEdit} />
 
       <Card title="Alerts by email" className="mt-6">
         <Alert tone="warning" className="mb-3">Alerts are prepared and queued, but <strong>no emails are sent yet</strong>: sending starts once an email service is connected to AssetTap. Turning this on now means alerts are ready the day it is.</Alert>

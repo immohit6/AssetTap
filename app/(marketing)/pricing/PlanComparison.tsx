@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { capacityLabel } from "@/lib/billing/public-catalogue";
 import type { Interval } from "@/lib/billing/plans";
 import { findEquipmentPlan, requestPublicCatalogue, signupHref, type PublicCatalogue } from "./publicCatalogue";
 import styles from "./pricing.module.css";
@@ -75,7 +76,7 @@ export default function PlanComparison({ contactEmail }: { contactEmail: string 
           const subject = encodeURIComponent(`AssetTap enquiry — ${plan.name} — ${interval}`);
           const fit = plan.key === smallestFit?.key;
           const amount = annual ? plan.annual_cents : plan.monthly_cents;
-          const capacity = plan.active_assets_per_facility;
+          const available = !enquiry && plan.billing_available === true;
           const button = fit ? "button" : "button button-outline";
 
           return (
@@ -89,18 +90,18 @@ export default function PlanComparison({ contactEmail }: { contactEmail: string 
                 <p>{plan.setup_fee_cents ? `${money(plan.setup_fee_cents)} one-off setup fee` : "No setup fee"}</p>
               </div>
               <ul className={styles.features}>
-                <li><strong>{capacity === null ? "Unlimited active items per facility" : `Up to ${formatCount(capacity)} active items per facility`}</strong></li>
+                <li><strong>{capacityLabel(plan)}</strong></li>
                 <li>Unlimited staff</li>
                 {plan.features.map(feature => <li key={feature.key}>{feature.name}{feature.release_status === "enabled" ? "" : " — not yet available"}</li>)}
               </ul>
-              {enquiry
+              {!available
                 ? <a className={button} href={`mailto:${contactEmail}?subject=${subject}`}>Enquire about {plan.name}</a>
                 : <Link className={button} href={signupHref(plan.key, interval)}>{test ? "Choose (test)" : "Choose"} {plan.name}</Link>}
             </article>
           );
         })}
       </div>
-      {!enquiry && <p className={styles.journey}>You’ll verify your manager account and set up your facility before confirming payment.</p>}
+      {!enquiry && catalogue.plans.some(plan => plan.billing_available) && <p className={styles.journey}>You’ll verify your manager account and set up your facility before confirming payment.</p>}
     </>
   );
 }

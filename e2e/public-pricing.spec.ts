@@ -10,7 +10,7 @@ const published = {
   trial_requires_card: false,
   plans: [
     {
-      key: "business", name: "Sample Plus", version: 2, monthly_cents: 7500, annual_cents: 73000,
+      key: "business", name: "Sample Plus", version: 2, status: "published", display_order: 1, assets_unlimited: true, billing_available: true, monthly_cents: 7500, annual_cents: 73000,
       setup_fee_cents: 19000, active_assets_per_facility: null, tax_treatment: "exclusive", staff: "unlimited",
       features: [
         { key: "board", name: "Live equipment board", release_status: "enabled" },
@@ -18,7 +18,7 @@ const published = {
       ],
     },
     {
-      key: "starter", name: "Sample Essential", version: 1, monthly_cents: 2000, annual_cents: 20000,
+      key: "starter", name: "Sample Essential", version: 1, status: "published", display_order: 2, assets_unlimited: false, billing_available: false, monthly_cents: 2000, annual_cents: 20000,
       setup_fee_cents: 0, active_assets_per_facility: 30, tax_treatment: "exclusive", staff: "unlimited", features: [],
     },
   ],
@@ -29,6 +29,7 @@ test("uses the published catalogue order, amounts and selected checkout intent",
   await page.goto("/pricing");
   const plus = page.getByRole("article", { name: "Sample Plus" });
   await expect(page.getByRole("article").first()).toHaveAccessibleName("Sample Plus");
+  await expect(page.getByRole("link", { name: "Enquire about Sample Essential" })).toBeVisible();
   await expect(plus).toContainText("Unlimited active items per facility");
   await expect(plus).toContainText("$190.00 one-off setup fee");
   await expect(plus).toContainText("Live equipment board");

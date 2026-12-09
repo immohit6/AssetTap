@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { SubmitButton } from "@/components/SubmitButton";
 import { Alert, Badge, Card, EmptyState, LinkButton, PageHeader } from "@/components/ui";
+import type { PublicPlan } from "@/lib/billing/public-catalogue";
 import { centsToDollars } from "@/lib/billing/money";
 import { requirePlatform } from "@/lib/platform";
 import { Notice } from "../Notice";
@@ -29,18 +30,18 @@ const cell = "border-b border-slate-200 px-3 py-3 align-top";
 export default async function PlansPage({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string }> }) {
   const sp = await searchParams;
   const { supabase } = await requirePlatform("owner");
-  const [plansRes, featuresRes, pricingRes] = await Promise.all([
-    supabase.rpc("platform_plans_overview"), supabase.rpc("platform_features_overview"), supabase.rpc("platform_pricing_overview"),
+  const [plansRes, featuresRes] = await Promise.all([
+    supabase.rpc("platform_plans_overview"), supabase.rpc("platform_features_overview"),
   ]);
   if (plansRes.error || featuresRes.error) return <Alert tone="danger">Could not load plans. Please try again.</Alert>;
   const plans = (plansRes.data ?? []) as PlanRow[];
   const features = (featuresRes.data ?? []) as Feature[];
-  const pricing = (pricingRes.data as { plans: { key: string; versions: { status: string; setup_fee_cents: number }[] }[] } | null)?.plans ?? [];
-  const publishedSetup = new Map(pricing.flatMap(({ key, versions }) => {
-    const published = versions.find(({ status }) => status === "published");
-    return published ? [[key, published.setup_fee_cents] as const] : [];
-  }));
-  const pub = plans.filter((p) => p.is_public);
+  const pub = plans.filter((p) => p.is_public && !p.archived);
+  const previews = new Map(await Promise.all(pub.map(async plan => {
+    const { data, error } = await supabase.rpc("platform_plan_preview", { p_plan: plan.key });
+    const preview = data as { shown_publicly: boolean; entry: PublicPlan } | null;
+    return [plan.key, error || !preview?.shown_publicly ? null : preview.entry] as const;
+  })));
   const custom = plans.filter((p) => p.custom);
   const onEvery = new Set(features.filter((f) => pub.length > 0 && pub.every((p) => p.features.some((x) => x.key === f.key))).map((f) => f.key));
   const system = plans.filter((p) => !p.is_public && !p.custom);
@@ -59,8 +60,8 @@ export default async function PlansPage({ searchParams }: { searchParams: Promis
       </nav>
       <section id="public-plans" aria-labelledby="public-plan-heading" className="scroll-mt-5">
         <h2 id="public-plan-heading" className="mb-2 text-xl font-bold text-slate-900">Compare public plans</h2>
-        <p className="mb-4 text-sm text-slate-700">The columns follow the order customers see on the website. Prices are in AUD, excluding GST.</p>
-        {pub.length > 0 ? <PublicPlanComparison plans={pub} features={features} setupFees={publishedSetup} /> : <EmptyState title="No public plans to compare" />}
+        <p className="mb-4 text-sm text-slate-700">Prices and item limits come from the published customer preview. Select a version to review changes before publishing.</p>
+        {pub.length > 0 ? <PublicPlanComparison plans={pub} features={features} previews={previews} /> : <EmptyState title="No public plans to compare" />}
       </section>
       <div className="mt-6 grid gap-6">
         {pub.length > 0 && <Card title="Included in every plan">
@@ -171,13 +172,17 @@ export default async function PlansPage({ searchParams }: { searchParams: Promis
   );
 }
 
-function PublicPlanComparison({ plans, features, setupFees }: { plans: PlanRow[]; features: Feature[]; setupFees: Map<string, number> }) {
+function PublicPlanComparison({ plans, features, previews }: { plans: PlanRow[]; features: Feature[]; previews: Map<string, PublicPlan | null> }) {
   const included = features.filter((f) => f.core || plans.some((p) => p.features.some((item) => item.key === f.key)));
+  function price(plan: PlanRow, field: "monthly_cents" | "annual_cents" | "setup_fee_cents") {
+    const preview = previews.get(plan.key);
+    return preview ? money(preview[field]) : "Unavailable";
+  }
   const stats: { label: string; value: (plan: PlanRow) => string }[] = [
-    { label: "Monthly price", value: (plan) => money(plan.monthly_cents) },
-    { label: "Annual price", value: (plan) => money(plan.annual_cents) },
-    { label: "One-time setup fee", value: (plan) => setupFees.has(plan.key) ? money(setupFees.get(plan.key)!) : "Unavailable" },
-    { label: "Items per facility", value: (plan) => lim(plan.max_assets) },
+    { label: "Monthly price", value: (plan) => price(plan, "monthly_cents") },
+    { label: "Annual price", value: (plan) => price(plan, "annual_cents") },
+    { label: "One-time setup fee", value: (plan) => price(plan, "setup_fee_cents") },
+    { label: "Items per facility", value: (plan) => { const preview = previews.get(plan.key); return preview ? lim(preview.active_assets_per_facility) : "Unavailable"; } },
     { label: "Facilities per account", value: (plan) => lim(plan.max_facilities) },
     { label: "Staff limit", value: (plan) => lim(plan.max_staff) },
     { label: "Shared tablet limit", value: (plan) => lim(plan.max_kiosks) },

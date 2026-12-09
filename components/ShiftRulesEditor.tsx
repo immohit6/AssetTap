@@ -2,7 +2,7 @@
 
 import { useRef, useState, type FormEvent } from "react";
 import { useFormStatus } from "react-dom";
-import { saveRulesAction } from "@/app/manage/actions";
+import { saveRulesAction, saveShiftPolicyAction } from "@/app/manage/actions";
 import { SubmitButton } from "@/components/SubmitButton";
 import { Alert, Badge, Button, Card, Field } from "@/components/ui";
 import {
@@ -42,7 +42,7 @@ export function ShiftRulesEditor({ saved, canEdit, timezone }: { saved: Rules; c
   const schedule = analyseShiftSchedule(shifts);
   const changedShifts = JSON.stringify(shifts.filter(hasShiftInput).map(({ name, start, end }) => ({ name: name.trim(), start, end }))) !== JSON.stringify(saved.shifts);
   const dirty = changedShifts || dueRule !== saved.dueRule || hours !== String(saved.hours) || grace !== String(saved.grace);
-  const hoursProblem = inRange(hours, 1, 720) ? undefined : "Enter whole hours from 1 to 720.";
+  const hoursProblem = dueRule === "hours" && !inRange(hours, 1, 720) ? "Enter whole hours from 1 to 720." : undefined;
   const graceProblem = inRange(grace, 0, 1440) ? undefined : "Enter whole minutes from 0 to 1440.";
   const needsShift = dueRule === "end_of_shift" && !shifts.some(hasShiftInput);
   const invalidRows = schedule.problems.some(problem => Object.keys(problem).length > 0);
@@ -115,7 +115,7 @@ export function ShiftRulesEditor({ saved, canEdit, timezone }: { saved: Rules; c
             <div className="grid gap-2 sm:grid-cols-2">
               <label className={`flex min-h-11 cursor-pointer items-start gap-2.5 rounded-xl border p-3 ${dueRule === "end_of_shift" ? "border-brand-600 bg-brand-50" : "border-slate-200 bg-white"}`}>
                 <input type="radio" name="dueRule" value="end_of_shift" checked={dueRule === "end_of_shift"} onChange={() => setDueRule("end_of_shift")} className="mt-1 size-4 shrink-0 accent-brand-700" />
-                <span><strong className="block text-brand-900">End of the assigned shift</strong><span className="mt-0.5 block text-sm text-slate-700">Use the facility’s shift times. The hours below apply if no shift is running.</span></span>
+                <span><strong className="block text-brand-900">End of the assigned shift</strong><span className="mt-0.5 block text-sm text-slate-700">Use the facility’s shift times. The collection policy sets what happens outside a shift.</span></span>
               </label>
               <label className={`flex min-h-11 cursor-pointer items-start gap-2.5 rounded-xl border p-3 ${dueRule === "hours" ? "border-brand-600 bg-brand-50" : "border-slate-200 bg-white"}`}>
                 <input type="radio" name="dueRule" value="hours" checked={dueRule === "hours"} onChange={() => setDueRule("hours")} className="mt-1 size-4 shrink-0 accent-brand-700" />
@@ -124,9 +124,9 @@ export function ShiftRulesEditor({ saved, canEdit, timezone }: { saved: Rules; c
             </div>
           </fieldset>
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
-            <Field label={dueRule === "hours" ? "Hours after collection" : "Fallback hours"} required error={showProblems ? hoursProblem : undefined}>
+            {dueRule === "hours" && <Field label="Hours after collection" required error={showProblems ? hoursProblem : undefined}>
               {props => <input {...props} name="hours" type="number" min={1} max={720} required inputMode="numeric" value={hours} onChange={event => setHours(event.target.value)} className="field" />}
-            </Field>
+            </Field>}
             <Field label="Overdue grace period (minutes)" hint="Set to 0 to flag equipment as soon as it is due." required error={showProblems ? graceProblem : undefined}>
               {props => <input {...props} name="grace" type="number" min={0} max={1440} required inputMode="numeric" value={grace} onChange={event => setGrace(event.target.value)} className="field" />}
             </Field>
@@ -219,6 +219,39 @@ export function ShiftRulesEditor({ saved, canEdit, timezone }: { saved: Rules; c
   );
 }
 
+export function ShiftCollectionPolicy({ initialEarly, initialPolicy, hours, canEdit }: {
+  initialEarly: number; initialPolicy: "block" | "fixed_hours"; hours: number; canEdit: boolean;
+}) {
+  const [early, setEarly] = useState(String(initialEarly));
+  const [policy, setPolicy] = useState(initialPolicy);
+  const dirty = early !== String(initialEarly) || policy !== initialPolicy;
+
+  return (
+    <Card title="Shift collection policy" className="mt-6">
+      <p className="mb-4 text-sm text-slate-700">These rules apply when equipment is due at the end of a shift.</p>
+      <form action={saveShiftPolicyAction}>
+        <RulesFields disabled={!canEdit}>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Early collection (minutes)" hint="Allow collection up to 60 minutes before a shift starts." required>
+              {props => <input {...props} className="field" name="early" type="number" min={0} max={60} step={1} required inputMode="numeric" value={early} onChange={event => setEarly(event.target.value)} />}
+            </Field>
+            <Field label="When no shift is available">
+              {props => <select {...props} className="field" name="outOfShift" value={policy} onChange={event => setPolicy(event.target.value === "block" ? "block" : "fixed_hours")}>
+                <option value="block">Refuse collection</option>
+                <option value="fixed_hours">Use the saved fixed hours ({hours} h)</option>
+              </select>}
+            </Field>
+          </div>
+          {canEdit && <div className="mt-4 flex flex-wrap items-center gap-3">
+            <SubmitButton pendingText="Saving policy…">Save collection policy</SubmitButton>
+            <p role="status" className="text-sm font-semibold text-slate-700">{dirty ? "Unsaved policy changes" : "Showing saved policy"}</p>
+          </div>}
+        </RulesFields>
+      </form>
+    </Card>
+  );
+}
+
 function RulesFields({ disabled = false, children }: { disabled?: boolean; children: React.ReactNode }) {
   const { pending } = useFormStatus();
   return <fieldset disabled={disabled || pending} className="min-w-0">{children}</fieldset>;
@@ -274,7 +307,7 @@ function SchedulePreview({ schedule, shifts, shiftBased }: { schedule: Schedule;
         ) : <p className="mt-1 text-sm text-slate-700">No shifts overlap.</p>}
         {shiftBased && (
           <p className="mt-3 text-sm leading-6 text-slate-700">
-            Staff can collect for the incoming shift once it starts. During overlap they can choose which shift they’ll return equipment by.
+            Staff choose from the shifts available at collection. The early-collection allowance may make an upcoming shift available before it starts.
           </p>
         )}
       </div>

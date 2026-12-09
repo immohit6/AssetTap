@@ -9,9 +9,9 @@ function fixture() {
       ["business", "Plus", 3990, 39900, 25000, null],
       ["starter", "Essential", 990, 9900, 0, 10],
       ["professional", "Standard", 1990, 19900, 10000, 30],
-    ].map(([key, name, monthly_cents, annual_cents, setup_fee_cents, active_assets_per_facility]) => ({
+    ].map(([key, name, monthly_cents, annual_cents, setup_fee_cents, active_assets_per_facility], display_order) => ({
       key, name, monthly_cents, annual_cents, setup_fee_cents, active_assets_per_facility,
-      version: 1, tax_treatment: "exclusive", staff: "unlimited",
+      version: 1, status: "published", display_order, assets_unlimited: active_assets_per_facility === null, tax_treatment: "exclusive", staff: "unlimited",
       features: [{ key: "analytics", name: "Analytics", release_status: "roadmap" }],
     })),
   };
