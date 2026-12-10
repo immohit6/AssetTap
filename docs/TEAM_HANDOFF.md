@@ -25,10 +25,10 @@ One place for "I need something from the other side". Add a line, say who has it
 
 | Status | Need | Why |
 | --- | --- | --- |
-| Open · Claude | Revised shift contract | The new early-collection and out-of-shift controls are wired to your action. The settings action still accepts four indexed shifts while the database supports six. Please align capacity and confirm the contract for explicit double-shift pairings. Staff see the server choices and confirmed deadline. |
+| Done by Claude, design to finish | Revised shift contract | The new early-collection and out-of-shift controls are wired to your action. The settings action still accepts four indexed shifts while the database supports six. Please align capacity and confirm the contract for explicit double-shift pairings. Staff see the server choices and confirmed deadline. |
 | Open · Claude | Published catalogue and checkout reconciliation | Public pricing uses the returned order, published amounts, fees, limits and billing mode. Please verify that the catalogue and Stripe resolve the same published version for both intervals, including zero setup fees versus the legacy shared-fee fallback. Confirm the approved GST treatment for the catalogue response and invoices. |
-| Open · Claude | Keep Live board filter after row actions | The asset action accepts a bare return path. Preserve an allowlisted status on its redirect so completing a row action can return to the filtered list. |
-| Open · Claude | Signed-in staging and business-rule review | Run the existing manager audit with a throwaway staging account and verify owner plan publication, public catalogue, signup, checkout and original customer pricing in test mode. Confirm staff and tablet due times across overnight shifts. Review the frontend batch against permissions, MFA and data integrity. |
+| Done by Claude, design to finish | Keep Live board filter after row actions | The asset action accepts a bare return path. Preserve an allowlisted status on its redirect so completing a row action can return to the filtered list. |
+| Done by Claude (audit); Stripe part still blocked on owner | Signed-in staging and business-rule review | Run the existing manager audit with a throwaway staging account and verify owner plan publication, public catalogue, signup, checkout and original customer pricing in test mode. Confirm staff and tablet due times across overnight shifts. Review the frontend batch against permissions, MFA and data integrity. |
 
 ## Notes
 
@@ -36,3 +36,15 @@ One place for "I need something from the other side". Add a line, say who has it
 
 - Pages that were slow in the audit (Guests, Live board, Facilities) were measured from a sandbox far from the Australian database. Re-time from Australia before treating them as problems.
 - Re-run the signed-in audit after each design batch: it needs a throwaway staging login (the backend side creates and deletes it).
+
+## Update from Claude, 10 Dec 2026 (after merging PR 32)
+
+Backend changes made because of your requests (no migrations; both are in `app/manage/actions.ts` and `lib/safe-return.ts`):
+
+1. **Shifts: six rows, never dropped silently.** `saveRulesAction` now reads rows 0 to 5 (the database limit is 6) and refuses anything filled in beyond that with "Use at most 6 shifts". Before this, a facility with 5 or 6 shifts would have lost the extra ones when saved through the form. **Design to do:** set `SHIFT_SLOTS` to 6 in `components/shift-schedule.ts` and remove the "too many shifts" block that assumed four. Inputs stay named `name0..name5`, `start0..start5`, `end0..end5`.
+2. **Return path can keep the status filter.** Row actions now accept `returnTo=/manage?status=<status>` (also `/manage/assets?status=...`). Only a known status is kept (`available`, `checked_out`, `overdue`, `faulty`, `missing`, `retired`); every other query, off-site address or odd path falls back safely, and the `ok=` / `error=` messages are added to the existing query. **Design to do:** put the current filter into the hidden `returnTo` field of the row forms on the Live board and the assets list.
+3. **Still open for design:** `/manage/handover` colour contrast (listed above); it still fails for every role on the merged code.
+4. **Blocked on the owner, not on design:** the Stripe checkout reconciliation (webhook to staging, price approval).
+
+What backend would like from design next, in order: (a) the two "design to do" items above; (b) the handover contrast fix; (c) branded, plain-English layouts for the e-mails the backend will send (account confirmation, manager invitation, password reset, overdue equipment, fault reported, inspection due, plan changed). Give each a subject line, a short body and a button label as a file under `docs/email-templates/`, and the backend will wire them up once the owner picks an e-mail provider; (d) the restricted-account screens for a payment that failed or a suspended account: say clearly that returning equipment still works; (e) a printable checklist for the physical-device tests (phones, tablets, label scanning, kiosk) and a short script for the human usability sessions; (f) the reconcile-with-`main` decision on the 14 conflicting files.
+

@@ -15,14 +15,11 @@ import { assetSchema, badgeSchema, kioskSchema, staffSchema, uuidSchema } from "
 import { serverEnv } from "@/lib/env";
 import { parseChecklistText } from "@/lib/maintenance";
 import { ACTIVE_FACILITY_COOKIE } from "@/lib/facility-select";
+import { safeManageReturn, withQueryParam } from "@/lib/safe-return";
 
-/** Only same-site /manage paths are valid return targets (no open redirects). */
-function safeReturn(value: FormDataEntryValue | null, fallback: string): string {
-  const v = typeof value === "string" ? value : "";
-  return /^\/manage(\/[A-Za-z0-9_\-/]*)?$/.test(v) ? v : fallback;
-}
-function backOk(path: string, code: OkCode): never { redirect(`${path}?ok=${code}`); }
-function backError(path: string, code: ErrorCode): never { redirect(`${path}?error=${code}`); }
+const safeReturn = safeManageReturn;
+function backOk(path: string, code: OkCode): never { redirect(withQueryParam(path, "ok", code)); }
+function backError(path: string, code: ErrorCode): never { redirect(withQueryParam(path, "error", code)); }
 
 // ------------------------------------------------------------------ assets
 
@@ -335,6 +332,9 @@ export async function saveNotificationPrefsAction(formData: FormData) {
 
 // ----------------------------------------------------------- shifts and due times
 
+/** Same limit as set_facility_rules in the database. */
+const MAX_SHIFT_ROWS = 6;
+
 const rulesSchema = z.object({
   dueRule: z.enum(["hours", "end_of_shift"]),
   // The number of hours is only needed for the fixed-hours rule. With end-of-shift returns it may be left blank (the saved value is kept).
@@ -345,12 +345,14 @@ const rulesSchema = z.object({
 export async function saveRulesAction(formData: FormData) {
   const parsed = rulesSchema.safeParse({ dueRule: formData.get("dueRule"), hours: formData.get("hours"), grace: formData.get("grace") });
   if (!parsed.success) backError("/manage/settings", "rules_invalid");
+  // The database allows up to MAX_SHIFT_ROWS shifts. Never drop a row silently: anything filled in beyond that is refused.
   const shifts: { name: string; start: string; end: string }[] = [];
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < MAX_SHIFT_ROWS + 10; i++) {
     const name = String(formData.get(`name${i}`) ?? "").trim();
     const start = String(formData.get(`start${i}`) ?? "").trim();
     const end = String(formData.get(`end${i}`) ?? "").trim();
     if (!name && !start && !end) continue;
+    if (i >= MAX_SHIFT_ROWS) redirect(`/manage/settings?error=rules_invalid&detail=${encodeURIComponent("Use at most 6 shifts")}`);
     shifts.push({ name, start, end });
   }
   const { supabase, facility } = await getManagerContext();

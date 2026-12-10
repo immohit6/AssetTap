@@ -234,3 +234,8 @@ Applied to `assettap-staging` (migration 20270106000200, via the Supabase API, c
 ## 9 Dec 2026: commercial launch completion programme (backend)
 
 Done: shift policy (D-086), catalogue contract (D-087), both applied to staging; production upgrade rehearsal 97/97 over 74 pending migrations. Not done and blocked on the owner: Stripe genuine test payment (webhook points at an old preview), e-mail provider, price approval. Full detail: `docs/BACKEND_COMPLETION_REPORT.md`. Design hand-offs: `docs/TEAM_HANDOFF.md`.
+
+## 10 Dec 2026: Codex's PR 32 merged into the integration branch
+
+PR 32 (frontend completion) reviewed and merged. Backend follow-ups done: shift settings now accept six shifts and refuse more (instead of dropping extras), and row actions can return to a filtered list. Audit on the merged build: 36 of 36 manager pages clean; role checks 41 of 44 (one Handover contrast defect, with design). Next: Stripe journey and e-mail (blocked on owner), reconcile with `main`.
+

@@ -143,3 +143,10 @@ Defect for Codex (design): colour contrast on Handover, `/manage/handover`. The 
 
 Not covered: the staff collect/return flow itself (needs a real staff PIN and the kiosk), the kiosk, the new-customer sign-up with payment, and the guest set-up. Data-changing actions were run through the same manager functions the pages call, not by clicking each form. The fictional organisation stays on staging, labelled "(fictional)", with no logins; its history cannot be deleted by design.
 
+## Re-run on the merged integration branch, 10 Dec 2026 (after PR 32)
+
+Local build of `dev/final-programme` at `3b86479` (including Codex's frontend), staging database, fictional logins deleted afterwards.
+- Manager pages, demo organisation, owner: 36 of 36 loaded, 0 errors, 0 accessibility violations, 0 pages scrolling sideways.
+- Roles and platform checks: 41 of 44 passed. The 3 failures are the same Handover colour-contrast defect seen by three roles. Nothing else failed: isolation, permissions, hidden billing pages, history protection and the platform console all behave as on 9 Dec.
+- Codex's changes (21 commits on this branch, plus PR 31 on `main`) touched no migrations, `lib/`, server actions, API routes, scripts, database tests or dependencies. `codex/public-website` is already contained in this branch.
+
