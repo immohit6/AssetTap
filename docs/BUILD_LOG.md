@@ -165,3 +165,7 @@ Stripe test-mode subscriptions with server-side plan limits, custody transfers, 
 ## Commercial frontend completion pass (9 Dec 2026)
 
 - Kept the current integration implementations after comparing the PR #31 squash on main. Used the existing action contracts for shift settings, staff transactions and plan publishing. Recorded remaining contract and staging checks in the team handoff.
+
+## Ink-blue public header (10 Dec 2026)
+
+- Applied the selected ink-blue header to the public website. Enlarged the AssetTap mark and wordmark and used sea glass for the manager login button. The phone menu keeps the same links and larger touch targets.

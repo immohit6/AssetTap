@@ -239,3 +239,5 @@ Done: shift policy (D-086), catalogue contract (D-087), both applied to staging;
 
 PR 32 (frontend completion) reviewed and merged. Backend follow-ups done: shift settings now accept six shifts and refuse more (instead of dropping extras), and row actions can return to a filtered list. Audit on the merged build: 36 of 36 manager pages clean; role checks 41 of 44 (one Handover contrast defect, with design). Next: Stripe journey and e-mail (blocked on owner), reconcile with `main`.
 
+
+- **Design, 10 Dec 2026:** Applied the approved ink-blue public header with the larger AssetTap wordmark.
