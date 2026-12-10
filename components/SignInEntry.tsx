@@ -9,7 +9,7 @@ import { staffPrimary, staffSecondary } from "@/components/StaffPresentation";
 export type Who = { employeeRef: string } | { badge: string };
 
 const DIGITS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"];
-const inputClass = "field h-14 rounded-xl! bg-[#faf8f2]!";
+const inputClass = "field h-14 rounded-xl! bg-brand-paper!";
 
 /**
  * Two-step staff sign-in: who you are (Employee ID, not secret) and then your PIN (secret, masked).

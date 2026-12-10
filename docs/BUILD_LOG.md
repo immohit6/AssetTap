@@ -177,3 +177,8 @@ Stripe test-mode subscriptions with server-side plan limits, custody transfers, 
 ## Stable plan feature layout (10 Dec 2026)
 
 - Kept the feature editor's status in a consistent, full-width row. On and Off labels take equal space, and feature cards size to the space inside the editor.
+
+## Shared AssetTap palette (10 Dec 2026)
+
+- Applied the public site’s ink blue, sea glass, teal and cool white across account, manager, owner, staff and shared-tablet screens. Consolidated colour values in the shared stylesheet and kept operational status colours distinct.
+- Made the workspace sidebar group labels larger and extra bold, including Today, Equipment and People in the manager area.

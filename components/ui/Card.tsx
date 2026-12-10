@@ -11,7 +11,7 @@ export function Card({ title, children, className = "", as: Tag = "section" }: {
 
 export function PageHeader({ title, intro, actions }: { title: string; intro?: ReactNode; actions?: ReactNode }) {
   return (
-    <header className="mb-6 flex flex-wrap items-start justify-between gap-x-5 gap-y-3 rounded-2xl border border-[#dce4db] bg-[#fffdf8] px-5 py-4 sm:px-6 sm:py-5">
+    <header className="mb-6 flex flex-wrap items-start justify-between gap-x-5 gap-y-3 rounded-2xl border border-brand-line bg-white px-5 py-4 sm:px-6 sm:py-5">
       <div className="min-w-0 max-w-2xl">
         <h1 className="text-3xl font-bold tracking-tight text-brand-900 sm:text-4xl">{title}</h1>
         {intro && <p className="mt-2 leading-relaxed text-slate-700">{intro}</p>}

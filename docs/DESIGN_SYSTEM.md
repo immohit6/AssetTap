@@ -5,12 +5,12 @@ Live reference: `/design-system` (not indexed by search; every block in every st
 ## Colour (already in `app/globals.css`)
 | Token | Value | Use |
 | --- | --- | --- |
-| brand-600 | #0F766E | Primary buttons, links, focus ring |
-| brand-700 | #0B5F58 | Hover, brand text |
-| brand-900 | #0A3D39 | Dark brand: current-page text, headings on tinted panels |
-| brand-100 / 50 | #D3F3EE / #EFFAF8 | Current-page tint, calm panels |
-| page background | slate-50 = #F8FAFC | Every page |
-| ink / muted | slate-900 / slate-700 | Text (at least 4.5:1 on white) |
+| brand-600 | #007A70 | Primary buttons, links, focus ring |
+| brand-700 | #00655D | Hover, brand text |
+| brand-900 | #122B45 | Dark brand: current-page text, headings on tinted panels |
+| brand-100 / 50 | #DDF4EF / #E5F4F2 | Current-page tint, calm panels |
+| page background | brand-paper = #F8FBFC | Every page |
+| ink / muted | brand-900 / brand-muted | Text (at least 4.5:1 on white) |
 
 Status colours (success, warning, danger, info, neutral) come only from `components/ui/tones.ts`. **Colour never carries meaning alone**: every status has words, current navigation also has weight, underline and `aria-current`.
 
@@ -31,6 +31,6 @@ Manager menu = seven groups: Today, Equipment, People, Inspections and tasks, Re
 
 ## Public and commercial screens
 
-Public marketing and public account frames share the ink-blue and sea-glass tokens in `app/public-brand.css`. Use the public palette when a visitor follows a website action into registration or sign-in. Staff and manager pages continue to use their shared operational components.
+Public, account, manager, owner and staff screens use the same tokens in `app/globals.css`. The main headers share ink blue, with a white wordmark and sea-glass mark. Use the paper background, white cards and teal actions. Use the message tones above for operational status. Workspace navigation uses extra-bold ink-blue group labels and a sea-glass highlight on the current link.
 
 The shift timetable is a preview of nominal local times. Use explicit text for overlaps, overnight shifts and unsaved edits. Staff collection confirmations use the deadline returned by the server, formatted in the facility's time zone. Pricing and plan versions use explicit labels for billing mode, release state, draft and published values.

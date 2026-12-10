@@ -17,16 +17,16 @@ export default async function ManageLayout({ children }: { children: React.React
   return (
     <div className="min-h-screen">
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-10 focus:rounded focus:bg-white focus:p-2">Skip to content</a>
-      <header className="workspace-header no-print">
+      <header className="brand-masthead no-print">
         <div className="mx-auto flex max-w-[90rem] flex-wrap items-center justify-between gap-x-5 gap-y-2 px-4 py-3 sm:px-6 lg:px-8">
           <div className="flex min-w-0 flex-wrap items-center gap-x-3">
-            <BrandWordmark href="/manage" className="text-brand-900" />
-            {facilities.length <= 1 && <span className="min-w-0 wrap-anywhere text-sm font-semibold text-slate-700">{facility.name}</span>}
+            <BrandWordmark href="/manage" />
+            {facilities.length <= 1 && <span className="min-w-0 wrap-anywhere text-sm font-semibold text-brand-100">{facility.name}</span>}
           </div>
           <div className="flex min-w-0 flex-wrap items-center gap-2">
             {facilities.length > 1 && (
               <form action={switchFacilityAction} className="flex min-w-0 max-w-full items-center gap-2">
-                <label htmlFor="facilitySwitch" className="text-sm font-medium text-slate-700">Facility</label>
+                <label htmlFor="facilitySwitch" className="text-sm font-medium text-brand-100">Facility</label>
                 <select id="facilitySwitch" name="facilityId" defaultValue={facility.id} className="field min-w-0 max-w-64!">
                   {facilities.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
                 </select>

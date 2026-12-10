@@ -243,3 +243,5 @@ PR 32 (frontend completion) reviewed and merged. Backend follow-ups done: shift 
 - **Design, 10 Dec 2026:** Applied the approved ink-blue public header with the larger AssetTap wordmark.
 
 - **Design, 10 Dec 2026:** Made the owner’s plan feature controls easier to reach and scan. Added the personal-phone staff passkey request to the team handoff for backend review.
+
+- **Design, 10 Dec 2026:** Standardised the homepage palette across public, account, manager, owner and staff surfaces. Strengthened workspace navigation group labels on desktop and mobile.

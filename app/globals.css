@@ -1,18 +1,25 @@
 @import "tailwindcss";
 
-@theme {
-  --color-brand-50: #effaf8;
-  --color-brand-100: #d3f3ee;
-  --color-brand-600: #0f766e;
-  --color-brand-700: #0b5f58;
-  --color-brand-900: #0a3d39;
-  --color-focus: #0f766e;
+@theme static {
+  --color-brand-paper: #f8fbfc;
+  --color-brand-50: #e5f4f2;
+  --color-brand-100: #ddf4ef;
+  --color-brand-200: #b9dad6;
+  --color-brand-600: #007a70;
+  --color-brand-700: #00655d;
+  --color-brand-900: #122b45;
+  --color-brand-muted: #425a6c;
+  --color-brand-line: #d4e3e9;
+  --color-brand-outline: #9fbdbf;
+  --color-focus: var(--color-brand-600);
+  --color-slate-50: var(--color-brand-paper);
+  --color-slate-900: var(--color-brand-900);
   --radius-card: 0.75rem;
   --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 }
 
 html { -webkit-text-size-adjust: 100%; }
-body { @apply bg-[#f6f7f1] text-slate-900 antialiased; }
+body { @apply bg-brand-paper text-brand-900 antialiased; }
 
 :where(a, button, input, select, textarea, summary):focus-visible {
   outline: 3px solid var(--color-focus);
@@ -26,7 +33,7 @@ body { @apply bg-[#f6f7f1] text-slate-900 antialiased; }
 .field { @apply block min-h-11 w-full min-w-0 max-w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-base text-slate-900 transition-colors hover:border-brand-600 focus:border-brand-700; }
 .label { @apply mb-1 block text-sm font-semibold text-slate-700; }
 @layer components {
-  .card { @apply min-w-0 rounded-2xl border border-[#dce4db] bg-white p-4 shadow-[0_7px_24px_-21px_#19382e70]; }
+  .card { @apply min-w-0 rounded-2xl border border-brand-line bg-white p-4 shadow-[0_7px_24px_-21px_#122b4570]; }
 }
 
 .platform-console form .field {
@@ -59,24 +66,24 @@ body { @apply bg-[#f6f7f1] text-slate-900 antialiased; }
 }
 
 /* The same surfaces and interaction detail carry through every workspace tab. */
-.workspace-header {
-  background: #fffdf8;
-  border-bottom: 1px solid #d8e2db;
-  box-shadow: 0 1px 0 #19382e08;
-}
+.brand-masthead { background: var(--color-brand-900); color: var(--color-white); }
+.brand-masthead .site-wordmark { color: var(--color-white); }
+.brand-masthead .site-wordmark > span { background: var(--color-brand-100); color: var(--color-brand-900); }
+.brand-masthead :focus-visible { outline-color: var(--color-brand-100); }
+
 .workspace-mobile-nav {
-  background: #eef5ef;
-  border-bottom: 1px solid #d8e2db;
+  background: var(--color-brand-50);
+  border-bottom: 1px solid var(--color-brand-line);
 }
 .workspace-rail {
   padding: .7rem;
-  border: 1px solid #d8e2db;
+  border: 1px solid var(--color-brand-line);
   border-radius: 1rem;
-  background: #fffdf8;
-  box-shadow: 0 8px 24px -20px #19382e55;
+  background: var(--color-white);
+  box-shadow: 0 8px 24px -20px #122b4555;
 }
 .workspace-nav-group { padding-block: .45rem; }
-.workspace-nav-group + .workspace-nav-group { border-top: 1px solid #d8e2db; }
+.workspace-nav-group + .workspace-nav-group { border-top: 1px solid var(--color-brand-line); }
 .workspace-main { overflow-wrap: anywhere; }
 .workspace-main > h1 { color: var(--color-brand-900); font-size: clamp(1.65rem, 3.2vw, 2.25rem); line-height: 1.12; }
 .workspace-main h1 { letter-spacing: -.035em; }
@@ -90,7 +97,7 @@ body { @apply bg-[#f6f7f1] text-slate-900 antialiased; }
 .record-table-frame { min-width: 0; }
 .record-table { table-layout: fixed; }
 .record-table :is(th, td) { padding: .75rem; vertical-align: top; white-space: normal; overflow-wrap: anywhere; }
-.record-table thead { background: #f1f6f1; }
+.record-table thead { background: var(--color-brand-50); }
 .record-label { display: none; }
 
 @media (max-width: 79.999rem) {
@@ -112,13 +119,13 @@ body { @apply bg-[#f6f7f1] text-slate-900 antialiased; }
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: .6rem .85rem;
     padding: .85rem;
-    border: 1px solid #dce4db;
+    border: 1px solid var(--color-brand-line);
     border-radius: .8rem;
     background: white;
   }
   .record-table tbody :is(th, td) { min-width: 0; padding: 0; }
   .record-table tbody th { grid-column: 1 / -1; order: -1; color: var(--color-brand-900); }
-  .record-label { display: block; margin-bottom: .18rem; color: #4c6056; font-size: .75rem; font-weight: 700; }
+  .record-label { display: block; margin-bottom: .18rem; color: var(--color-brand-muted); font-size: .75rem; font-weight: 700; }
 }
 
 .reading-page { overflow-wrap: anywhere; }
