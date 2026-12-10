@@ -31,13 +31,13 @@ function EquipmentTile({ name, detail, action, disabled, pending, onClick }: {
   return (
     <button
       type="button"
-      className="group flex min-h-19 w-full items-center justify-between gap-3 rounded-2xl border border-[#d8e1d8] bg-white px-4 py-3 text-left shadow-sm transition-colors enabled:hover:border-brand-600 enabled:hover:bg-brand-50 disabled:cursor-not-allowed"
+      className="group flex min-h-19 w-full items-center justify-between gap-3 rounded-2xl border border-brand-line bg-white px-4 py-3 text-left shadow-sm transition-colors enabled:hover:border-brand-600 enabled:hover:bg-brand-50 disabled:cursor-not-allowed"
       disabled={disabled}
       aria-busy={pending || undefined}
       onClick={onClick}
     >
       <span className="min-w-0">
-        <span className="block wrap-anywhere text-lg leading-tight font-bold text-[#19382e]">{name}</span>
+        <span className="block wrap-anywhere text-lg leading-tight font-bold text-brand-900">{name}</span>
         {detail && <span className="mt-1 block wrap-anywhere text-sm text-slate-700">{detail}</span>}
       </span>
       <span className={`inline-flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold ${action === "Return" ? "bg-brand-700 text-white" : "bg-brand-50 text-brand-900 group-hover:bg-brand-100"}`}>
@@ -252,7 +252,7 @@ export function KioskFlow({ facilityName, timezone, badgeSignin }: { facilityNam
             </section>
           )}
 
-          <section aria-labelledby="held" className="rounded-3xl border border-[#d8e1d8] bg-[#edf6ed] p-4 sm:p-5">
+          <section aria-labelledby="held" className="rounded-3xl border border-brand-line bg-brand-50 p-4 sm:p-5">
             <h3 id="held" className="mb-3 text-lg font-bold">Items you hold</h3>
             {data.held?.length ? (
               <ul className="grid gap-3 md:grid-cols-2">
@@ -275,7 +275,7 @@ export function KioskFlow({ facilityName, timezone, badgeSignin }: { facilityNam
                   </li>
                 ))}
               </ul>
-            ) : <p className="rounded-xl border border-dashed border-[#b7c7bc] px-4 py-3 text-sm text-slate-700">You are not holding anything.</p>}
+            ) : <p className="rounded-xl border border-dashed border-brand-outline px-4 py-3 text-sm text-slate-700">You are not holding anything.</p>}
           </section>
 
           {data.handover && (
@@ -353,7 +353,7 @@ export function KioskFlow({ facilityName, timezone, badgeSignin }: { facilityNam
             </section>
           )}
 
-          <section aria-labelledby="avail" className="rounded-3xl border border-[#d8e1d8] bg-[#fffdf8] p-4 sm:p-5">
+          <section aria-labelledby="avail" className="rounded-3xl border border-brand-line bg-white p-4 sm:p-5">
             <h3 id="avail" className="mb-3 text-lg font-bold">Available</h3>
             {!!data.available?.length && !!data.shift_options?.length && (
               <div className="mb-3"><ShiftPicker options={data.shift_options} timezone={timezone} name={shift.name} double={shift.double} disabled={busy} onChange={(name, double) => setShift({ name, double })} /></div>
@@ -367,7 +367,7 @@ export function KioskFlow({ facilityName, timezone, badgeSignin }: { facilityNam
                   </li>
                 ))}
               </ul>
-            ) : <p className="rounded-xl border border-dashed border-[#b7c7bc] px-4 py-3 text-sm text-slate-700">Nothing is available right now.</p>}
+            ) : <p className="rounded-xl border border-dashed border-brand-outline px-4 py-3 text-sm text-slate-700">Nothing is available right now.</p>}
           </section>
           {data.allocation_enabled && !exitInfo && (
             <div className="text-center"><button className="btn btn-secondary" disabled={busy} onClick={() => dockAct("smart_exit")}>I&apos;m leaving, check I have returned everything</button></div>

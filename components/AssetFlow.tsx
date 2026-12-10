@@ -131,7 +131,7 @@ export function AssetFlow({ token, assetName, facilityName, timezone, badgeSigni
           <h2 id="hi" ref={heading} tabIndex={-1} className="wrap-anywhere text-xl font-bold outline-none">Hi {lookup.staff_name}</h2>
           <GuestNotice returnOnly={lookup.return_only} expiresAt={lookup.access_expires_at} timezone={timezone} />
           {canUse && (
-            <p className="flex items-center gap-2 rounded-xl bg-[#edf6ed] px-3.5 py-3 text-sm font-semibold text-[#19382e]">
+            <p className="flex items-center gap-2 rounded-xl bg-brand-50 px-3.5 py-3 text-sm font-semibold text-brand-900">
               <span aria-hidden="true" className="size-2 rounded-full bg-current" />
               {state === "available" ? "Available" : "With you"}
             </p>
@@ -204,7 +204,7 @@ export function AssetFlow({ token, assetName, facilityName, timezone, badgeSigni
             {severity === "safety" && <p className="mt-2 text-sm font-medium text-red-800">Do not use it. Your manager is told straight away. Hand it to a manager.</p>}
           </fieldset>
           <label className="label" htmlFor="note">{faultCategories.length > 0 ? "Anything to add? (optional)" : "What is wrong? (optional)"}</label>
-          <textarea id="note" className="field rounded-xl! bg-[#faf8f2]!" rows={3} maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} />
+          <textarea id="note" className="field rounded-xl! bg-brand-paper!" rows={3} maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} />
           <StaffError message={error} />
           <button className="btn btn-danger min-h-14! w-full rounded-xl! text-lg!" disabled={busy}>{busy ? "Sending…" : "Report fault"}</button>
           <button type="button" className={staffSecondary} onClick={() => setStep("choose")}>Back</button>
@@ -216,7 +216,7 @@ export function AssetFlow({ token, assetName, facilityName, timezone, badgeSigni
           <h2 ref={heading} tabIndex={-1} className="text-xl font-bold outline-none">Hand over to a colleague</h2>
           <p className="text-center text-sm text-slate-600">It stays yours until they sign in with their own PIN and accept.</p>
           <label className="label" htmlFor="to-ref">Their Employee ID</label>
-          <input id="to-ref" className="field rounded-xl! bg-[#faf8f2]!" required maxLength={60} value={toRef} onChange={(e) => setToRef(e.target.value)} autoComplete="off" autoCapitalize="none" spellCheck={false} />
+          <input id="to-ref" className="field rounded-xl! bg-brand-paper!" required maxLength={60} value={toRef} onChange={(e) => setToRef(e.target.value)} autoComplete="off" autoCapitalize="none" spellCheck={false} />
           <StaffError message={error} />
           <button className={staffPrimary} disabled={busy || !toRef.trim()}>{busy ? "Sending…" : "Offer it"}</button>
           <button type="button" className={staffSecondary} onClick={() => { setError(null); setStep("choose"); }}>Back</button>

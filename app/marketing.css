@@ -1,4 +1,14 @@
 .marketing {
+  --paper: var(--color-brand-paper);
+  --white: var(--color-white);
+  --ink: var(--color-brand-900);
+  --muted: var(--color-brand-muted);
+  --line: var(--color-brand-line);
+  --mint: var(--color-brand-100);
+  --section: var(--color-brand-50);
+  --action: var(--color-brand-600);
+  --action-hover: var(--color-brand-700);
+  --outline: var(--color-brand-outline);
   --serif: Georgia, "Times New Roman", serif;
   --sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --status-out-bg: #e6eef9;
@@ -22,7 +32,6 @@
   .skip { position: fixed; z-index: 10; top: 10px; left: 12px; padding: 10px 14px; transform: translateY(-150%); background: var(--white); }
   .skip:focus { transform: none; }
 
-  .header { background: var(--ink); color: var(--white); }
   .header-inner { min-height: 86px; display: flex; align-items: center; justify-content: space-between; gap: clamp(12px, 2vw, 24px); }
   .nav { display: flex; gap: clamp(12px, 2.3vw, 32px); }
   .nav a, .foot-links a { padding-block: 10px; color: var(--muted); font-size: 14px; font-weight: 650; text-decoration: none; }
@@ -234,15 +243,13 @@
 
 .marketing {
   .footer { background: var(--white); }
-  .header .site-wordmark { flex-shrink: 0; gap: 11px; color: var(--white); font-size: 31px; }
+  .header .site-wordmark { flex-shrink: 0; gap: 11px; font-size: 31px; }
   .header .site-wordmark > span {
     width: 46px;
     height: 46px;
     grid-template: repeat(2, 8px) / repeat(2, 8px);
     gap: 4px;
     border-radius: 13px;
-    background: var(--mint);
-    color: var(--ink);
   }
   .header .nav a { color: var(--section); }
   .header .nav a:is(:hover, [aria-current="page"]) { color: var(--white); }

@@ -1,14 +1,14 @@
 import type { ReactNode, Ref } from "react";
 import { formatInTimeZone } from "@/lib/time";
 
-export const staffPanel = "space-y-4 rounded-3xl border border-[#d8e1d8] bg-white p-5 shadow-[0_12px_30px_-24px_#19382e] sm:p-7";
+export const staffPanel = "space-y-4 rounded-3xl border border-brand-line bg-white p-5 shadow-[0_12px_30px_-24px_#122b45] sm:p-7";
 export const staffPrimary = "btn btn-primary min-h-14! w-full rounded-xl! text-lg!";
 export const staffSecondary = "btn btn-secondary min-h-11 w-full rounded-xl!";
 
 export function StaffHeading({ facility, title, tablet = false }: { facility: string; title: string; tablet?: boolean }) {
   return (
-    <header className="mb-5 flex items-center gap-4 border-b border-[#d8e1d8] pb-5 sm:mb-7">
-      <span aria-hidden="true" className="grid size-13 shrink-0 place-items-center rounded-2xl bg-[#19382e] text-[#eff1d8] sm:size-15">
+    <header className="mb-5 flex items-center gap-4 border-b border-brand-line pb-5 sm:mb-7">
+      <span aria-hidden="true" className="grid size-13 shrink-0 place-items-center rounded-2xl bg-brand-900 text-brand-100 sm:size-15">
         {tablet ? (
           <span className="grid h-5.5 w-7 items-end justify-center rounded border-2 border-current pb-0.5">
             <span className="h-0.5 w-1.5 rounded-full bg-current" />
@@ -23,8 +23,8 @@ export function StaffHeading({ facility, title, tablet = false }: { facility: st
         )}
       </span>
       <div className="min-w-0">
-        <p className="wrap-anywhere text-sm font-semibold text-[#456456]">{facility}</p>
-        <h1 className="mt-0.5 wrap-anywhere text-3xl leading-tight font-bold tracking-tight text-[#19382e] sm:text-4xl">{title}</h1>
+        <p className="wrap-anywhere text-sm font-semibold text-brand-muted">{facility}</p>
+        <h1 className="mt-0.5 wrap-anywhere text-3xl leading-tight font-bold tracking-tight text-brand-900 sm:text-4xl">{title}</h1>
       </div>
     </header>
   );
@@ -49,15 +49,15 @@ export function StaffConfirmation({ action, asset, at, dueAt, timezone, heading,
   onDone: () => void;
 }) {
   return (
-    <section className="mx-auto max-w-md overflow-hidden rounded-3xl border border-[#d8e1d8] bg-white text-center shadow-[0_12px_30px_-24px_#19382e]">
-      <div role="status" className="bg-[#e9f4e9] px-5 py-7 text-[#19382e] sm:px-7 sm:py-8">
-        <span aria-hidden="true" className="mx-auto grid size-13 place-items-center rounded-full bg-[#19382e] text-white">
+    <section className="mx-auto max-w-md overflow-hidden rounded-3xl border border-brand-line bg-white text-center shadow-[0_12px_30px_-24px_#122b45]">
+      <div role="status" className="bg-brand-100 px-5 py-7 text-brand-900 sm:px-7 sm:py-8">
+        <span aria-hidden="true" className="mx-auto grid size-13 place-items-center rounded-full bg-brand-900 text-white">
           <span className="mb-1 h-2.5 w-5 -rotate-45 border-b-2 border-l-2 border-current" />
         </span>
         <h2 ref={heading} tabIndex={-1} aria-describedby={dueAt ? "staff-return-deadline" : undefined}
           className="mt-3 wrap-anywhere text-3xl font-bold tracking-tight outline-none">{action}</h2>
         {asset && <p className="mt-1 wrap-anywhere text-lg font-semibold">{asset}</p>}
-        {at && <p className="mt-1 text-sm text-[#456456]">Recorded <time dateTime={at}>{formatInTimeZone(at, timezone)}</time> local time</p>}
+        {at && <p className="mt-1 text-sm text-brand-muted">Recorded <time dateTime={at}>{formatInTimeZone(at, timezone)}</time> local time</p>}
         {dueAt && (
           <dl id="staff-return-deadline" className="mt-4 rounded-2xl border border-brand-100 bg-white px-3 py-3 text-brand-900">
             <dt className="text-sm font-bold">Return by</dt>

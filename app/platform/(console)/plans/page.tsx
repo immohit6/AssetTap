@@ -22,6 +22,7 @@ const STATE_LABEL: Record<FState, string> = { development: "In development", int
 const lim = (n: number | null) => (n === null ? "Unlimited" : String(n));
 const money = centsToDollars;
 const cell = "border-b border-slate-200 px-3 py-3 align-top";
+const featureGrid = "mt-1 grid grid-cols-[repeat(auto-fill,minmax(min(100%,16rem),1fr))] gap-2";
 
 /**
  * Plans: the public plans (their prices and limits change through plan versions on the pricing page), and custom private plans the owner can build.
@@ -88,10 +89,10 @@ export default async function PlansPage({ searchParams }: { searchParams: Promis
       <div className="mt-6 grid gap-6">
         {pub.length > 0 && <Card title="Included in every plan">
           <p className="text-sm text-slate-700">Use this when a feature should be included in every public plan. To change one plan, use Plan features above. Existing customers’ access is protected when you save.</p>
-          <PlanEditForm action={setBaselineAction} className="mt-3 grid gap-3">
+          <PlanEditForm action={setBaselineAction} className="mt-3 grid gap-3" showCleanStatus>
             <fieldset>
               <legend className="label">Features every plan gets</legend>
-              <div className="mt-1 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+              <div className={featureGrid}>
                 {features.filter((f) => f.state === "available" || f.core || onEvery.has(f.key)).map((f) => (
                   <FeatureOption key={f.key} feature={f} features={features} checked={onEvery.has(f.key)} disabled={false} />
                 ))}
@@ -260,11 +261,11 @@ function FeatureOption({ feature, features, checked, disabled }: { feature: Feat
       </span>
       <span aria-hidden="true" className="flex items-center gap-2 text-xs font-semibold text-slate-700 peer-checked:hidden">
         <span className="grid h-6 w-10 items-center rounded-full border border-slate-500 bg-slate-100 p-0.5"><span className="size-4 rounded-full bg-slate-600" /></span>
-        Off
+        <span className="w-6">Off</span>
       </span>
       <span aria-hidden="true" className="hidden items-center gap-2 text-xs font-semibold text-brand-900 peer-checked:flex">
         <span className="grid h-6 w-10 items-center justify-items-end rounded-full border border-brand-700 bg-brand-700 p-0.5"><span className="size-4 rounded-full bg-white" /></span>
-        On
+        <span className="w-6">On</span>
       </span>
     </label>
   );
@@ -277,12 +278,12 @@ function FeatureForm({ plan, features }: { plan: PlanRow; features: Feature[] })
   const groups = new Map<string, Feature[]>();
   for (const f of features) groups.set(f.category, [...(groups.get(f.category) ?? []), f]);
   return (
-    <PlanEditForm action={setPlanFeaturesAction} className="grid gap-3">
+    <PlanEditForm action={setPlanFeaturesAction} className="grid gap-3" showCleanStatus>
       <input type="hidden" name="plan" value={plan.key} />
       {[...groups.entries()].map(([category, list]) => (
         <fieldset key={category}>
           <legend className="label">{category}</legend>
-          <div className="mt-1 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+          <div className={featureGrid}>
             {list.map((feature) => (
               <FeatureOption key={feature.key} feature={feature} features={features} checked={have.has(feature.key)} disabled={!allowed(feature) && !have.has(feature.key)} />
             ))}

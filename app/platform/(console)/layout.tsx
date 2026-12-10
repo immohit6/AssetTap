@@ -86,13 +86,13 @@ export default async function ConsoleLayout({ children }: { children: React.Reac
   return (
     <>
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-10 focus:rounded focus:bg-white focus:p-2">Skip to content</a>
-      <header className="no-print border-b border-slate-200 bg-white">
+      <header className="brand-masthead no-print">
         <div className="mx-auto flex max-w-[90rem] flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <BrandWordmark className="text-slate-900" href={owner ? "/platform" : "/platform/customers"} />
+            <BrandWordmark href={owner ? "/platform" : "/platform/customers"} />
             <Badge>{owner ? "Platform owner" : "Service administrator"}</Badge>
           </div>
-          <form action={logoutAction} className="flex min-w-0 flex-wrap items-center gap-3 text-sm text-slate-700">
+          <form action={logoutAction} className="flex min-w-0 flex-wrap items-center gap-3 text-sm text-brand-100">
             <span className="hidden wrap-anywhere sm:inline">{user.email}</span>
             <Button type="submit" variant="secondary" className="shrink-0">Log out</Button>
           </form>
