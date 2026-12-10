@@ -21,6 +21,17 @@
 html { -webkit-text-size-adjust: 100%; }
 body { @apply bg-brand-paper text-brand-900 antialiased; }
 
+/* Public pages and customer entry use ink blue with slate-blue controls. */
+.marketing, .public-account {
+  --color-brand-50: #edf3f8;
+  --color-brand-100: #dce8f5;
+  --color-brand-600: #23548a;
+  --color-brand-700: #193e68;
+  --color-brand-outline: #6c819b;
+  --color-focus: var(--color-brand-600);
+  accent-color: var(--color-brand-600);
+}
+
 :where(a, button, input, select, textarea, summary):focus-visible {
   outline: 3px solid var(--color-focus);
   outline-offset: 2px;

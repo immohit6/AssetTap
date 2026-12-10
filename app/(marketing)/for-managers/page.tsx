@@ -31,7 +31,7 @@ export default function Page() {
         </div>
       </div>
       <figure className="manager-example">
-        <Image src="/shared-equipment.webp" alt="A ward radio, phone and equipment tag on a dark teal surface." width={1320} height={990}
+        <Image src="/shared-equipment-slate.webp" alt="A QR-labelled ward radio, phone and keys on a blue-grey surface." width={1320} height={990}
           sizes="(min-width: 1280px) 565px, (min-width: 761px) 48vw, 100vw" />
         <div className="board">
           <div className="board-heading"><h2>Equipment board</h2><span>Fictional example</span></div>

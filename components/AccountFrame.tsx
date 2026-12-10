@@ -10,7 +10,7 @@ export function AccountFrame({ title, children, privateConsole = false, showPhot
   showPhoto?: boolean;
 }) {
   return (
-    <div className="min-h-screen">
+    <div className={privateConsole ? "min-h-screen" : "public-account min-h-screen"}>
       <header className="brand-masthead">
         <div className="mx-auto flex min-h-16 max-w-6xl items-center px-5 sm:px-8">
           <BrandWordmark href={privateConsole ? undefined : "/"} />
