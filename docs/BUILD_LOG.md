@@ -192,3 +192,4 @@ Stripe test-mode subscriptions with server-side plan limits, custody transfers, 
 - Built phone passkey sign-in, setup, removal and recovery with Employee ID and PIN available. Added manager counts and switch-off confirmation. Recorded signing limits and device tests in the team handoff.
 
 - Fixed the manager welcome page’s Get started button. It uses ink-blue text on white and a white keyboard focus outline against the dark panel.
+- Fixed text reflow on the manager welcome page. Checklist controls move beneath their descriptions when the column is narrow, and the welcome links can wrap inside the panel.

@@ -39,16 +39,16 @@ export default async function WelcomePage() {
   const pct = ob.total ? Math.round((ob.done / ob.total) * 100) : 0;
   return (
     <div className="space-y-8">
-      <section className="overflow-hidden rounded-2xl bg-gradient-to-br from-brand-700 to-brand-900 px-6 py-10 text-white shadow-lg sm:px-10">
+      <section className="rounded-2xl bg-gradient-to-br from-brand-700 to-brand-900 px-5 py-10 text-white shadow-lg sm:px-10">
         <h1 className="text-3xl font-bold sm:text-4xl">Welcome to AssetTap{name ? `, ${name}` : ""}.</h1>
         <p className="mt-3 text-xl font-semibold text-brand-100">Less time chasing equipment. More time caring.</p>
         <p className="mt-4 max-w-2xl text-brand-50">AssetTap gives you a smarter way to manage your facility&apos;s equipment, improve staff accountability and keep essential assets where they belong.</p>
         <div className="mt-6 flex flex-wrap gap-3">
-          <form action={markOnboardingAction}><input type="hidden" name="step" value="welcome" /><input type="hidden" name="go" value="start" />
+          <form action={markOnboardingAction} className="max-w-full"><input type="hidden" name="step" value="welcome" /><input type="hidden" name="go" value="start" />
             <SubmitButton className="btn bg-white text-brand-900 hover:bg-brand-50 focus-visible:outline-white!" pendingText="One moment…">Get started</SubmitButton></form>
-          <form action={markOnboardingAction}><input type="hidden" name="step" value="welcome" /><input type="hidden" name="go" value="explore" />
+          <form action={markOnboardingAction} className="max-w-full"><input type="hidden" name="step" value="welcome" /><input type="hidden" name="go" value="explore" />
             <SubmitButton className="btn border border-white/70 bg-transparent text-white hover:bg-white/10" pendingText="One moment…">Explore AssetTap</SubmitButton></form>
-          <Link href="/help/getting-started" className="btn border border-white/70 bg-transparent text-white hover:bg-white/10">View getting-started guide</Link>
+          <Link href="/help/getting-started" className="btn border border-white/70 bg-transparent text-center text-white hover:bg-white/10">View getting-started guide</Link>
         </div>
       </section>
 
@@ -61,7 +61,7 @@ export default async function WelcomePage() {
         </ul>
       </section>
 
-      <section id="checklist" aria-labelledby="checklist-title" className="card">
+      <section id="checklist" aria-labelledby="checklist-title" className="card @container">
         <div className="flex flex-wrap items-end justify-between gap-2">
           <h2 id="checklist-title" className="text-2xl font-bold">Getting started checklist</h2>
           <p className="font-medium text-slate-700">{ob.done} of {ob.total} done</p>
@@ -73,17 +73,17 @@ export default async function WelcomePage() {
           {STEPS.map((s, i) => {
             const done = doneOf(s.key);
             return (
-              <li key={s.key} className={`flex flex-wrap items-start gap-4 rounded-xl border p-4 ${done ? "border-green-200 bg-green-50" : "border-slate-200"}`}>
+              <li key={s.key} className={`grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 gap-y-3 rounded-xl border p-3 sm:p-4 @2xl:grid-cols-[auto_minmax(0,1fr)_minmax(0,16rem)] ${done ? "border-green-200 bg-green-50" : "border-slate-200"}`}>
                 <span aria-hidden className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full font-bold ${done ? "bg-green-600 text-white" : "bg-slate-200 text-slate-700"}`}>{done ? "✓" : i + 1}</span>
-                <div className="min-w-0 flex-1">
+                <div className="min-w-0">
                   <h3 className="font-semibold">{s.title} <span className="sr-only">{done ? "(done)" : "(to do)"}</span></h3>
                   <p className="text-sm text-slate-700">{s.body}</p>
                 </div>
-                <div className="flex flex-wrap gap-2">
-                  <Link href={s.href} className="btn btn-secondary min-h-10">{s.cta}</Link>
+                <div className="col-start-2 flex min-w-0 flex-wrap gap-2 @2xl:col-start-3 @2xl:row-start-1 @2xl:justify-end">
+                  <Link href={s.href} className="btn btn-secondary text-center">{s.cta}</Link>
                   {s.manual && !done && canEdit && (
-                    <form action={markOnboardingAction}><input type="hidden" name="step" value={s.key} />
-                      <SubmitButton className="btn btn-secondary min-h-10" pendingText="Saving…">Mark done</SubmitButton></form>
+                    <form action={markOnboardingAction} className="max-w-full"><input type="hidden" name="step" value={s.key} />
+                      <SubmitButton className="btn btn-secondary" pendingText="Saving…">Mark done</SubmitButton></form>
                   )}
                 </div>
               </li>
