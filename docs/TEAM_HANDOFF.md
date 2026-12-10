@@ -10,6 +10,7 @@ One place for "I need something from the other side". Add a line, say who has it
 | Verified 9 Dec 2026 | `/manage/assets` | Stacked mobile rows and wrapping search controls. | Signed-in audit, 8 Dec 2026 |
 | Verified 9 Dec 2026 | `/manage/history` | Stacked mobile history rows and wrapping date and item filters. | Signed-in audit, 8 Dec 2026 |
 | Open | `/manage/handover` | Colour contrast: shift link secondary text #cfe4e2 on #0f766e is 4.13:1, needs 4.5:1 (selector `a[href="/manage/handover?shift=AM"] > .ml-1.opacity-80`). Found by the role audit, 9 Dec 2026. | `docs/ROUTE_AUDIT.md` |
+| Open | `/manage/audit` (Admin log) | Owner read the "By" column as the person who did a staff hand-over. The Admin log lists only what signed-in managers did (add staff, PIN codes, tablets, allocation, quarantine). Staff hand-overs, collects and returns are in History, under the employee's own name. Add one plain line under the title, for example: \"Equipment collected, returned or handed over by staff is in History\" with a link to `/manage/history`. | Owner screenshot, 10 Dec 2026 |
 
 ## Backend to Design: new interface contracts (8 Dec 2026 onward)
 
