@@ -12,7 +12,14 @@ const schema = z.object({
   STRIPE_WEBHOOK_SECRET: z.string().min(16).optional(),
   /** Stripe secret key. TEST keys only (sk_test_...): a live key is refused until the owner approves live payments. */
   STRIPE_SECRET_KEY: z.string().min(16).optional(),
-  /** Stripe price ids, one per plan and interval (test mode). Never taken from the browser. */
+  /** Stripe price ids, one per plan and interval (test mode), named after the plans customers see. Never taken from the browser. */
+  STRIPE_PRICE_ESSENTIAL_MONTHLY: z.string().min(3).optional(),
+  STRIPE_PRICE_ESSENTIAL_ANNUAL: z.string().min(3).optional(),
+  STRIPE_PRICE_STANDARD_MONTHLY: z.string().min(3).optional(),
+  STRIPE_PRICE_STANDARD_ANNUAL: z.string().min(3).optional(),
+  STRIPE_PRICE_PLUS_MONTHLY: z.string().min(3).optional(),
+  STRIPE_PRICE_PLUS_ANNUAL: z.string().min(3).optional(),
+  /** The earlier names (internal plan keys). Still accepted; the names above win when both are set. */
   STRIPE_PRICE_STARTER_MONTHLY: z.string().min(3).optional(),
   STRIPE_PRICE_STARTER_ANNUAL: z.string().min(3).optional(),
   STRIPE_PRICE_PROFESSIONAL_MONTHLY: z.string().min(3).optional(),

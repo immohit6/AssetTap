@@ -184,3 +184,16 @@ Checked afterwards (structure only): all 13 new tables have RLS on; 37 dock/gues
 - Risk: any preview link can talk to real data. Do not use preview links until this is fixed.
 - Fix (owner, in Vercel → Settings → Environment Variables, **Preview only**): `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` set to the staging project, `SUPABASE_SERVICE_ROLE_KEY` set to staging's secret key, a separate `PIN_PEPPER`, `APP_URL` set to the preview URL, Stripe empty or test keys only. Then redeploy the preview. Deferred by the owner ("later").
 - **Update 7 Dec 2026 (partly fixed):** the owner added branch-scoped Preview variables for `dev/new-features` only (staging URL and keys, a separate `PIN_PEPPER`, preview `APP_URL`); the production variables were not touched. Verified from logs: a sign-in on the `dev/new-features` preview reached **staging** (06:44 UTC) and nothing reached production. **Still open:** every other branch's preview still uses the production values ("Production and Preview"); new branches need the same branch-scoped variables, or the general Preview values must be changed later.
+
+
+## Stripe price settings (named after the plans, 10 Dec 2026)
+
+Set these on the site (test-mode ids on staging). They are ids, not secrets. If the prices have been published through the owner portal, the database holds the ids and these are not needed.
+
+| Setting | Plan and billing |
+| --- | --- |
+| `STRIPE_PRICE_ESSENTIAL_MONTHLY` / `STRIPE_PRICE_ESSENTIAL_ANNUAL` | Essential (internal key `starter`) |
+| `STRIPE_PRICE_STANDARD_MONTHLY` / `STRIPE_PRICE_STANDARD_ANNUAL` | Standard (internal key `professional`) |
+| `STRIPE_PRICE_PLUS_MONTHLY` / `STRIPE_PRICE_PLUS_ANNUAL` | Plus (internal key `business`) |
+
+The earlier names (`STRIPE_PRICE_STARTER_*`, `_PROFESSIONAL_*`, `_BUSINESS_*`) still work, and the new name wins when both exist. After renaming rows in Vercel, redeploy. See D-089.

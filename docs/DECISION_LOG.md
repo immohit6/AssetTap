@@ -464,3 +464,13 @@ Residual risks and limits (documented, not hidden):
 
 Reversal path: set `STAFF_PASSKEYS_ENABLED` empty. Every passkey screen and action refuses, PIN sign-in is untouched, and the tables stay (additive migration).
 
+
+## D-089 (10 Dec 2026): Stripe price settings are named after the plans customers see
+
+**Decision.** The six server settings that hold each plan's Stripe price id are now `STRIPE_PRICE_ESSENTIAL_*`, `STRIPE_PRICE_STANDARD_*` and `STRIPE_PRICE_PLUS_*` (each `_MONTHLY` and `_ANNUAL`), matching the names on the pricing page and in Stripe. The earlier names (`STRIPE_PRICE_STARTER_*`, `_PROFESSIONAL_*`, `_BUSINESS_*`) are still read as a fallback, and the new name wins if both are set. A site configured the old way keeps working with no change, so renaming the rows in Vercel is optional and needs only a redeploy.
+
+**Not changed.** The internal plan keys `starter`, `professional` and `business` stay as they are. They are stored in the database, in plan versions, entitlements and sign-up links (`signup?plan=starter`), and appear in about 44 files; renaming them would be a risky data change with no customer benefit, because customers never see them.
+
+**Mapping.** starter = Essential, professional = Standard, business = Plus.
+
+**Verified.** Unit tests cover the new names, the old-name fallback, new-name precedence, empty values, price-to-plan lookup from either name, and checkout switching on with all new, all old or a mix. No database change.
