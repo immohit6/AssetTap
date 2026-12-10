@@ -190,3 +190,5 @@ Stripe test-mode subscriptions with server-side plan limits, custody transfers, 
 - Added a checkout order summary and secure Stripe hand-off for owners, including billing period, setup fee and renewal. Plan upgrades display Stripe’s amount due today and hold confirmation if the quote is unavailable.
 - Added inline plan hints, limits, team requests and restricted-account payment guidance. Preserved the selected Live board status, enabled six shift rows and improved shift selector contrast.
 - Built phone passkey sign-in, setup, removal and recovery with Employee ID and PIN available. Added manager counts and switch-off confirmation. Recorded signing limits and device tests in the team handoff.
+
+- Fixed the manager welcome page’s Get started button. It uses ink-blue text on white and a white keyboard focus outline against the dark panel.

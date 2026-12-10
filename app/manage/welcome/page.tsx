@@ -45,7 +45,7 @@ export default async function WelcomePage() {
         <p className="mt-4 max-w-2xl text-brand-50">AssetTap gives you a smarter way to manage your facility&apos;s equipment, improve staff accountability and keep essential assets where they belong.</p>
         <div className="mt-6 flex flex-wrap gap-3">
           <form action={markOnboardingAction}><input type="hidden" name="step" value="welcome" /><input type="hidden" name="go" value="start" />
-            <SubmitButton className="btn bg-white font-semibold text-brand-800 hover:bg-brand-50" pendingText="One moment…">Get started</SubmitButton></form>
+            <SubmitButton className="btn bg-white text-brand-900 hover:bg-brand-50 focus-visible:outline-white!" pendingText="One moment…">Get started</SubmitButton></form>
           <form action={markOnboardingAction}><input type="hidden" name="step" value="welcome" /><input type="hidden" name="go" value="explore" />
             <SubmitButton className="btn border border-white/70 bg-transparent text-white hover:bg-white/10" pendingText="One moment…">Explore AssetTap</SubmitButton></form>
           <Link href="/help/getting-started" className="btn border border-white/70 bg-transparent text-white hover:bg-white/10">View getting-started guide</Link>
@@ -56,7 +56,7 @@ export default async function WelcomePage() {
         <h2 id="features-title" className="sr-only">What AssetTap does</h2>
         <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
           {FEATURES.map((f) => (
-            <li key={f.title} className="card h-full"><h3 className="font-semibold text-brand-800">{f.title}</h3><p className="mt-2 text-sm text-slate-700">{f.body}</p></li>
+            <li key={f.title} className="card h-full"><h3 className="font-semibold text-brand-900">{f.title}</h3><p className="mt-2 text-sm text-slate-700">{f.body}</p></li>
           ))}
         </ul>
       </section>
