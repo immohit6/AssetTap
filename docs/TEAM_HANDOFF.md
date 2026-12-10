@@ -134,3 +134,15 @@ Source: `docs/AUSTRALIAN_COMPLIANCE.md`. Backend has changed nothing in the scre
 | 6 | Handover page colour contrast (shift link secondary text, ratio 4.13 and 4.5 is needed) | none | Open since 9 Dec |
 
 Backend will provide a `recordTermsAcceptanceAction` (organisation id comes from the server, never the browser) once L-06 is approved; the checkbox needs to post `terms_version` and `privacy_version` as hidden fields supplied by the page from one constants file, so they cannot drift from the published documents.
+
+## Owner feedback, 10 Dec 2026 (after the first real Stripe test purchase): design items for Codex
+
+Reported by the owner on the staging site. Backend has verified checkout, the webhook and plan limits work (a real Stripe test purchase activated "Pakenham aged care" on Professional); these three are presentation only.
+
+| # | Item | Detail | Status |
+| --- | --- | --- | --- |
+| 1 | **Checkout page needs a touch-up** | `/account/payment` (new customers, before first payment) and the billing page `/manage/billing`. Show the plan, the price **including and excluding GST** once decided (L-03), the one-off setup fee, the billing period, "renews until cancelled", and a clear Pay button before the hand-over to Stripe. Keep the existing server action `checkoutAction`; do not change what it posts (`plan`, `interval`, `promotion_code`) | Design to build |
+| 2 | **Home page "Get started" button (white on green)** | Colour and contrast CSS fix. The text must meet 4.5:1 against the green, with a visible focus ring | Design to build |
+| 3 | **No favicon on the browser tab** | The app has no `app/icon.*`, `app/favicon.ico`, `app/apple-icon.*` or `public/favicon*`. Add them (Next.js picks up `app/icon.png` / `app/favicon.ico` automatically), plus an Apple touch icon | Design to build |
+
+Item the owner raised about plans ("Essential can use any plan"): backend could not reproduce it. A facility on Essential is limited to Essential's features and 10 items; a plan change in the app is charged through Stripe; no manager action can assign a higher plan. Waiting on the owner for the exact screen and account. If the cause is menu links showing for features a plan does not include, that is a presentation issue for Codex.
