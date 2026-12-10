@@ -1,6 +1,5 @@
 import { AccountFrame } from "@/components/AccountFrame";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { AuthForm } from "@/components/AuthForm";
 import { parseIntentParams } from "@/lib/billing/plans";
 import { planSummary } from "@/lib/billing/catalogue";
@@ -22,7 +21,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
         </p>
       )}
       <p className="mb-4 text-sm text-slate-700">
-        We use your details to create and secure your account. Read the draft <Link href="/privacy" className="font-semibold underline">Privacy policy</Link> and <Link href="/terms" className="font-semibold underline">Terms of service</Link>.
+        We use your details to create and secure your account.
       </p>
       <AuthForm mode="signup" action={signUpAction} hidden={choice ? { plan: choice.plan, interval: choice.interval } : undefined} />
     </AccountFrame>

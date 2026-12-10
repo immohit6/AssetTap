@@ -176,7 +176,7 @@ Source: `docs/AUSTRALIAN_COMPLIANCE.md`. Backend has changed nothing in the scre
 | # | Request | Needs first | Status |
 | --- | --- | --- | --- |
 | 1 | Render `docs/legal/PRIVACY_POLICY.md` and `docs/legal/TERMS_OF_SERVICE.md` on `/privacy` and `/terms` (headings, numbered clauses, the plain-English summary box). Keep the "draft" banner until the owner approves | Final legal approval and effective date (L-01) | Full review drafts implemented, no tables |
-| 2 | Required, **un-ticked** checkbox at signup and before paying: "I agree to the Terms of Service and Privacy Policy", each linked in a new tab | Backend record (L-06). Build the checkbox now; the action to record it comes next | Design to build |
+| 2 | Two separate unticked checkboxes at signup and before paying. Legal agreement is required when enabled. Promotional email consent is optional at both steps. | Approved documents and backend acceptance record (L-06). Marketing consent storage and an unsubscribe path. | Frontend previews implemented. Backend wiring pending. |
 | 3 | Show the price **including GST** beside the ex-GST price, plus setup fee and billing period, before the pay button | Owner and accountant decision (L-03). The catalogue `tax` field already says ex or inc | Waiting |
 | 4 | Footer: business name, ABN, contact address, links to Terms and Privacy | Owner supplies details (L-02) | Waiting |
 | 5 | Plain statement near checkout: renews automatically until cancelled, how to cancel | Lawyer wording | Waiting |
@@ -184,7 +184,13 @@ Source: `docs/AUSTRALIAN_COMPLIANCE.md`. Backend has changed nothing in the scre
 
 The legal pages now render full, readable review drafts. See [the publication review](legal/PUBLICATION_REVIEW.md) for owner inputs, statutory references and operations to verify. The draft pages do not record acceptance. Final terms and policy versions, GST treatment, business details and the selected contact arrangements remain open.
 
-Backend will provide a `recordTermsAcceptanceAction` (organisation id comes from the server, never the browser) once L-06 is approved; the checkbox needs to post `terms_version` and `privacy_version` as hidden fields supplied by the page from one constants file, so they cannot drift from the published documents.
+### Claude: record legal acceptance and promotional email consent
+
+The shared `CustomerConsent` component renders both choices on manager signup and the pre-Stripe checkout form. It shows a disabled preview until the server supplies the corresponding options. No consent fields are submitted by the previews.
+
+- **Legal acceptance.** Confirm the final agreement wording and versions for the Terms and Privacy Policy. Use one authoritative source for the published versions and server validation. Wire the existing signup and checkout actions to read `legal_agreement=1`, `terms_version` and `privacy_version`. Validate the presence and current versions on the server before any protected action. Reject stale submissions with a message asking the person to review the current documents. Record the signer, server timestamp, document versions and flow. Resolve the signer and organisation on the server, with a reliable way to link the signup record to the organisation once it exists. Make retries safe and preserve the record if a payment is abandoned.
+- **Promotional emails.** Read `marketing_opt_in=1` as a separate, optional express choice. Record an affirmative opt-in with the email address or account identity, the server timestamp, the consent wording or its version, and whether it came from signup or checkout. An unchecked box must allow signup and payment, must not create marketing consent, and must not silently withdraw previously recorded consent. Keep service emails separate. Honour withdrawals across marketing sends and provide an unsubscribe path before enabling promotional email collection or sending.
+- **Frontend integration.** Supply `consent.legalVersions = { termsVersion, privacyVersion }` to `AuthForm` and `ActivationCard` only after the approved versions and recording are ready. Supply `consent.promotionalEmails = true` separately when the marketing record and withdrawal path are ready. The browser shows the enabled checkboxes unticked and validates the required legal choice for convenience. Backend validation remains authoritative. Verify both signup and every pre-Stripe entry point on staging.
 
 ## Owner feedback, 10 Dec 2026 (after the first real Stripe test purchase): design items for Codex
 

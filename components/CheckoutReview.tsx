@@ -3,6 +3,7 @@
 import { useId, useState } from "react";
 import { checkoutAction } from "@/app/manage/billing/actions";
 import { SubmitButton } from "@/components/SubmitButton";
+import { CustomerConsent, type CustomerConsentOptions } from "@/components/CustomerConsent";
 import { capacityLabel } from "@/lib/billing/public-catalogue";
 import type { Interval } from "@/lib/billing/plans";
 
@@ -17,11 +18,12 @@ export interface CheckoutPlan {
 
 const money = (cents: number) => new Intl.NumberFormat("en-AU", { style: "currency", currency: "AUD" }).format(cents / 100);
 
-export function CheckoutReview({ plans, currentPlan, currentInterval, facilities }: {
+export function CheckoutReview({ plans, currentPlan, currentInterval, facilities, consent }: {
   plans: CheckoutPlan[];
   currentPlan: string;
   currentInterval: Interval | null;
   facilities: number;
+  consent?: CustomerConsentOptions;
 }) {
   const [planKey, setPlanKey] = useState(() => plans.some((plan) => plan.key === currentPlan) ? currentPlan : "");
   const [interval, setInterval] = useState<Interval>(currentInterval ?? "monthly");
@@ -86,6 +88,7 @@ export function CheckoutReview({ plans, currentPlan, currentInterval, facilities
             <p className="mt-3 text-sm text-slate-700">Renews at {money(recurring)} per {period} until cancelled. Stripe shows the final amount before you pay.</p>
           </div>
         ) : <p className="mt-2 text-sm text-slate-700">Choose a plan and billing period to see your order summary.</p>}
+        <div className="mt-4"><CustomerConsent {...consent} /></div>
         <SubmitButton className="btn w-full bg-brand-900 text-white enabled:hover:bg-slate-700 mt-4"
           pendingText="Opening Stripe…">{plan ? "Continue to secure payment" : "Choose a plan to continue"}</SubmitButton>
         <p className="mt-2 text-center text-sm text-slate-700">You’ll enter your payment details on Stripe.</p>

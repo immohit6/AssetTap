@@ -1,5 +1,6 @@
 import { Alert, Card } from "@/components/ui";
 import { CheckoutReview, type CheckoutPlan } from "@/components/CheckoutReview";
+import type { CustomerConsentOptions } from "@/components/CustomerConsent";
 import { SubmitButton } from "@/components/SubmitButton";
 import { portalAction } from "@/app/manage/billing/actions";
 import { isPlan, type ActivationStatus } from "@/lib/billing/checkout";
@@ -21,7 +22,7 @@ const STATE_LINE: Record<ActivationStatus["state"], string> = {
 };
 const date = (value: string) => new Date(value).toLocaleDateString("en-AU", { day: "numeric", month: "long", year: "numeric" });
 
-export async function ActivationCard({ act, mode, catalogue, justReturned }: { act: ActivationStatus; mode: BillingMode; catalogue: CatalogueForCard | null; justReturned: boolean }) {
+export async function ActivationCard({ act, mode, catalogue, justReturned, consent }: { act: ActivationStatus; mode: BillingMode; catalogue: CatalogueForCard | null; justReturned: boolean; consent?: CustomerConsentOptions }) {
   const checkoutAllowed = ["payment_required", "processing", "cancelled"].includes(act.state);
   const waiting = justReturned && act.state !== "active";
   const plans: CheckoutPlan[] = mode !== "enquiry" && checkoutAllowed && catalogue
@@ -48,7 +49,7 @@ export async function ActivationCard({ act, mode, catalogue, justReturned }: { a
       {plans.length > 0 && (
         <>
           {mode === "test" && <Alert tone="info" className="mt-4">Test checkout. Use a Stripe test card. No real payment is taken.</Alert>}
-          <CheckoutReview plans={plans} currentPlan={act.plan_key} currentInterval={act.interval} facilities={Math.max(1, act.facilities.length)} />
+          <CheckoutReview plans={plans} currentPlan={act.plan_key} currentInterval={act.interval} facilities={Math.max(1, act.facilities.length)} consent={consent} />
         </>
       )}
       {mode !== "enquiry" && act.has_payment_account && act.state !== "suspended" && (

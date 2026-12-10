@@ -198,3 +198,4 @@ Stripe test-mode subscriptions with server-side plan limits, custody transfers, 
 
 - Replaced the website’s Privacy Policy and Terms of Service placeholders with full, table-free review drafts. The pages render the source Markdown and show a draft notice.
 - Checked customer-facing wording against the repository’s data handling and payment flows. Documented unresolved decisions about provider locations, retention, GST, contracting details and versioned acceptance in the legal publication review.
+- Added separate legal agreement and optional promotional-email checkboxes to signup and pre-Stripe checkout. Both show a preview while recording is pending. The backend contract is in the team handoff.
