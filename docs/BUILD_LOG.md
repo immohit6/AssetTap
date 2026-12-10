@@ -173,3 +173,7 @@ Stripe test-mode subscriptions with server-side plan limits, custody transfers, 
 ## Plan feature controls (10 Dec 2026)
 
 - Moved plan feature editing ahead of price comparison. Added text-labelled on/off switches, visible plan names on save buttons and a separate location for changes that apply to every public plan. Current feature locks, permission checks and save actions still apply.
+
+## Stable plan feature layout (10 Dec 2026)
+
+- Kept the feature editor's status in a consistent, full-width row. On and Off labels take equal space, and feature cards size to the space inside the editor.
