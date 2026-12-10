@@ -153,6 +153,22 @@ export async function setStaffActiveAction(formData: FormData) {
   backOk("/manage/staff", active ? "staff_reactivated" : "staff_deactivated");
 }
 
+/**
+ * Lost phone or someone who has left: switches off a person's passkeys, one (passkeyId) or all of them. A passkey belongs to the person, so this
+ * applies at every facility they work at. Their Employee ID and PIN still work. Audited.
+ */
+export async function revokeStaffPasskeysAction(formData: FormData) {
+  const id = uuidSchema.safeParse(formData.get("staffId"));
+  const rawPasskey = formData.get("passkeyId");
+  const passkey = rawPasskey === null || rawPasskey === "" ? null : uuidSchema.safeParse(rawPasskey);
+  if (!id.success || (passkey !== null && !passkey.success)) backError("/manage/staff", "unknown_person");
+  const { supabase } = await getManagerContext();
+  const { error } = await supabase.rpc("revoke_staff_passkeys", { p_staff_id: id.data!, p_passkey_id: passkey === null ? null : passkey.data! });
+  if (error) backError("/manage/staff", errorCodeFromDb(error.message));
+  revalidatePath("/manage/staff");
+  backOk("/manage/staff", "staff_passkeys_revoked");
+}
+
 // ----------------------------------------------------------------- kiosks
 
 function enrolLink(token: string) {

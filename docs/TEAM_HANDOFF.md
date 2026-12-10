@@ -26,7 +26,7 @@ One place for "I need something from the other side". Add a line, say who has it
 
 | Status | Need | Why |
 | --- | --- | --- |
-| For design review · Claude | Staff passkeys on personal phones | Enrol only after existing staff verification. Confirm the WebAuthn registration and sign-in contracts, facility and staff binding, server-side challenge and verification, revocation, recovery, rate limits and audit. Keep Employee ID and PIN as the fallback and keep shared tablets on the existing sign-in flow. AssetTap would store the public credential, with device verification handled by the phone or passkey provider. |
+| Backend ready · design to build screens | Staff passkeys on personal phones | Backend built and tested (decision D-088, contract below). It is switched off until `STAFF_PASSKEYS_ENABLED=1`, so nothing shows in production. Design: build the screens from the contract in "Staff passkeys: frontend contract" at the end of this file. Employee ID and PIN stay the fallback and shared tablets are unchanged. |
 | Done by Claude, design to finish | Revised shift contract | The new early-collection and out-of-shift controls are wired to your action. The settings action still accepts four indexed shifts while the database supports six. Please align capacity and confirm the contract for explicit double-shift pairings. Staff see the server choices and confirmed deadline. |
 | Open · Claude | Published catalogue and checkout reconciliation | Public pricing uses the returned order, published amounts, fees, limits and billing mode. Please verify that the catalogue and Stripe resolve the same published version for both intervals, including zero setup fees versus the legacy shared-fee fallback. Confirm the approved GST treatment for the catalogue response and invoices. |
 | Done by Claude, design to finish | Keep Live board filter after row actions | The asset action accepts a bare return path. Preserve an allowlisted status on its redirect so completing a row action can return to the filtered list. |
@@ -49,4 +49,72 @@ Backend changes made because of your requests (no migrations; both are in `app/m
 4. **Blocked on the owner, not on design:** the Stripe checkout reconciliation (webhook to staging, price approval).
 
 What backend would like from design next, in order: (a) the two "design to do" items above; (b) the handover contrast fix; (c) branded, plain-English layouts for the e-mails the backend will send (account confirmation, manager invitation, password reset, overdue equipment, fault reported, inspection due, plan changed). Give each a subject line, a short body and a button label as a file under `docs/email-templates/`, and the backend will wire them up once the owner picks an e-mail provider; (d) the restricted-account screens for a payment that failed or a suspended account: say clearly that returning equipment still works; (e) a printable checklist for the physical-device tests (phones, tablets, label scanning, kiosk) and a short script for the human usability sessions; (f) the reconcile-with-`main` decision on the 14 conflicting files.
+
+## Staff passkeys: frontend contract (backend ready, 10 Dec 2026)
+
+Decision record: `docs/DECISION_LOG.md` D-088. Everything below is for the label page (`/a/[token]`) and the manager Staff page. Nothing shows unless `STAFF_PASSKEYS_ENABLED=1`, so you can build against it on staging safely.
+
+### What the person experiences
+
+1. **First time (PIN):** on the label page the person signs in with Employee ID and PIN as today. After a successful sign-in, offer "Add a passkey to this phone, so next time you can use your fingerprint, face or screen lock". If they accept, run the **Add a passkey** steps below using the same Employee ID and PIN they just typed (keep them in memory only, never in storage).
+2. **Next scan:** when the label page opens, if passkeys are available and the browser supports them, offer "Sign in with your passkey" as the main button, with the Employee ID and PIN form still visible below it. A dismissed prompt must fall straight back to the PIN form without an error.
+3. **After a passkey sign-in:** show the same Collect or Return screen. Every action uses `passkeySession` instead of Employee ID and PIN (see below). If an action returns `session_expired`, show the sign-in choices again.
+4. **Their passkeys:** a small "Your passkeys" panel (after either kind of sign-in) lists labels and dates and lets them remove one, or all (lost or replaced phone).
+5. **Managers:** on the Staff page show a passkey count per person and a "Switch off passkeys" button for one or all.
+
+### Server actions (all in `app/a/[token]/passkey-actions.ts`; each returns `{ ok: true, ... }` or `{ ok: false, code, message }`)
+
+`message` is plain English and safe to show as it is. The browser never sends an organisation or facility id; both come from the label.
+
+| Action | Send | Success returns |
+| --- | --- | --- |
+| `passkeyAvailability(token)` | the label token | `{ enabled: boolean }`. Hide every passkey control when false. No sign-in needed. |
+| `passkeyRegisterOptionsAction` | `{ token, employeeRef, pin }` | `{ ok: true, options, challengeId }`. Pass `options` to `createPasskey`. |
+| `passkeyRegisterVerifyAction` | `{ token, challengeId, response, label? }` (`response` from `createPasskey`; `label` up to 40 characters, default "My phone") | `{ ok: true, passkey: { id, label, created_at, device_type, backed_up } }` |
+| `passkeySignInOptionsAction` | `{ token }` | `{ ok: true, options, challengeId, facilityName }`. Pass `options` to `getPasskey`. |
+| `passkeySignInVerifyAction` | `{ token, challengeId, response }` (`response` from `getPasskey`) | `{ ok: true, session, expiresAt, staffName, facilityName, timezone }` |
+| `passkeyListAction` | `{ token, passkeySession }` **or** `{ token, employeeRef, pin }` | `{ ok: true, passkeys: [{ id, label, created_at, last_used_at, device_type, backed_up }] }` |
+| `passkeyRevokeAction` | same as list, plus optional `passkeyId` (omit to remove all) | `{ ok: true, revoked: number }` |
+
+**Using the session.** `assetAction` now also accepts `{ token, passkeySession, action, idempotencyKey?, note?, toRef?, shiftChoice?, faultCategory?, faultSeverity? }`. A `passkeySession` must **never** be sent together with `employeeRef`, `badge` or `pin` (it is refused as `bad_request`). Everything else about collect, return, fault, hand-over, look-up, idempotency keys and answers is unchanged. Keep `session` in memory only (not localStorage). It is valid for about 10 minutes and for **this label only**; scanning another label means signing in again.
+
+### Browser helper (`lib/passkey-browser.ts`, client components only, no dependency)
+
+- `passkeysSupported(): boolean`
+- `createPasskey(options)` and `getPasskey(options)` resolve to `{ ok: true, response }` or `{ ok: false, reason }`, where `reason` is:
+  - `cancelled`: the person dismissed the prompt or it timed out. Say nothing and fall back to PIN.
+  - `already_added`: this phone already has a passkey for AssetTap. Say "This phone already has a passkey."
+  - `unsupported`: hide passkey controls.
+  - `failed`: show "That didn't work. Use your Employee ID and PIN instead."
+- `base64urlToBuffer` and `bufferToBase64url` are exported if you need them.
+
+### Error codes you will see and what to show
+
+| `code` | Meaning | Show |
+| --- | --- | --- |
+| `passkeys_unavailable` | Switched off or the site address is not suitable | The `message`; use PIN |
+| `passkey_failed` | Any sign-in or registration problem (wrong website, bad signature, no fingerprint, unknown or switched-off passkey). Deliberately the same for all causes | The `message` ("That passkey didn't work. Use your Employee ID and PIN instead.") |
+| `invalid_pin` | Registration: Employee ID or PIN did not match | The `message` |
+| `rate_limited` | Too many tries from this place | The `message`; PIN has the same limit |
+| `challenge_invalid` | The prompt took too long (2 minutes) or was already used | The `message`; let them try again |
+| `too_many_passkeys` | Already 5 | The `message`; point to "Your passkeys" |
+| `access_ended` / `not_permitted` | A guest whose access has ended or who may not use this item | The `message` |
+| `session_expired` | The 10-minute session ended, was switched off, or is for another label | Show the sign-in choices again |
+| `label_invalid` / `bad_request` / `server_error` | As elsewhere | The `message` |
+
+### Manager side
+
+- `passkeysOffered()`, `loadStaffPasskeys(supabase, facilityId)` and `loadStaffPasskeyDetails(supabase, staffId)` are in `lib/staff-passkeys-manager.ts`. Summary rows: `{ staff_id, display_name, employee_ref, active_passkeys, last_used_at }`. Detail rows add `revoked_at` and `revoked_reason`; `PASSKEY_REVOKED_LABEL` in `lib/staff-passkeys-labels.ts` has the plain-English reason for each.
+- `revokeStaffPasskeysAction(formData)` in `app/manage/actions.ts`: fields `staffId` and optional `passkeyId` (empty means all). It redirects back to `/manage/staff` with the `staff_passkeys_revoked` message. Say on the button that PIN sign-in still works, and that it applies at every facility the person works at.
+- The Admin log shows these as "Switched off a staff member's passkeys".
+
+### Copy that matters
+
+- Do not say "biometric data is stored". Say: "Your fingerprint or face stays on your phone. AssetTap never sees it."
+- "Switch off" means passkeys only. Never imply a person's PIN or access is removed.
+- A passkey only works on the AssetTap site it was added on. If the address ever changes, staff add it again; PIN keeps working.
+
+### Not in this version (do not design for it yet)
+
+Inspections and task claims still ask for the PIN. Shared tablets and kiosks keep their existing sign-in. Badge sign-in is unchanged and cannot be used to add a passkey.
 

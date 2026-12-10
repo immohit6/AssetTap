@@ -63,6 +63,7 @@ The detailed, current position is in `docs/BACKEND_COMPLETION_REPORT.md`. Change
 | S-06 | Incident response readiness | Runbook written, never practised | Written | Owner | none | 0 | 0 | Name who decides; rehearse once | none | Rehearsal done and dated | P |
 | S-07 | Suspicious-login alerting (finding S-2) | Not built | Not built | Owner decides | Provider | 0 | 0 | Accept risk or add provider feature | none | Decision recorded | C |
 | S-08 | Remaining security findings | S-4 firewall, S-5 CSP inline scripts, S-9 encryption assurance | Open, none high | Owner / Claude | Providers | 0 | 0 | See `CYBERSECURITY_REPORT.md` | I-12 | Re-review | C |
+| S-09 | Staff passkeys: decide whether to switch them on in production | Built and tested but off by default (decision D-088). Production needs your approval; synced passkeys (iCloud Keychain, password managers) are allowed, and you may prefer to forbid them | Built, not enabled | Owner decides; Claude sets `STAFF_PASSKEYS_ENABLED` once approved | Vercel | 0 | 0 | After the migration is applied to production (with the other pending migrations) set `STAFF_PASSKEYS_ENABLED=1`; confirm `APP_URL` is the final https address first, because a passkey is tied to the site name | T-06 | A staff member adds a passkey and signs in on a real phone; a manager switches it off and it stops | P |
 
 ## Business requirements
 
@@ -88,6 +89,7 @@ The detailed, current position is in `docs/BACKEND_COMPLETION_REPORT.md`. Change
 | T-03 | Signed-in staging pass of every manager and owner screen (`ROUTE_AUDIT.md` gap) | Not done | Owner gives login; Claude runs | Register updated | P |
 | T-04 | Firefox and WebKit automated runs | Not run here (browsers not installable in this sandbox) | CI or Claude on a machine that can download them | `E2E_ALL_BROWSERS=1 npx playwright test` passes | P |
 | T-05 | Real e-mail and payment end-to-end on staging | Not done | After M-01 and M-05 | New customer journey completes | P C |
+| T-06 | Staff passkeys on real phones (iPhone and Android, fingerprint or face, and a phone with no biometric) | Backend verified with a virtual phone only; no real device has been used | Owner; Claude supplies the steps once Codex's screens are in | Add a passkey, scan a label, collect and return with it; remove it; check PIN still works; checklist updated | P |
 
 ## Proposed controlled pilot acceptance criteria (for your approval)
 1. Two facilities for 4 weeks, with managers trained using the onboarding guide.

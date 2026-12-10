@@ -21,6 +21,7 @@ export const OK_MESSAGES = {
   item_moved: "Item moved to the chosen person. Any waiting hand-over was cancelled.",
   badge_saved: "Badge saved. They can now tap it, then enter their PIN.",
   badge_removed: "Badge switched off. It no longer signs anyone in.",
+  staff_passkeys_revoked: "Passkeys switched off. They can still sign in with their Employee ID and PIN.",
   badge_signin_on: "Badge sign-in is on for this facility. Staff with a registered badge can tap it, then enter their PIN.",
   badge_signin_off: "Badge sign-in is off for this facility. Everyone signs in with their Employee ID and PIN.",
   client_created: "Client set up. Their administrator can now sign in and will see the organisation. You are its owner.",

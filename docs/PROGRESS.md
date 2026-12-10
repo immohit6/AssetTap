@@ -243,3 +243,14 @@ PR 32 (frontend completion) reviewed and merged. Backend follow-ups done: shift 
 - **Design, 10 Dec 2026:** Applied the approved ink-blue public header with the larger AssetTap wordmark.
 
 - **Design, 10 Dec 2026:** Made the owner’s plan feature controls easier to reach and scan. Added the personal-phone staff passkey request to the team handoff for backend review.
+
+## 10 Dec 2026: staff passkeys, backend built and tested (not deployed)
+
+Backend for optional staff passkeys on personal phones (decision D-088). Staff add a passkey after signing in with Employee ID and PIN, then use it on the next scan to reach the existing Collect or Return screen. Employee ID and PIN remain the fallback; shared tablets are unchanged. Only the public credential is stored.
+
+- **Built:** migration `20270112000100_staff_passkeys.sql` (4 tables, 3 manager functions, 10 staff functions, automatic revocation), `lib/staff-passkeys.ts` (WebAuthn verification), server actions in `app/a/[token]/passkey-actions.ts`, `assetAction` accepts a passkey session, manager loaders and `revokeStaffPasskeysAction`, a dependency-free browser helper `lib/passkey-browser.ts`, an admin-log label and a flash message.
+- **Verified (real command output):** 52 database tests, 38 end-to-end tests that drive the real WebAuthn library with a virtual phone (including wrong website, forged signature, replay, missing biometric, cloned credential), 8 `assetAction` tests; real-Postgres upgrade rehearsal 107 of 107 (9 new passkey checks); lint, typecheck, migration lint and the server-secret scan pass.
+- **Not verified:** a real phone or browser; the staging browser journey (the sandbox cannot reach the staging site).
+- **State:** switched off by default (`STAFF_PASSKEYS_ENABLED`). **Staging (10 Dec 2026):** migration applied to the staging database (20 passkey functions, 4 tables with row-level security and no app-role privileges, 4 triggers; no passkey function is callable by `anon` or `authenticated` except the three manager functions). A rolled-back SQL smoke test on staging passed: register, replay blocked, wrong PIN blocked, sign-in, session action, other-label session refused, counter replay revoked (`counter_anomaly`), leaver revoked (`departed`), session ended on revoke, and the event history recorded each step; the test left no rows behind. Security advisor: only the expected notes for the new objects (RLS on with no policy by design; the three manager functions executable by signed-in users, each checking permission). **Not verified:** a real phone or browser, and the staging site journey (the sandbox cannot reach it). **Production: not applied, awaiting the owner's approval.**
+- **For Codex:** the request and response contract is in `docs/TEAM_HANDOFF.md`.
+

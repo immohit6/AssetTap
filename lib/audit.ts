@@ -25,6 +25,7 @@ export const AUDIT_LABEL: Record<string, string> = {
   due_extended: "Gave more time to return an item", handover_settings_changed: "Changed shift handover settings", handover_confirmed: "Confirmed a shift handover",
   handover_escalated: "Shift handover escalated to managers", plan_change_requested: "Requested a plan change", plan_changed: "Plan changed",
   asset_hold_placed: "Put an item in quarantine", asset_hold_released: "Approved an item's return to service from quarantine",
+  staff_passkeys_revoked: "Switched off a staff member's passkeys",
   assets_plan_selection: "Chose which equipment stays active on the plan", asset_plan_return: "Recorded a return of equipment outside the plan", staff_designations_imported: "Imported staff designations",
 };
 

@@ -24,6 +24,9 @@ A third Supabase project ("immohit6's Project", Singapore) exists and is paused;
 | `SUPABASE_SERVICE_ROLE_KEY` | Vercel, **Sensitive** | The project's secret key. Server only. The build fails if client code references it. Holds the value of the Supabase `sb_secret_…` key. |
 | `PIN_PEPPER` | Vercel, **Sensitive** | 16+ chars, ideally 64 random. Server only. **Changing it invalidates every stored staff credential** (see rotation). |
 | `APP_URL` | Vercel | Public base URL, no trailing slash; used for QR labels and kiosk links. Changing it breaks printed labels. |
+| `STAFF_PASSKEYS_ENABLED` | Vercel | Set to `1` to let staff add and use passkeys on their own phones. **Off when empty.** Do not set it in production until the owner approves (decision D-088). |
+| `WEBAUTHN_RP_ID` | Vercel (optional) | Host name passkeys belong to (no scheme or port). Defaults to the host of `APP_URL`. Changing it later makes existing passkeys stop working (PIN sign-in still works). |
+| `WEBAUTHN_ORIGINS` | Vercel (optional) | Comma-separated exact origins passkeys may be used from, each `https://...` on the relying-party host. Defaults to the origin of `APP_URL`. |
 
 **Scheduled job.** `vercel.json` schedules `/api/jobs/notifications` once a day (19:00 UTC). Vercel sends `Authorization: Bearer <CRON_SECRET>` automatically when a `CRON_SECRET` variable exists, so set it (32+ random characters, Sensitive) before deploying; without it the route answers 404 to everyone and the job does nothing. The free plan allows daily schedules only; a more frequent one would make the deployment fail on that plan.
 
