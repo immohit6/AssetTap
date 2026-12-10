@@ -35,6 +35,16 @@ const PROBLEMS: Record<string, string> = {
   plan_server: "Something went wrong. Nothing has changed. Please try again.",
 };
 const money = (c: number) => `$${(Math.abs(c) / 100).toFixed(2)}`;
+
+function nextBillCopy(preview: Preview) {
+  if (preview.current.interval !== preview.new.interval) {
+    return "Changing the billing period can change when Stripe bills you. Contact AssetTap support if you need to confirm when the adjustment applies.";
+  }
+  if (preview.direction === "downgrade") {
+    return "Nothing to pay today. Any credit for unused time is applied to your next invoice as a billing credit. Contact AssetTap support if you need to ask about a card refund.";
+  }
+  return "Nothing to pay today. Any adjustment is applied to your next invoice.";
+}
 const QUOTE_PROBLEMS: Record<Exclude<Extract<UpgradeQuoteResult, { ok: false }>["code"], "not_an_upgrade">, string> = {
   invalid: "Choose one of the plans shown.",
   unavailable: "Online plan changes are unavailable. Contact AssetTap support.",
@@ -117,7 +127,7 @@ export default async function ChangePlanPage({ searchParams }: { searchParams: P
               <dt className="text-slate-700">Now</dt><dd>{preview.current.name}{preview.current.price_cents !== null ? `: ${money(preview.current.price_cents)} per facility per ${preview.current.interval === "annual" ? "year" : "month"}` : ""}</dd>
               <dt className="text-slate-700">After</dt><dd>{preview.new.name}: {money(preview.new.price_cents)} per facility per {preview.new.interval === "annual" ? "year" : "month"}</dd>
               <dt className="text-slate-700">Facilities</dt><dd>{preview.quantity}</dd>
-              {!upgrade && <><dt className="text-slate-700">Change to your bill</dt><dd>Nothing to pay today. Any credit will be applied to your next invoice.</dd></>}
+              {!upgrade && <><dt className="text-slate-700">Change to your bill</dt><dd>{nextBillCopy(preview)}</dd></>}
               <dt className="text-slate-700">When</dt><dd>Straight away</dd>
             </dl>
             {preview.features_lost.length > 0 && <Alert tone="warning" className="mt-3">You will lose: {preview.features_lost.join(", ")}.</Alert>}

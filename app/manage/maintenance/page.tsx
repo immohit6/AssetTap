@@ -163,7 +163,7 @@ export default async function MaintenancePage({ searchParams }: { searchParams: 
         })()}
       </Card>
       ) : (
-        <div className="mt-6"><UpgradeNotice featureKey="service_calibration" returnTo="/manage/maintenance" feature="Service, calibration and warranty" what="Set service and calibration plans, and warranty end dates, for your items." canUpgrade={can("manage_billing")} /></div>
+        <div className="mt-6"><UpgradeNotice featureKey="service_calibration" returnTo="/manage/maintenance" feature="Service, calibration and warranty" what="Set service and calibration plans, and warranty end dates, for your items." canUpgrade={can("manage_billing")} autoPrompt={false} /></div>
       )}
 
       {flags.length > 0 && (

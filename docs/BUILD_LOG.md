@@ -199,3 +199,8 @@ Stripe test-mode subscriptions with server-side plan limits, custody transfers, 
 - Replaced the website’s Privacy Policy and Terms of Service placeholders with full, table-free review drafts. The pages render the source Markdown and show a draft notice.
 - Checked customer-facing wording against the repository’s data handling and payment flows. Documented unresolved decisions about provider locations, retention, GST, contracting details and versioned acceptance in the legal publication review.
 - Added separate legal agreement and optional promotional-email checkboxes to signup and pre-Stripe checkout. Both show a preview while recording is pending. The backend contract is in the team handoff.
+
+## Locked-feature upgrade dialog (10 Dec 2026)
+
+- Added a dismissible dialog with a blurred backdrop for locked manager features. The plan and interval links lead to the existing price review. Equipment safety controls remain directly accessible.
+- Clarified the next-invoice credit on downgrades and recorded the card-refund policy questions for backend and the owner.

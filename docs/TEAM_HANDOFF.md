@@ -224,7 +224,7 @@ Item the owner raised about plans ("Essential can use any plan"): backend could 
 ### How money works (so the words are right)
 
 - An **upgrade is charged immediately**: Stripe invoices the prorated difference (credit for unused days on the old plan, charge for the remaining days on the new one) and **refuses the change if the card fails**. Nothing is unlocked unpaid. Checked against Stripe test mode: Standard to Plus a few hours into a year was **$199.99 due today** (credit $198.98, charge $398.97), then it renews on the original date at the Plus price.
-- A **downgrade or a same-level change** is not charged now: the credit goes on the next invoice (unchanged).
+- A **downgrade or same-level change within the same billing period** applies any adjustment to the next invoice. See the backend follow-up for interval changes.
 - Prices exclude GST until the owner decides (L-03). Say so near the amount.
 - Collecting and returning equipment is **never** affected by any of this.
 
@@ -265,7 +265,7 @@ Cents are whole AUD cents, ex GST. The list never includes features the plan alr
    - otherwise: **"Ask your administrator"**, a form posting to `requestUpgradeAction` (below). If the key is in `requested`, show "You asked about this this week. We have let the people who manage your plan know." and no button.
 4. **Usage meter** in the sidebar when `usage.limit !== null`: "24 of 30 items used" with a bar. At `near_limit` use warning styling and an "Upgrade" link (or "Ask"). At `at_limit` say "You cannot add more items on this plan. Collecting and returning still work." Never show it when `limit` is null.
 5. **Owners' request list** on `/manage/billing`: `listUpgradeRequests(supabase, orgId)` returns `{ id, facility, kind: "feature" | "limit", feature: string | null, requested_by: string | null, created_at }[]` (newest first, last 30 days, at most 50; empty for people without the billing permission). Show "Requests from your team": who, what ("Operations report" or "a higher item limit"), which facility, when. Empty state: "No requests."
-6. **Frequency and placement rules.** Prompts are small and inline: **no modal dialogs, no pop-ups, no full-width banners over the content.** They can be dismissed, and stay dismissed for 7 days (design chooses the storage, for example a cookie; backend needs nothing). **Never** on staff screens (`/a/[token]`), the kiosk, or anywhere in a collect or return, and never in a way that hides or delays a safety function.
+6. **Frequency and placement rules.** At the owner’s request, locked feature pages can open a dismissible upgrade dialog with a blurred backdrop. Where a page also offers inspections or approvals for equipment in quarantine, the dialog opens from “View upgrade options”. Sidebar prompts remain inline and can be dismissed for seven days. Keep prompts away from staff screens, the kiosk, collection, return and safety actions.
 
 ### 3. "Ask your administrator": `requestUpgradeAction`
 
@@ -304,6 +304,10 @@ Show, in this order: **"Pay $X today"** (`dueTodayCents`; it is the prorated dif
 | `refused`, `invalid` | "Only owners can change the plan." / "Choose one of the plans below." |
 
 After pressing the button, `changePlanAction` (unchanged) either redirects to `/manage/billing?changed=1` or back with `problem=plan_provider`. **`plan_provider` now also means "the card was declined"**: change its text to "Your card was declined, so your plan has not changed. Please check your card or try another." (the text lives in the page's `PROBLEMS` map).
+
+### Claude: downgrade credits and card refunds
+
+The current Stripe plan-change call creates prorations for a downgrade. With the same billing interval, the adjustment goes to the next invoice as a billing credit. The flow does not request an automatic card refund. Please verify invoice timing in Stripe test mode when a downgrade also changes the billing interval. The page treats the timing of those changes separately. Please confirm the customer support procedure for disputed bills, requested card refunds and customers who cancel with unused credit. If the owner wants an automatic card-refund policy, agree the eligibility rules and audit requirements before changing the Stripe flow.
 
 ### 5. Restricted accounts (`restricted: true`)
 

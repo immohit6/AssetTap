@@ -39,11 +39,11 @@ export default async function QuarantinePage({ searchParams }: { searchParams: P
   return (
     <>
       <PageHeader title="Quarantine" intro={`Take an item out of use until it is safe, for ${facility.name}. A quarantined item cannot be collected. Returns still work. Only an approval puts it back: marking a fault resolved or finishing a repair does not.`} />
-      {sp.ok && <Alert tone="success">{sp.ok}</Alert>}
-      {sp.error && <Alert tone="danger">{sp.error}</Alert>}
+      {sp.ok && !sp.ok.startsWith("upgrade_") && <Alert tone="success">{sp.ok}</Alert>}
+      {sp.error && !sp.error.startsWith("upgrade_") && <Alert tone="danger">{sp.error}</Alert>}
       {(holdsRes.error || assetsRes.error) && <Alert tone="danger">The quarantine list could not be loaded. Please refresh.</Alert>}
 
-      {canEdit && !hasQuarantine && <UpgradeNotice featureKey="quarantine" returnTo="/manage/quarantine" flash={sp} feature="Quarantine" what="Quarantine locks an item out of use until a manager approves its return. Items already in quarantine can still be approved back into service." canUpgrade={can("manage_billing")} />}
+      {canEdit && !hasQuarantine && <UpgradeNotice featureKey="quarantine" returnTo="/manage/quarantine" flash={sp} feature="Quarantine" what="Quarantine locks an item out of use until a manager approves its return. Items already in quarantine can still be approved back into service." canUpgrade={can("manage_billing")} autoPrompt={open.length === 0 && !holdsRes.error && !assetsRes.error} />}
       {canEdit && hasQuarantine && (
         <Card>
           <h2 className="text-lg font-semibold">Quarantine an item</h2>
