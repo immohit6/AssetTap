@@ -1,5 +1,6 @@
 import { BrandWordmark } from "@/components/BrandWordmark";
 import type { Metadata } from "next";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ActivationCard } from "@/components/ActivationCard";
 import { AutoRefresh } from "@/components/AutoRefresh";
@@ -42,6 +43,10 @@ export default async function PaymentPage({ searchParams }: { searchParams: Prom
         </div>
         {body}
         <p className="mt-6 text-sm text-slate-700">Questions about payment? Email <a className="font-semibold underline" href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>.</p>
+        <nav aria-label="Legal documents" className="mt-2 flex flex-wrap gap-x-4 text-sm">
+          <Link href="/privacy" className="inline-flex min-h-11 items-center font-semibold underline">Privacy policy (draft)</Link>
+          <Link href="/terms" className="inline-flex min-h-11 items-center font-semibold underline">Terms of service (draft)</Link>
+        </nav>
       </main>
     </div>
   );

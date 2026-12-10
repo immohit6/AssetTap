@@ -8,7 +8,7 @@ Status key: **Done** (verified in the repository) · **Gap-backend** (Claude) ·
 
 | # | Rule in plain English | Where AssetTap stands | Status |
 | --- | --- | --- | --- |
-| 1.1 | **Consumer guarantees** (acceptable quality, fit for purpose, due care and skill) apply to services under A$100,000 a year even when a business is the buyer, and cannot be excluded | Terms draft says so and limits liability only as the law allows (`docs/legal/TERMS_OF_SERVICE.md` clause 9.2) | Lawyer to confirm |
+| 1.1 | **Consumer guarantees** (acceptable quality, fit for purpose, due care and skill) can apply to business customers. The A$100,000 test concerns the amount paid or payable for the supply and is one of the statutory criteria | Terms draft preserves statutory rights (`docs/legal/TERMS_OF_SERVICE.md` section 9) | Lawyer to confirm |
 | 1.2 | **Unfair contract terms** rules cover standard-form contracts with small businesses (under 100 employees or under A$10m turnover); unfair terms are void and now carry penalties | Draft is deliberately two-sided (both can terminate, change notice with a right to cancel, a liability cap that applies to both). Aged-care providers are often small businesses | Lawyer |
 | 1.3 | **Price must be clear and the full price shown up front**, including GST and mandatory fees (the single-price and "drip pricing" rules) | The public pricing page shows "excluding GST" and the one-off setup fee appears in the catalogue contract. **Showing only ex-GST prices to buyers who count as consumers is a risk.** Recommend showing the GST-inclusive total as well, or "plus GST" with the GST-inclusive figure next to it | Owner + Accountant decision (M-03), then Gap-design |
 | 1.4 | **No misleading claims** on the website or in marketing (s18) | Pricing page marks unbuilt items "not yet available" (for example advanced analytics). Marketing review exists (`docs/MARKETING_REVIEW.md`). Every claim must be true on the day it is published, including uptime figures, "Australian data" and security statements | Owner reviews before publishing |
@@ -30,7 +30,7 @@ Status key: **Done** (verified in the repository) · **Gap-backend** (Claude) ·
 
 | # | Rule | Where AssetTap stands | Status |
 | --- | --- | --- | --- |
-| 3.1 | A clear **privacy policy** covering what is collected, why, who sees it, overseas disclosure, access, complaints | Full draft written: `docs/legal/PRIVACY_POLICY.md`; the site pages still say "draft placeholder" on purpose | Owner reviews, Lawyer signs off, Codex renders it |
+| 3.1 | A clear **privacy policy** covering what is collected, why, who sees it, overseas disclosure, access, complaints | Full draft written: `docs/legal/PRIVACY_POLICY.md`; the site pages render the full review drafts | Owner reviews, Lawyer signs off, Codex renders it |
 | 3.2 | **Data minimisation and security** | No resident data by design; PINs, setup codes and badges stored hashed; passkeys store only the public key; row-level security on every table; append-only ledgers | Done |
 | 3.3 | **Notifiable Data Breaches scheme**: assess within 30 days, notify if serious harm is likely | Procedure in `docs/INCIDENT_RESPONSE_RUNBOOK.md` | Done (written, never rehearsed: S-06) |
 | 3.4 | **Access, correction and deletion** | Staff anonymise, organisation export and controlled delete, note redaction exist (`docs/DATA_RETENTION_REVIEW.md`) | Done |
@@ -60,7 +60,7 @@ Status key: **Done** (verified in the repository) · **Gap-backend** (Claude) ·
 | # | Rule | Where AssetTap stands | Status |
 | --- | --- | --- | --- |
 | 6.1 | **Proof the customer accepted the Terms** (version and time) so they can be enforced | **Gap.** The signup page has no acceptance box and nothing records acceptance. The Stripe checkout also does not require consent to the Terms (`consent_collection` is not set; Stripe needs your Terms URL saved in the dashboard first) | Gap-design (checkbox) and Gap-backend (record); see section 9 |
-| 6.2 | Terms and Privacy Policy **easy to find** | `/terms` and `/privacy` exist and are linked; they show a draft notice until you publish | Gap-design: remove the notice after approval |
+| 6.2 | Terms and Privacy Policy **easy to find** | `/terms` and `/privacy` exist and are linked; the review drafts remain marked as drafts pending final approval | Gap-design: remove the notice after approval |
 | 6.3 | Business identity | Legal name, ABN, contact, trading-name registration (ASIC if you trade under a different name) | Owner |
 
 ## 7. Accessibility and consumer-facing quality

@@ -25,8 +25,8 @@ The detailed, current position is in `docs/BACKEND_COMPLETION_REPORT.md`. Change
 
 | Ref | Change |
 | --- | --- |
-| L-01 | **Owner + lawyer:** review and approve `docs/legal/PRIVACY_POLICY.md` and `docs/legal/TERMS_OF_SERVICE.md` (written this session from what the product stores and does; every `[bracket]` needs a value). Then Codex publishes them on `/privacy` and `/terms`. Blocks P C. Cost: lawyer review, AUD 1,500 to 5,000 (unverified estimate, same as B-03/B-04) |
-| L-02 | **Owner:** give me the legal name, ABN, contact and privacy email, governing-law state, notice periods and liability cap; they go in the brackets. Blocks P C |
+| L-01 | **Owner + lawyer:** approve the Privacy Policy and Terms of Service and set their effective date. Full review drafts are implemented for staging. See [the publication review](legal/PUBLICATION_REVIEW.md). Blocks P C |
+| L-02 | **Owner:** confirm the contracting legal name, ABN, business address and privacy contact. Agree the governing-law clause, notice periods, retention policy and liability position with the lawyer. Blocks P C |
 | L-03 | **Owner + accountant:** decide GST (register at A$75,000 turnover or earlier) and whether prices are shown excluding or including GST (M-03). The Australian price rules favour showing the GST-inclusive total. Blocks C |
 | L-04 | **Owner (Stripe dashboard):** set your business name, ABN, GST registration and "Tax invoice" wording in Stripe invoice settings, save your Terms URL, and turn on customer receipts. Blocks C. Do before I turn on checkout consent |
 | L-05 | **Claude (after L-04 and your OK):** make checkout require consent to the Terms, and collect the customer's ABN and billing address. Small change in `lib/billing/stripe.ts`. Blocks C |

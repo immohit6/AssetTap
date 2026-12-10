@@ -193,3 +193,8 @@ Stripe test-mode subscriptions with server-side plan limits, custody transfers, 
 
 - Fixed the manager welcome page’s Get started button. It uses ink-blue text on white and a white keyboard focus outline against the dark panel.
 - Fixed text reflow on the manager welcome page. Checklist controls move beneath their descriptions when the column is narrow, and the welcome links can wrap inside the panel.
+
+## Legal website pages (10 Dec 2026)
+
+- Replaced the website’s Privacy Policy and Terms of Service placeholders with full, table-free review drafts. The pages render the source Markdown and show a draft notice.
+- Checked customer-facing wording against the repository’s data handling and payment flows. Documented unresolved decisions about provider locations, retention, GST, contracting details and versioned acceptance in the legal publication review.
