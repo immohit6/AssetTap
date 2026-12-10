@@ -54,10 +54,32 @@ export default async function PlansPage({ searchParams }: { searchParams: Promis
       />
       <Notice ok={sp.ok} error={sp.error} />
       <nav aria-label="Plan builder sections" className="mb-6 flex flex-wrap gap-2">
-        <LinkButton href="#public-plans">Public plans</LinkButton>
+        {pub.length > 0 && <LinkButton href="#plan-features">Plan features</LinkButton>}
+        <LinkButton href="#public-plans">Compare public plans</LinkButton>
         <LinkButton href="#private-plans">Private plans</LinkButton>
         <LinkButton href="/platform/pricing">Pricing versions and promotions</LinkButton>
       </nav>
+      {pub.length > 0 && (
+        <Card className="mb-6" as="section">
+          <div id="plan-features" className="scroll-mt-5">
+            <h2 className="text-xl font-bold text-slate-900">Plan features</h2>
+            <p className="mt-1 text-sm text-slate-700">Choose a plan, switch features on or off, then save that plan’s changes.</p>
+          </div>
+          <div className="mt-4 grid gap-2">
+            {pub.map((plan) => (
+              <details key={plan.key} className="group rounded-xl border border-slate-200 bg-white open:border-brand-600">
+                <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 rounded-xl px-4 py-3 font-semibold text-brand-900 [&::-webkit-details-marker]:hidden">
+                  <span>{plan.name}</span>
+                  <span aria-hidden="true" className="size-2 shrink-0 rotate-45 border-r-2 border-b-2 group-open:rotate-225" />
+                </summary>
+                <div className="border-t border-slate-200 p-3 sm:p-4">
+                  <FeatureForm plan={plan} features={features} />
+                </div>
+              </details>
+            ))}
+          </div>
+        </Card>
+      )}
       <section id="public-plans" aria-labelledby="public-plan-heading" className="scroll-mt-5">
         <h2 id="public-plan-heading" className="mb-2 text-xl font-bold text-slate-900">Compare public plans</h2>
         <p className="mb-4 text-sm text-slate-700">Prices and item limits come from the published customer preview. Select a version to review changes before publishing.</p>
@@ -65,7 +87,7 @@ export default async function PlansPage({ searchParams }: { searchParams: Promis
       </section>
       <div className="mt-6 grid gap-6">
         {pub.length > 0 && <Card title="Included in every plan">
-          <p className="text-sm text-slate-700">Tick what every public plan gets. The website shows exactly this, and a customer who subscribes on their own gets what they were shown. Anything extra for one plan is set on that plan below. A feature cannot be taken off every plan once customers are on a plan that has it.</p>
+          <p className="text-sm text-slate-700">Use this when a feature should be included in every public plan. To change one plan, use Plan features above. Existing customers’ access is protected when you save.</p>
           <PlanEditForm action={setBaselineAction} className="mt-3 grid gap-3">
             <fieldset>
               <legend className="label">Features every plan gets</legend>
@@ -102,19 +124,6 @@ export default async function PlansPage({ searchParams }: { searchParams: Promis
           </PlanEditForm>
         </Card>}
 
-        {pub.length > 0 && (
-          <Card title="Edit public plan features">
-            <div className="divide-y divide-slate-200">
-              {pub.map((plan) => (
-                <details key={plan.key} className="py-2">
-                  <summary className="min-h-11 cursor-pointer py-2 font-semibold text-slate-900">{plan.name}</summary>
-                  <FeatureForm plan={plan} features={features} />
-                </details>
-              ))}
-            </div>
-          </Card>
-        )}
-
         <section id="private-plans" aria-labelledby="private-plan-heading" className="scroll-mt-5">
           <h2 id="private-plan-heading" className="mb-2 text-xl font-bold text-slate-900">Private plans</h2>
           <p className="text-sm text-slate-700">Private plans are assigned to customers or facilities from their own records.</p>
@@ -149,6 +158,10 @@ export default async function PlansPage({ searchParams }: { searchParams: Promis
                 <div className="sm:col-span-2"><SubmitButton pendingText="Saving…">Save the plan</SubmitButton></div>
               </PlanEditForm>
             )}
+            {!p.archived && <div className="mt-6 border-t border-slate-200 pt-4">
+              <h3 className="mb-3 text-lg font-semibold text-brand-900">Plan features</h3>
+              <FeatureForm plan={p} features={features} />
+            </div>}
             <form action={archivePlanAction} className="mt-4 grid max-w-xl gap-2">
               <input type="hidden" name="plan" value={p.key} />
               <input type="hidden" name="archived" value={p.archived ? "false" : "true"} />
@@ -156,7 +169,6 @@ export default async function PlansPage({ searchParams }: { searchParams: Promis
               <input id={`ar-${p.key}`} name="reason" required minLength={5} maxLength={300} className="field" />
               <SubmitButton pendingText="Saving…">{p.archived ? "Restore the plan" : "Archive the plan"}</SubmitButton>
             </form>
-            {!p.archived && <div className="mt-6"><FeatureForm plan={p} features={features} /></div>}
           </Card>
         ))}
 
@@ -239,12 +251,20 @@ function FeatureOption({ feature, features, checked, disabled }: { feature: Feat
   );
 
   return (
-    <label className="flex min-h-11 items-start gap-2 rounded-lg border border-slate-200 p-2 text-sm text-slate-800 has-[:checked]:border-brand-600 has-[:checked]:bg-brand-50">
-      <input className="mt-0.5" type="checkbox" name="features" value={feature.key} defaultChecked={checked} disabled={disabled} />
+    <label className="grid min-h-16 cursor-pointer grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 has-checked:border-brand-600 has-checked:bg-brand-50 has-disabled:cursor-not-allowed has-disabled:bg-slate-50 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-focus">
+      <input className="peer sr-only" type="checkbox" role="switch" name="features" value={feature.key} defaultChecked={checked} disabled={disabled} />
       <span>
         <span className="block font-semibold">{feature.name}</span>
         {feature.state !== "available" && <span className="block text-slate-700">{STATE_LABEL[feature.state]}</span>}
         {feature.requires.length > 0 && <span className="block text-slate-700">{requirements(feature, features)}</span>}
+      </span>
+      <span aria-hidden="true" className="flex items-center gap-2 text-xs font-semibold text-slate-700 peer-checked:hidden">
+        <span className="grid h-6 w-10 items-center rounded-full border border-slate-500 bg-slate-100 p-0.5"><span className="size-4 rounded-full bg-slate-600" /></span>
+        Off
+      </span>
+      <span aria-hidden="true" className="hidden items-center gap-2 text-xs font-semibold text-brand-900 peer-checked:flex">
+        <span className="grid h-6 w-10 items-center justify-items-end rounded-full border border-brand-700 bg-brand-700 p-0.5"><span className="size-4 rounded-full bg-white" /></span>
+        On
       </span>
     </label>
   );
@@ -269,9 +289,9 @@ function FeatureForm({ plan, features }: { plan: PlanRow; features: Feature[] })
           </div>
         </fieldset>
       ))}
-      <p className="text-sm text-slate-600">What a feature needs must be ticked too. Features cannot be taken away while customers are on the plan.</p>
+      <p className="text-sm text-slate-600">Turn on required features together. AssetTap checks dependencies and protects existing customer access when you save.</p>
       <div><label className="label" htmlFor={`fr-${plan.key}`}>Reason</label><input id={`fr-${plan.key}`} name="reason" required minLength={5} maxLength={300} className="field max-w-xl" /></div>
-      <SubmitButton pendingText="Saving…">Save the features</SubmitButton>
+      <SubmitButton pendingText="Saving features…">Save features for {plan.name}</SubmitButton>
     </PlanEditForm>
   );
 }

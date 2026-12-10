@@ -169,3 +169,7 @@ Stripe test-mode subscriptions with server-side plan limits, custody transfers, 
 ## Ink-blue public header (10 Dec 2026)
 
 - Applied the selected ink-blue header to the public website. Enlarged the AssetTap mark and wordmark and used sea glass for the manager login button. The phone menu keeps the same links and larger touch targets.
+
+## Plan feature controls (10 Dec 2026)
+
+- Moved plan feature editing ahead of price comparison. Added text-labelled on/off switches, visible plan names on save buttons and a separate location for changes that apply to every public plan. Current feature locks, permission checks and save actions still apply.
