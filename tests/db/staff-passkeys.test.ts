@@ -560,6 +560,20 @@ describe("what a manager can see", () => {
     for (const d of details) expect(Object.keys(d).join(",")).not.toMatch(/credential|public_key|user_handle/);
   });
 
+  it("includes people who have left (with their passkeys already off) and says who is still active", async () => {
+    const p = await newPerson();
+    const e = await enrol(p, { label: "Leaver phone" });
+    expect(e.passkeyId).toBeTruthy();
+    await db.query(`update public.staff set active = false where id = $1`, [p.id]);
+    const list = await mgr<Json[]>(a.userId, `select public.list_staff_passkeys($1) as r`, [a.facilityId]);
+    const gone = list.find((x) => x.staff_id === p.id);
+    expect(gone).toMatchObject({ staff_active: false });
+    expect(list.filter((x) => x.staff_active === true).length).toBeGreaterThan(0);
+    // active people sort first
+    const firstInactive = list.findIndex((x) => x.staff_active === false);
+    expect(list.slice(0, firstInactive).every((x) => x.staff_active === true)).toBe(true);
+  });
+
   it("is limited to the manager's own organisation", async () => {
     const q = await newPerson(b);
     await expect(mgr(a.userId, `select public.staff_passkey_details($1) as r`, [q.id])).rejects.toThrow();

@@ -499,3 +499,16 @@ Reversal path: set `STAFF_PASSKEYS_ENABLED` empty. Every passkey screen and acti
 **Not changed.** What each plan includes, prices, who may do what, returns and every safety function. Rejected: leaving proration on the next invoice (free upgrades), our own proration arithmetic (could differ from the charge), and a big pop-up for upgrades (the owner asked for none).
 
 **Verified.** 21 database tests (permissions, locked lists against an independent query, grants, restricted accounts, usage warnings, requests, rate limit, organisation deletion with requests present), 16 new unit tests (Stripe parsing, request shape, the charge-now rule per direction, a declined card, wrappers), real Stripe test-mode runs, the production-upgrade rehearsal (108 of 108), and staging after applying the migration. **Not verified:** the full upgrade through the signed-in app on staging (waits on the change-page copy, Codex item 2), 3D Secure cards, a real e-mail to the owner.
+
+
+## D-092 (10 Dec 2026): new dependency `markdown-to-jsx`; passkey follow-ups from the screens
+
+**Dependency (recorded after the fact; Codex added it for the legal pages).** `markdown-to-jsx` 7.7.17 draws `docs/legal/*.md` on `/terms` and `/privacy`. It is used with `disableParsingRawHTML: true`, reads only our own files (never user input), and runs on the server at render time. Alternatives were a hand-written parser (more code, more risk) or no rendering. Reviewed by the backend: acceptable; revisit if the legal text ever comes from user-editable input.
+
+**Passkey signing methods.** The library's default list adds a post-quantum method (ML-DSA) on some runtimes. A phone that picked it registered a passkey whose sign-in signature is about 3,200 characters, over the 2,048 limit of the sign-in check, so it could never sign in. Registration now offers only ES256 (-7) and RS256 (-257), the methods phones and Windows actually use. Test added. Raising the limit instead was rejected: it widens what the server must parse for no benefit. Passkeys already registered with another method (none on production; staging only) would need removing and re-adding.
+
+**Opaque staff reference.** Successful lookups now carry `staff_ref`: a 32-character HMAC of the organisation and Employee ID under its own domain ("staffref"), identical for PIN and passkey sign-in, so a half-written fault note can be restored for the same person. It is a label that grants nothing, does not reveal the Employee ID, and is computed on the server. For passkey sessions the database hands the server the organisation and Employee ID for the lookup only; the server strips them before the response leaves.
+
+**Manager counts.** `list_staff_passkeys` now includes people who have left (`staff_active: false`; their passkeys are already off) and sorts active staff first. `loadStaffPasskeysResult` returns `{ ok, rows }` so a screen can tell "lookup failed" from "nobody has one". `loadStaffPasskeys` still returns the plain list.
+
+Migration `20270114000100_passkey_followups.sql` (two functions replaced, same signatures and grants).

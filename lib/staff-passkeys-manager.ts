@@ -8,6 +8,8 @@ export interface StaffPasskeySummary {
   staff_id: string;
   display_name: string;
   employee_ref: string | null;
+  /** False for someone who has left: their passkeys are already switched off. */
+  staff_active: boolean;
   active_passkeys: number;
   last_used_at: string | null;
 }
@@ -29,9 +31,14 @@ export function passkeysOffered(): boolean {
 
 /** Every active member of staff at the facility and how many working passkeys they have. Needs the "manage staff" permission. */
 export async function loadStaffPasskeys(supabase: SupabaseClient, facilityId: string): Promise<StaffPasskeySummary[]> {
+  return (await loadStaffPasskeysResult(supabase, facilityId)).rows;
+}
+
+/** Same list, but says whether the lookup itself failed, so a screen can tell "could not check" from "nobody has one". Includes people who have left. */
+export async function loadStaffPasskeysResult(supabase: SupabaseClient, facilityId: string): Promise<{ ok: boolean; rows: StaffPasskeySummary[] }> {
   const { data, error } = await supabase.rpc("list_staff_passkeys", { p_facility_id: facilityId });
-  if (error || !Array.isArray(data)) return [];
-  return data as StaffPasskeySummary[];
+  if (error || !Array.isArray(data)) return { ok: false, rows: [] };
+  return { ok: true, rows: data as StaffPasskeySummary[] };
 }
 
 /** One person's passkeys, newest first, including ones already switched off (with the reason). */

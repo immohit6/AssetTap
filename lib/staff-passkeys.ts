@@ -5,7 +5,7 @@ import {
   generateAuthenticationOptions, generateRegistrationOptions, verifyAuthenticationResponse, verifyRegistrationResponse,
   type AuthenticationResponseJSON, type PublicKeyCredentialCreationOptionsJSON, type PublicKeyCredentialRequestOptionsJSON, type RegistrationResponseJSON,
 } from "@simplewebauthn/server";
-import { hashSignIn } from "@/lib/pin";
+import { hashSignIn, hashStaffRef } from "@/lib/pin";
 import { logServerError } from "@/lib/log";
 import type { StaffActionResult } from "@/lib/staff-api";
 
@@ -39,6 +39,9 @@ export interface PasskeyDeps {
 
 export type Failure = { ok: false; code: string; message: string };
 export type Result<T> = ({ ok: true } & T) | Failure;
+
+/** COSE algorithm ids we accept: -7 = ES256 (most phones), -257 = RS256 (some Windows devices). */
+export const PASSKEY_ALGORITHMS = [-7, -257];
 
 const MSG_FAILED = "That passkey didn't work. Use your Employee ID and PIN instead.";
 const FAILED: Failure = { ok: false, code: "passkey_failed", message: MSG_FAILED };
@@ -163,6 +166,9 @@ export async function passkeyRegisterOptions(deps: PasskeyDeps, input: { qrToken
     excludeCredentials: r.exclude.map((id) => ({ id })),
     // A discoverable credential that the phone unlocks with the person's fingerprint, face or screen lock.
     authenticatorSelection: { residentKey: "required", userVerification: "required" },
+    // Only methods whose signatures fit the sign-in check (2,048 characters). The library's default list can add a post-quantum method (ML-DSA)
+    // whose signatures are about 3,200 characters: such a passkey would register but could never sign in.
+    supportedAlgorithmIDs: PASSKEY_ALGORITHMS,
   });
   return { ok: true, options, challengeId: r.challenge_id };
 }
@@ -284,7 +290,12 @@ export async function passkeyPerformAction(deps: PasskeyDeps, input: { session: 
     p_session_hash: sha256Hex(input.session), p_qr_token: input.qrToken, p_action: input.action, p_idempotency_key: input.idempotencyKey,
     p_source_key: input.source, p_note: input.note ?? null, p_to_ref: input.toRef ?? null, p_shift_choice: input.shiftChoice ?? null,
   });
-  return r as StaffActionResult;
+  const out = r as StaffActionResult & { org_id?: string; employee_ref?: string };
+  // The database hands the server the private pieces for a successful lookup; only the opaque reference goes on to the browser.
+  if (input.action === "lookup" && out.ok && out.org_id && out.employee_ref) out.staff_ref = hashStaffRef(deps.pepper, out.org_id, out.employee_ref);
+  delete out.org_id;
+  delete out.employee_ref;
+  return out;
 }
 
 export interface OwnPasskey { id: string; label: string; created_at: string; last_used_at: string | null; device_type: string | null; backed_up: boolean }

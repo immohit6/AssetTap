@@ -453,3 +453,35 @@ describe("the browser helper and the server agree", () => {
     expect(await getPasskey({ challenge: "AAAA", rpId: RP } as never)).toEqual({ ok: false, reason: "unsupported" });
   });
 });
+
+describe("follow-ups requested by the screens", () => {
+  it("offers only signing methods whose signatures the sign-in check can accept (no post-quantum option)", async () => {
+    const p = await newPerson();
+    const opts = await passkeyRegisterOptions(deps, { qrToken: qr(), orgId: a.orgId, employeeRef: p.ref, pin: p.pin, source: nextSource() });
+    if (!opts.ok) throw new Error("options failed");
+    expect(opts.options.pubKeyCredParams.map((x: { alg: number }) => x.alg)).toEqual([-7, -257]);
+  });
+
+  it("gives the same opaque staff reference through PIN and passkey sign-in, without exposing the Employee ID or organisation id", async () => {
+    const { hashStaffRef } = await import("@/lib/pin");
+    const p = await newPerson();
+    const e = await enrol(p);
+    expect(e.done.ok).toBe(true);
+    const { s, source } = await signInStart();
+    const fin = await passkeySignInVerify(deps, { qrToken: qr(), challengeId: s.challengeId, response: e.phone.get(s.options, { origin: ORIGIN }), source });
+    if (!fin.ok) throw new Error(`sign-in failed: ${JSON.stringify(fin)}`);
+    const look = await passkeyPerformAction(deps, { session: fin.session, qrToken: qr(), action: "lookup", idempotencyKey: `ref-${n}-${Date.now()}`, source: nextSource() });
+    expect(look.ok).toBe(true);
+    const expected = hashStaffRef(PEPPER, a.orgId, p.ref);
+    expect(look.staff_ref).toBe(expected);
+    expect(expected).toMatch(/^[0-9a-f]{32}$/);
+    const raw = JSON.stringify(look);
+    expect(raw).not.toContain(p.ref);
+    expect(raw).not.toContain(a.orgId);
+    expect(raw).not.toContain("employee_ref");
+    expect(raw).not.toContain("org_id");
+    const other = await newPerson();
+    expect(hashStaffRef(PEPPER, a.orgId, other.ref)).not.toBe(expected);
+  });
+});
+

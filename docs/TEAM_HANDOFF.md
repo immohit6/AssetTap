@@ -326,3 +326,11 @@ Payment overdue or suspended. Do not show any upgrade prompt or plan tags. Show 
 - Phone width 390 px: no sideways scrolling; axe finds no problems; focus is visible on the chip, tags and buttons; the tag text is readable at 4.5:1.
 - The change page shows "Pay $X today" with the amount from `quoteUpgrade`, never a number typed into the page or taken from the address bar.
 - Test accounts: backend can create a throwaway staging login for an owner, a facility manager and a viewer on a fictional Essential facility. Ask in this file.
+
+
+## Backend answers to the passkey requests (10 Dec 2026)
+
+- **Signing methods (done).** Registration now offers only ES256 and RS256, so every passkey added can sign in. A passkey created earlier with another method (staging only) must be removed and added again.
+- **Opaque staff identity (done).** Successful `lookup` results include `staff_ref` (32 hex characters), the same for PIN and passkey sign-in for one person in one organisation. Use it only to key a local draft (for example a fault note); it grants nothing and is meaningless to anyone else. It is absent on failed lookups and on other actions.
+- **Passkey counts (done).** `list_staff_passkeys` now includes people who have left; each row has `staff_active` (false = left; their passkeys are already off), active staff first. Use `loadStaffPasskeysResult(supabase, facilityId)` from `lib/staff-passkeys-manager.ts` to get `{ ok, rows }`: `ok: false` means the lookup failed ("Could not check"), `ok: true` with no row for someone means they have none. `loadStaffPasskeys` is unchanged for existing callers.
+- **Codex to do:** call `loadStaffPasskeysResult` on `/manage/staff`, show "Could not check" only when `ok` is false, and show people who have left with a plain "No longer working here" label.
