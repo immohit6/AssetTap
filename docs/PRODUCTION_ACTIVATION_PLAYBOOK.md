@@ -27,7 +27,7 @@ Legend: **Who** OWNER (you), CLAUDE (with your approval), BOTH.
 | 19 | **Initial pilot review** after 2 weeks and 4 weeks against the acceptance criteria | OWNER | 18 | Criteria met or recorded misses | Criteria missed |
 
 ## Added 10 Dec 2026
-- **Migrations pending in production:** 75 of 80 (the passkey migration `20270112000100_staff_passkeys.sql` is the last). Rehearsal passes (107 checks). Staging has them all.
+- **Migrations pending in production:** 76 of 81 (the upgrade-prompts migration `20270113000100_upgrade_prompts.sql` is the last). Rehearsal passes (108 checks). Staging has them all.
 - **Staff passkeys stay off at launch.** Do not set `STAFF_PASSKEYS_ENABLED` in production until the owner has decided S-09 and real phones have passed T-06. Applying the migration alone changes nothing visible.
 - **Before step 14 (live payments):** legal text approved and published (L-01), GST and invoice settings in Stripe done (L-03, L-04), the terms checkbox working (L-06). Australian checklist: `docs/AUSTRALIAN_COMPLIANCE.md`.
 
@@ -41,3 +41,4 @@ Legend: **Who** OWNER (you), CLAUDE (with your approval), BOTH.
 
 ## What Claude cannot safely do alone
 Buy or activate any service; hold or enter secrets; approve prices, GST or legal text; run on production without your sentence in step 10; choose a pen tester; run tests on physical devices or with human participants; make the call to switch live Stripe on.
+- **Upgrade charging (D-091):** in-app upgrades are now charged immediately and refused if the card fails. Before live payments: Codex has shipped the change-page copy ("Pay $X today"), the end-to-end upgrade has been run through the app on staging, and the 3D Secure decision (U-01 in the owner register) is made.

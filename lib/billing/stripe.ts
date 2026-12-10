@@ -1,4 +1,5 @@
 import "server-only";
+import { randomUUID } from "node:crypto";
 import { serverEnv } from "@/lib/env";
 
 /**
@@ -45,6 +46,11 @@ async function get(path: string): Promise<Record<string, unknown>> {
 
 export interface PlanChangeInput {
   subscriptionId: string; priceId: string; planKey: string; interval: string; quantity: number; orgId: string; idempotencyKey: string;
+  /**
+   * An upgrade is charged now: Stripe invoices the prorated difference immediately and refuses the change if that payment fails,
+   * so a bigger plan is never unlocked unpaid. Without it (a downgrade or a same-level change) the credit or charge goes on the next invoice.
+   */
+  chargeNow?: boolean;
 }
 
 /**
@@ -63,12 +69,49 @@ export async function updateSubscriptionPlan(i: PlanChangeInput): Promise<{ stat
     "items[0][id]": itemId,
     "items[0][price]": i.priceId,
     "items[0][quantity]": String(i.quantity),
-    proration_behavior: "create_prorations",
+    proration_behavior: i.chargeNow ? "always_invoice" : "create_prorations",
+    ...(i.chargeNow ? { payment_behavior: "error_if_incomplete" } : {}),
     "metadata[org_id]": i.orgId,
     "metadata[plan_key]": i.planKey,
     "metadata[interval]": i.interval,
   }, i.idempotencyKey);
   return { status: typeof r.status === "string" ? r.status : "unknown" };
+}
+
+/** What an upgrade would cost today. Cents, in the subscription's currency, as Stripe works it out; nothing is created or charged. */
+export interface PlanChangeQuote { dueTodayCents: number; creditCents: number; chargeCents: number; currency: string; renewsAt: string | null }
+
+type Line = { amount?: unknown; proration?: unknown; parent?: { subscription_item_details?: { proration?: unknown } | null } | null; period?: { end?: unknown } | null };
+
+/** Reads Stripe's invoice preview. Throws (never guesses) if the amounts are not whole numbers. Handles both the older and newer line layouts. */
+export function parsePlanChangeQuote(inv: Record<string, unknown>): PlanChangeQuote {
+  const due = inv.amount_due;
+  const lines = ((inv.lines as { data?: Line[] } | undefined)?.data ?? []);
+  if (typeof due !== "number" || !Number.isSafeInteger(due) || due < 0 || typeof inv.currency !== "string") throw new StripeError(502, "bad_quote");
+  let credit = 0, charge = 0, ends = 0;
+  for (const l of lines) {
+    if (typeof l.amount !== "number" || !Number.isSafeInteger(l.amount)) throw new StripeError(502, "bad_quote");
+    if (l.proration === true || l.parent?.subscription_item_details?.proration === true) { if (l.amount < 0) credit += -l.amount; else charge += l.amount; }
+    const end = l.period?.end;
+    if (typeof end === "number" && end > ends) ends = end;
+  }
+  return { dueTodayCents: due, creditCents: credit, chargeCents: charge, currency: inv.currency.toUpperCase(), renewsAt: ends > 0 ? new Date(ends * 1000).toISOString() : null };
+}
+
+export async function previewPlanChange(i: { subscriptionId: string; priceId: string; quantity: number; orgId: string }): Promise<PlanChangeQuote> {
+  if (!/^sub_[A-Za-z0-9_]{4,200}$/.test(i.subscriptionId)) throw new StripeError(400, "bad_subscription");
+  const current = await get(`/v1/subscriptions/${i.subscriptionId}`);
+  const items = (current.items as { data?: { id?: unknown }[] } | undefined)?.data ?? [];
+  const itemId = items[0]?.id;
+  if (typeof itemId !== "string" || items.length !== 1) throw new StripeError(409, "unexpected_items");
+  if ((current.metadata as Record<string, unknown> | undefined)?.org_id !== i.orgId) throw new StripeError(409, "wrong_subscription");
+  if (typeof current.customer !== "string") throw new StripeError(409, "no_customer");
+  const inv = await post("/v1/invoices/create_preview", {
+    customer: current.customer, subscription: i.subscriptionId,
+    "subscription_details[items][0][id]": itemId, "subscription_details[items][0][price]": i.priceId, "subscription_details[items][0][quantity]": String(i.quantity),
+    "subscription_details[proration_behavior]": "always_invoice",
+  }, randomUUID());
+  return parsePlanChangeQuote(inv);
 }
 
 export interface CheckoutInput {

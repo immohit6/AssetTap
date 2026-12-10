@@ -255,3 +255,11 @@ Backend for optional staff passkeys on personal phones (decision D-088). Staff a
 - **For Codex:** the request and response contract is in `docs/TEAM_HANDOFF.md`.
 
 - **Design, 10 Dec 2026:** Standardised the homepage palette across public, account, manager, owner and staff surfaces. Strengthened workspace navigation group labels on desktop and mobile.
+
+
+## 10 Dec 2026: upgrade prompts, backend built and applied to staging (decision D-091)
+
+- **Built:** migration `20270113000100_upgrade_prompts.sql` (1 table, 4 functions, 1 audit action); `lib/billing/upgrade.ts` (`currentUpgradeOptions`, `quoteUpgrade`, `requestUpgrade`, `listUpgradeRequests`); `requestUpgradeAction`; Stripe invoice preview; **upgrades now charged immediately and refused if the card fails** (`lib/billing/plan-change.ts`, `lib/billing/stripe.ts`).
+- **Verified (real command output):** 21 database tests, 16 new unit tests, full suite 1,736 passed (28 skipped need a real Postgres), lint 0 errors, type check clean, build and migration check pass, upgrade rehearsal 108 of 108. **Stripe test mode, scratch customers (deleted):** good card paid the $10.00 difference at once; a failing card was refused and the plan stayed; the old behaviour left the credit and charge pending until renewal. **Real preview:** Standard annual to Plus annual = $199.99 due today. **Staging:** migration applied, privileges as designed, the Pakenham owner sees Plus as next plan with 3 locked features.
+- **Not verified:** the full upgrade through the signed-in app on staging; 3D Secure cards (U-01); e-mail to the owner (U-04).
+- **For Codex:** the full to-do list is at the top of `docs/TEAM_HANDOFF.md` ("START HERE") and the screen contract is at the end.

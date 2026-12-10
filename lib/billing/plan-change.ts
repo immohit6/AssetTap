@@ -20,7 +20,8 @@ const FRIENDLY = [/why you are moving/i, /allows \d+/i, /already your plan/i, /a
 /**
  * An in-app plan change, in three steps:
  *  1. the database records the manager's choice (and checks their permission, the keep-list and the reason);
- *  2. Stripe (test mode unless the owner approved live) moves the subscription to the new price, with proration;
+ *  2. Stripe (test mode unless the owner approved live) moves the subscription to the new price, with proration. An upgrade is invoiced
+ *     and paid at once, and Stripe refuses it if the payment fails, so nothing is unlocked unpaid; a downgrade is credited on the next invoice;
  *  3. the database applies the change at once: allowances enforced, history recorded, owner e-mail queued and sent.
  * If step 2 fails nothing changes here. If the server stops after step 2, Stripe's own confirmation applies the change with the
  * manager's choice (the request is matched), so the result is the same.
@@ -37,6 +38,10 @@ export async function changePlan(supabase: SupabaseClient, orgId: string, plan: 
     const msg = error?.message ?? "";
     return { ok: false, code: "refused", message: FRIENDLY.some((r) => r.test(msg)) ? msg : undefined };
   }
+  // An upgrade is charged now (and refused if the payment fails); a downgrade or same-level change is settled on the next invoice.
+  const { data: pv, error: pvError } = await supabase.rpc("plan_change_preview", { p_org: orgId, p_plan: plan, p_interval: interval });
+  const direction = (pv as { direction?: unknown } | null)?.direction;
+  if (pvError || (direction !== "upgrade" && direction !== "downgrade" && direction !== "change")) return { ok: false, code: "server_error" };
   const admin = adminClient();
   const { data: info, error: infoError } = await admin.rpc("plan_change_request_info", { p_request: requestId });
   const i = info as { org_id: string; subscription: string | null; quantity: number; open: boolean } | null;
@@ -45,6 +50,7 @@ export async function changePlan(supabase: SupabaseClient, orgId: string, plan: 
     await updateSubscriptionPlan({
       subscriptionId: i.subscription, priceId, planKey: plan, interval, quantity: Math.max(1, i.quantity), orgId,
       idempotencyKey: createHash("sha256").update(`plan-change|${requestId}`).digest("hex").slice(0, 48),
+      chargeNow: direction === "upgrade",
     });
   } catch (e) {
     logServerError("plan_change_provider_failed", e instanceof StripeError ? { code: e.code, message: `stripe ${e.status}` } : e);

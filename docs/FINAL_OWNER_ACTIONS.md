@@ -33,6 +33,10 @@ The detailed, current position is in `docs/BACKEND_COMPLETION_REPORT.md`. Change
 | L-06 | **Claude + Codex (after the lawyer fixes the versions):** record which Terms and Privacy versions each organisation accepted, with who and when; Codex adds a required, un-ticked checkbox at signup. Contract in `docs/AUSTRALIAN_COMPLIANCE.md` section 9. Blocks C (P advised) |
 | L-07 | **Owner:** display name, ABN and contact in the site footer once supplied (Codex), and review every marketing claim is true on publication day. Blocks P C |
 | L-08 | **Owner:** insurance advice (cyber and professional indemnity), trading-name registration if you trade under another name, and a written refund policy (M-04). Customers in aged care may ask for the insurance certificate. Blocks C |
+| U-01 | **Claude, before live payments:** upgrades are charged immediately (D-091). A card needing 3D Secure authentication is refused safely (nothing charged, nothing unlocked) because the flow has no authentication step. Route those upgrades through Stripe Checkout or the billing portal. Blocks C |
+| U-02 | **Owner:** assign Inspections, Equipment dock and Custom forms to a plan. They are in no paid plan, so no upgrade prompt can offer them and paying customers cannot use them. Blocks P C |
+| U-03 | **Claude + Codex:** run an upgrade end to end through the signed-in app on staging (throwaway owner login, fictional Essential facility, Stripe test card) once Codex has shipped the change-page copy (handoff item 2). The charge-now rule and the quote are already tested against Stripe test mode directly. Blocks C |
+| U-04 | **Claude (after you choose the e-mail provider, M-05/M-06):** e-mail the plan owner when a team member asks for an upgrade. Today the request is recorded, audited and shown on the billing page only |
 | T-03, I-08 | Updated in place below |
 
 The full checklist, with what is in place and what is not, is `docs/AUSTRALIAN_COMPLIANCE.md`.

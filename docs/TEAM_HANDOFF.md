@@ -2,6 +2,43 @@
 
 One place for "I need something from the other side". Add a line, say who has it, tick it off when done. Newest at the top of each list. See `docs/TEAM_WORKFLOW.md` for who owns what.
 
+## START HERE, Codex: everything open for design, in priority order (10 Dec 2026)
+
+One list so nothing is missed. Details for each item are in the section named in the last column. **Rules that still apply:** do not edit `supabase/`, `lib/billing/`, `lib/*-server.ts`, `app/**/actions.ts`, `app/api/` or `.github/` (ask backend through this file); never send an organisation, facility or plan price from the browser; plain Australian English for every word a customer reads; every page needs loading, empty and error states; phone width (390 px) with no sideways scrolling; keyboard and screen-reader friendly; run `npm run lint`, `npm run typecheck`, `npm test` and `npm run build` before each push; label commits `design:`.
+
+**P1: the owner is waiting on these**
+
+| # | What | Where | Done when | Details |
+| --- | --- | --- | --- | --- |
+| 1 | **Upgrade prompts** (sidebar plan chip, plan tags on locked menu items, usage meter, "Upgrade now" on locked screens, "Ask your administrator", price-today on the change page, requests list for owners) | manager layout/sidebar, the five locked screens, `/manage/billing`, `/manage/billing/change` | Everything in the "Upgrade prompts: frontend contract" section works at phone, tablet and desktop width, with no big pop-up boxes | **Upgrade prompts: frontend contract** (end of this file) |
+| 2 | **Change-plan page copy is now wrong for upgrades.** It says Stripe adjusts the next bill. An upgrade is now charged immediately, and refused if the card fails | `/manage/billing/change` | An upgrade shows "Pay $X today", the renewal line and an "Upgrade and pay $X now" button; a downgrade still says the credit goes on the next invoice. **Must ship together with #1 or before live payments** | Same section, "The change-plan page" |
+| 3 | **Checkout touch-up** | `/account/payment`, `/manage/billing` | Plan, price (ex GST now, inc GST once decided), setup fee, billing period, renewal wording and a clear Pay button before the hand-over to Stripe | "Owner feedback, 10 Dec 2026", item 1 |
+| 4 | **"Get started" button** white on green | home page | Text contrast at least 4.5:1, visible focus ring | Same section, item 2 |
+| 5 | **Favicon** | `app/icon.*`, `app/favicon.ico`, `app/apple-icon.*` | Icon on the browser tab and as an Apple touch icon | Same section, item 3 |
+
+**P2: backend is finished, screens are missing or small fixes**
+
+| # | What | Where | Done when | Details |
+| --- | --- | --- | --- | --- |
+| 6 | **Staff passkey screens** (sign in with passkey on a label page, add a passkey after PIN sign-in, "My passkeys", ended session, errors, manager "switch off passkeys") | `app/a/[token]`, `/manage/staff` | Every flow and error code in the contract is handled; switched off cleanly when `STAFF_PASSKEYS_ENABLED` is empty | "Staff passkeys: frontend contract" |
+| 7 | **Handover page colour contrast** | `/manage/handover` | `a[href="/manage/handover?shift=AM"] > .ml-1.opacity-80` reaches 4.5:1 for every role (it fails the audit today) | "Backend to Design" table at the top |
+| 8 | **Admin log pointer line** | `/manage/audit` | One plain line under the title: staff collects, returns and hand-overs are in History | Same table |
+| 9 | **Shift settings: six rows**, and the **Live board filter** kept after a row action | shift settings form, Live board | `SHIFT_SLOTS` is 6; row forms post `returnTo=/manage?status=<status>` | "Update from Claude, 10 Dec 2026" |
+| 10 | **Keep `initialCatalogue`** on the pricing page | `app/(marketing)/pricing` | Prices stay in the first HTML; no "Loading" flash comes back | "Pricing page now arrives with the prices in it" |
+| 11 | **Confirm nothing is missing from PR 31's squash**, then tell backend. Backend then merges `main` into `dev/final-programme` (14 files conflict, all design files) | git | A one-line "confirmed" in this file | "Backend to Design: new interface contracts", row "Reconcile `main`" |
+
+**P3: waiting on the owner or on a provider (build the parts you can now)**
+
+| # | What | Waiting on | Details |
+| --- | --- | --- | --- |
+| 12 | Render `/privacy` and `/terms` from `docs/legal/`, keep the "draft" banner; un-ticked "I agree" checkbox at signup and before paying | Owner and lawyer approval (L-01) | "Australian online-selling compliance" |
+| 13 | Price including GST beside the ex-GST price; footer with business name, ABN, contact; "renews until cancelled" wording | Owner and accountant (L-02, L-03) | Same section |
+| 14 | **E-mail layouts** under `docs/email-templates/`: account confirmation, manager invitation, password reset, overdue equipment, fault reported, inspection due, plan changed, **upgrade requested** (new). Each: subject, short plain-text body, button label | E-mail provider chosen (M-05, M-06) before backend wires them | "Update from Claude, 10 Dec 2026", item (c) |
+| 15 | **Failed-payment and suspended-account screens.** Say clearly that collecting and returning equipment still works, say what to do, give one button to fix the payment | Nothing: build now. The state comes from `restricted` in the upgrade options and the existing billing status | Upgrade section, "Restricted accounts" |
+| 16 | **Physical-device test checklist** (phones, tablets, QR scanning, kiosk, passkeys on real phones) and a one-page **usability test script** for aged-care managers | Nothing: write now. Owner runs them | New files `docs/DEVICE_TEST_CHECKLIST.md` and `docs/USABILITY_TEST_SCRIPT.md` |
+
+**After each batch:** write "ready for audit" here with the pages you touched. Backend re-runs the signed-in audit (36 manager pages, plus the role and platform checks) on staging and records the result in `docs/ROUTE_AUDIT.md`.
+
 ## Backend to Design (needs a design fix)
 
 | Status | Page | Problem | Found by |
@@ -159,3 +196,109 @@ Item the owner raised about plans ("Essential can use any plan"): backend could 
 - `e2e/public-pricing.spec.ts`: the unavailable-plans test now asserts that a failed browser refresh leaves the server-built plans in place. The "plans unavailable" message still shows when the page had no plans to start with (covered by the new unit test `tests/unit/pricing-first-paint.test.tsx`).
 
 **Codex:** if you redesign `PlanComparison`, keep the `initialCatalogue` prop and the initial state; do not go back to loading on mount.
+
+## Upgrade prompts: frontend contract (backend ready on staging, 10 Dec 2026)
+
+**What the owner asked for.** More nudges to upgrade, but gentle: **not a big dialogue box**. A sidebar prompt, a small plan tag on features that belong to a bigger plan, and when someone clicks one, an "Upgrade now" that goes straight to payment, charging only the difference for the days left. Decision D-091. Backend is built, tested (21 database tests and 16 new unit tests) and applied to staging; production is untouched.
+
+### How money works (so the words are right)
+
+- An **upgrade is charged immediately**: Stripe invoices the prorated difference (credit for unused days on the old plan, charge for the remaining days on the new one) and **refuses the change if the card fails**. Nothing is unlocked unpaid. Checked against Stripe test mode: Standard to Plus a few hours into a year was **$199.99 due today** (credit $198.98, charge $398.97), then it renews on the original date at the Plus price.
+- A **downgrade or a same-level change** is not charged now: the credit goes on the next invoice (unchanged).
+- Prices exclude GST until the owner decides (L-03). Say so near the amount.
+- Collecting and returning equipment is **never** affected by any of this.
+
+### 1. Data for the screens: `currentUpgradeOptions()`
+
+`import { currentUpgradeOptions } from "@/lib/billing/upgrade"` (server components only). One cached database call per request, shared by the sidebar and the page. Returns `UpgradeOptions | null`; **`null` means show nothing** (a prompt is optional, so an error must never break a page).
+
+```ts
+{
+  current:  { plan: "starter" | "professional" | "business" | "pilot", name: string },   // name is what customers see: Essential, Standard, Plus
+  next_plan: { plan, name, monthly_cents, annual_cents } | null,                         // the very next plan up; null on the top plan and on the free pilot
+  can_upgrade: boolean,        // true for people with the billing permission (owners)
+  restricted: boolean,         // payment overdue or suspended: do NOT upsell, see "Restricted accounts"
+  locked_features: { key, name, description, unlocked_by: { plan, name, monthly_cents, annual_cents } }[],   // only built, switched-on features a higher plan adds; cheapest plan that has each
+  usage: { limit: number | null, active: number, paused: number, near_limit: boolean, at_limit: boolean }, // limit null = unlimited; near_limit from 80%
+  requested: string[]          // feature keys (and "limit") this person already asked about in the last 7 days
+}
+```
+
+Cents are whole AUD cents, ex GST. The list never includes features the plan already has, features still on the roadmap, or features no paid plan contains yet (Inspections, Equipment dock and Custom forms until the owner assigns them), so you can show everything in it without checking.
+
+### 2. What to build
+
+1. **Sidebar plan chip.** Plan name from `current.name`. If `can_upgrade && next_plan && !restricted`: a small "Upgrade" link to `/manage/billing/change?plan=<next_plan.plan>&interval=monthly`. If `!can_upgrade`: no link (the "Ask" button below covers them). Never show on the free pilot (`locked_features` is empty and `next_plan` is null there).
+2. **Plan tag on locked menu items.** For each `locked_features[].key` that has a menu item, add a small tag with `unlocked_by.name` ("Plus"). It is text, not colour only, and the screen-reader name says "Included in Plus". The link still goes to the existing page, which already shows the upgrade card. Mapping:
+
+   | `key` | Menu item |
+   | --- | --- |
+   | `recurring_tasks` | Tasks (`/manage/tasks`) |
+   | `quarantine` | Quarantine (`/manage/quarantine`) |
+   | `service_calibration` | Maintenance (`/manage/maintenance`) |
+   | `operations_report` | Reports, Operations (`/manage/reports/operations`) |
+   | `all_facilities_report` | Reports, All facilities (`/manage/reports/all-facilities`) |
+   | any other key (for example `nfc_signin`, `bulk_import`, `priority_support`) | No menu item: list it under "What you would get on <plan>" on the billing page instead |
+
+3. **The locked screen.** Replace the body of `components/UpgradeNotice.tsx` (keep its props, add the options). It should say what the feature does, name the plan that unlocks it with its price, then:
+   - `can_upgrade`: **"Upgrade now"** to `/manage/billing/change?plan=<unlocked_by.plan>&interval=monthly` (annual as a second link).
+   - otherwise: **"Ask your administrator"**, a form posting to `requestUpgradeAction` (below). If the key is in `requested`, show "You asked about this this week. We have let the people who manage your plan know." and no button.
+4. **Usage meter** in the sidebar when `usage.limit !== null`: "24 of 30 items used" with a bar. At `near_limit` use warning styling and an "Upgrade" link (or "Ask"). At `at_limit` say "You cannot add more items on this plan. Collecting and returning still work." Never show it when `limit` is null.
+5. **Owners' request list** on `/manage/billing`: `listUpgradeRequests(supabase, orgId)` returns `{ id, facility, kind: "feature" | "limit", feature: string | null, requested_by: string | null, created_at }[]` (newest first, last 30 days, at most 50; empty for people without the billing permission). Show "Requests from your team": who, what ("Operations report" or "a higher item limit"), which facility, when. Empty state: "No requests."
+6. **Frequency and placement rules.** Prompts are small and inline: **no modal dialogs, no pop-ups, no full-width banners over the content.** They can be dismissed, and stay dismissed for 7 days (design chooses the storage, for example a cookie; backend needs nothing). **Never** on staff screens (`/a/[token]`), the kiosk, or anywhere in a collect or return, and never in a way that hides or delays a safety function.
+
+### 3. "Ask your administrator": `requestUpgradeAction`
+
+`import { requestUpgradeAction } from "@/app/manage/billing/upgrade-actions"`. A plain form action. Fields: `feature` (a key from `locked_features`, or empty for "a higher item limit") and `returnTo` (a manager page path; anything else falls back to `/manage`). The facility comes from the session. Results come back as a flash code on `returnTo`:
+
+| Code | When | Message already in `lib/flash.ts` |
+| --- | --- | --- |
+| `ok=upgrade_requested` | Recorded | "Thanks. We have recorded your request. The people who manage your plan can see it." |
+| `ok=upgrade_already_requested` | Same person, same thing, within 7 days | "You have already asked about this. ..." |
+| `error=upgrade_rate_limited` | More than 10 requests in a day | "You have sent several requests today. Please try again tomorrow." |
+| `error=upgrade_request_failed` | Anything else | "We could not record your request. Please try again." |
+| (redirect to `/manage/billing/change`) | The person can change the plan themselves | none |
+| (silent return) | Nothing to unlock | none |
+
+**No e-mail goes out yet.** The request is recorded and audited ("Asked the plan owner to upgrade"); owners see it in the list above. The owner e-mail follows once the e-mail provider is chosen (M-05/M-06); layout for it is item 14 in the start-here table.
+
+### 4. The change-plan page (`/manage/billing/change`)
+
+When the chosen plan is an upgrade, call on the server:
+
+```ts
+import { quoteUpgrade } from "@/lib/billing/upgrade";
+const q = await quoteUpgrade(supabase, orgId, plan, interval);
+// { ok: true, quote: { dueTodayCents, creditCents, chargeCents, currency: "AUD", renewsAt: string | null }, newPriceCents, quantity }
+// { ok: false, code: "invalid" | "unavailable" | "refused" | "not_an_upgrade" | "no_subscription" | "provider_error" }
+```
+
+Show, in this order: **"Pay $X today"** (`dueTodayCents`; it is the prorated difference, as Stripe works it out), the small print "credit for unused days on your current plan, minus the days you will use on the new one" (`creditCents`, `chargeCents` if you want a breakdown), then **"From <renewsAt, as a date in the facility's time zone>: $Y per facility per month/year"** (`newPriceCents`, times `quantity` facilities if more than one), "excluding GST". The button must carry the amount: **"Upgrade and pay $X now"**. If `dueTodayCents` is 0 say "Nothing to pay today".
+
+| `ok: false` code | Show |
+| --- | --- |
+| `not_an_upgrade` | The existing downgrade text: the credit goes on the next invoice. No "pay now". |
+| `unavailable` | "Online plan changes are not switched on yet. Contact AssetTap support." |
+| `no_subscription` | "Plan changes here are for organisations with an active subscription." |
+| `provider_error` | "We could not work out today's amount, so we have not changed anything. Please try again." Disable the upgrade button. |
+| `refused`, `invalid` | "Only owners can change the plan." / "Choose one of the plans below." |
+
+After pressing the button, `changePlanAction` (unchanged) either redirects to `/manage/billing?changed=1` or back with `problem=plan_provider`. **`plan_provider` now also means "the card was declined"**: change its text to "Your card was declined, so your plan has not changed. Please check your card or try another." (the text lives in the page's `PROBLEMS` map).
+
+### 5. Restricted accounts (`restricted: true`)
+
+Payment overdue or suspended. Do not show any upgrade prompt or plan tags. Show one calm line in the sidebar, "Payment needed", linking to `/manage/billing`, and on the billing page say plainly that collecting and returning equipment still works. (This is also the "failed-payment and suspended-account screens" item.)
+
+### 6. Optional later (ask backend if wanted)
+
+- **"Save two months: pay yearly"** nudge. Needs the current plan's interval and prices; not in the options yet. Annual is ten months' price on both the published and the draft prices.
+- **E-mail to the owner** when a request is recorded (needs the e-mail provider).
+- **Counting prompt views and clicks** (no personal data) for the platform console.
+
+### 7. Tests to add
+
+- Browser: an Essential facility shows the chip, plan tags and meter; a Plus facility and the free pilot show none; a restricted account shows only "Payment needed"; the locked screen shows "Upgrade now" for an owner and "Ask" for a facility manager, and the ask flow shows the flash and then "You asked ...".
+- No prompt appears on `/a/<token>` or the kiosk.
+- Phone width 390 px: no sideways scrolling; axe finds no problems; focus is visible on the chip, tags and buttons; the tag text is readable at 4.5:1.
+- The change page shows "Pay $X today" with the amount from `quoteUpgrade`, never a number typed into the page or taken from the address bar.
+- Test accounts: backend can create a throwaway staging login for an owner, a facility manager and a viewer on a fictional Essential facility. Ask in this file.

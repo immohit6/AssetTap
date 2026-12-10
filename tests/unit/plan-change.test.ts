@@ -24,6 +24,7 @@ type Call = { url: string; method: string; body: URLSearchParams; headers: Recor
 let calls: Call[] = [];
 let subscription: Record<string, unknown> = {};
 let failPost = false;
+let direction = "downgrade";
 
 beforeEach(() => {
   for (const k of Object.keys(env)) delete env[k];
@@ -60,7 +61,11 @@ describe("changePlan", () => {
   const supabase = { rpc: userRpc } as never;
   beforeEach(() => {
     userRpc.mockReset();
-    userRpc.mockResolvedValue({ data: "bbbbbbbb-2222-4333-8444-555555555555", error: null });
+    // the request id, and (for the direction of the change) the preview
+    direction = "downgrade";
+    userRpc.mockImplementation(async (fn: string) => fn === "plan_change_preview"
+      ? { data: { direction }, error: null }
+      : { data: "bbbbbbbb-2222-4333-8444-555555555555", error: null });
     adminRpc.mockImplementation(async (fn: string) => {
       if (fn === "plan_change_request_info") return { data: { org_id: ORG, subscription: "sub_test123", quantity: 1, open: true }, error: null };
       if (fn === "claim_owner_notices") return { data: [], error: null };
@@ -73,6 +78,28 @@ describe("changePlan", () => {
     expect(userRpc).toHaveBeenCalledWith("plan_change_request", { p_org: ORG, p_plan: "starter", p_interval: "monthly", p_keep: [KEEP], p_reason: "Budget" });
     // price lookups (`stripe_price_ids`, one per plan, falling back to settings) are not part of the change itself
     expect(adminRpc.mock.calls.map((c) => c[0]).filter((n) => n !== "stripe_price_ids")).toEqual(["plan_change_request_info", "plan_change_apply", "claim_owner_notices"]);
+  });
+
+  it("an upgrade is charged now and refused if the payment fails; a downgrade or same-level change is settled on the next invoice", async () => {
+    for (const [d, now] of [["upgrade", true], ["downgrade", false], ["change", false]] as const) {
+      calls = []; direction = d;
+      expect(await changePlan(supabase, ORG, "starter", "monthly", [KEEP], "Budget")).toEqual({ ok: true });
+      const body = Object.fromEntries(calls.find((c) => c.method === "POST")!.body);
+      expect(body.proration_behavior, d).toBe(now ? "always_invoice" : "create_prorations");
+      expect(body.payment_behavior, d).toBe(now ? "error_if_incomplete" : undefined);
+    }
+  });
+
+  it("a declined card on an upgrade changes nothing here: the plan is not unlocked and no history is written", async () => {
+    direction = "upgrade"; failPost = true;
+    expect(await changePlan(supabase, ORG, "business", "annual", [], null)).toEqual({ ok: false, code: "provider_error" });
+    expect(adminRpc.mock.calls.map((c) => c[0])).not.toContain("plan_change_apply");
+  });
+
+  it("does nothing at Stripe when the direction of the change cannot be worked out", async () => {
+    userRpc.mockImplementation(async (fn: string) => fn === "plan_change_preview" ? { data: null, error: { message: "boom" } } : { data: "bbbbbbbb-2222-4333-8444-555555555555", error: null });
+    expect(await changePlan(supabase, ORG, "business", "annual", [], null)).toEqual({ ok: false, code: "server_error" });
+    expect(calls.some((c) => c.method === "POST")).toBe(false);
   });
 
   it("changes nothing here when Stripe refuses", async () => {

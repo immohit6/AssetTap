@@ -18,3 +18,7 @@ Safety guarantees tested: replayed and out-of-order Stripe events change nothing
 
 ## Reconciliation (new in Stage 3)
 `/platform/billing-health` (owner only) shows each organisation's billing state and what it blocks, and on request reads Stripe's subscription list (read-only) and reports differences: missing, unknown, status, plan, interval, paid-until, duplicate subscriptions. It changes nothing; you decide. Not yet run against a live or test Stripe account: this environment has no Stripe key for staging. Logic is covered by `tests/unit/billing-reconcile.test.ts` and the read client by `tests/unit/stripe-list-subscriptions.test.ts` (mocked HTTP).
+
+
+## Plan upgrades are charged immediately (D-091)
+An in-app **upgrade** invoices the prorated difference at once (credit for unused days on the old plan, charge for the remaining days on the new one) and Stripe refuses the change if the payment fails, so the bigger plan is never unlocked unpaid. A **downgrade** or same-level change puts the credit or charge on the next invoice. "What would it cost today?" comes from Stripe's invoice preview (`quoteUpgrade`, read-only). Collecting and returning equipment is never affected.
