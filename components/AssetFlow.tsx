@@ -1,17 +1,25 @@
 "use client";
 import { GuestNotice } from "@/components/GuestNotice";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { StaffConfirmation, StaffError, StaffHeading, staffPanel, staffPrimary, staffSecondary } from "@/components/StaffPresentation";
 import { SetupPin } from "@/components/SetupPin";
 import { ShiftPicker, shiftChoiceValue } from "@/components/ShiftPicker";
 import { SignInEntry, type Who } from "@/components/SignInEntry";
+import { passkeyPromptMessage, StaffPasskeys } from "@/components/StaffPasskeys";
 import { useIdleReset } from "@/components/useIdle";
 import { formatInTimeZone } from "@/lib/time";
 import type { StaffAction, StaffActionResult } from "@/lib/staff-api";
 import { assetAction, setupPinAction } from "@/app/a/[token]/actions";
+import { passkeySignInOptionsAction, passkeySignInVerifyAction } from "@/app/a/[token]/passkey-actions";
+import { getPasskey, passkeysSupported } from "@/lib/passkey-browser";
 import { FAULT_SEVERITIES, type FaultCategory } from "@/lib/fault-note";
 
 type Step = "pin" | "setup" | "choose" | "note" | "handover" | "done";
+type SignIn = { type: "pin"; access: Who & { pin: string } }
+  | { type: "passkey"; access: { passkeySession: string }; keyId: string; expiresAt: string };
+const subscribeToBrowser = () => () => {};
+const browserUnavailable = () => false;
+const passkeyOfferPreference = "assettap:hide-optional-passkey-offer";
 const ACTION_LABEL: Partial<Record<StaffAction, string>> = {
   collect: "Collected", return: "Returned", report_fault: "Fault reported", lookup: "",
   offer_transfer: "Hand-over offered", accept_transfer: "Handed over to you", decline_transfer: "Hand-over declined", cancel_transfer: "Hand-over cancelled",
@@ -21,8 +29,8 @@ const ACTION_NOTE: Partial<Record<StaffAction, string>> = {
   accept_transfer: "This item is now yours. Return it when you are done.",
 };
 
-export function AssetFlow({ token, assetName, facilityName, timezone, badgeSignin, faultCategories = [] }: {
-  token: string; assetName: string; facilityName: string; timezone: string; badgeSignin?: boolean; faultCategories?: FaultCategory[];
+export function AssetFlow({ token, assetName, facilityName, timezone, badgeSignin, faultCategories = [], passkeysEnabled = false }: {
+  token: string; assetName: string; facilityName: string; timezone: string; badgeSignin?: boolean; faultCategories?: FaultCategory[]; passkeysEnabled?: boolean;
 }) {
   const [step, setStep] = useState<Step>("pin");
   const [busy, setBusy] = useState(false);
@@ -34,8 +42,17 @@ export function AssetFlow({ token, assetName, facilityName, timezone, badgeSigni
   const [severity, setSeverity] = useState("");
   const [toRef, setToRef] = useState("");
   const [shift, setShift] = useState<{ name: string; double: boolean }>({ name: "", double: false });
-  const pinRef = useRef("");      // memory only: never stored, cleared on reset
-  const whoRef = useRef<Who | null>(null);      // who signed in (Employee ID or badge) for this sign-in, memory only
+  const [signIn, setSignIn] = useState<SignIn | null>(null); // Memory only, cleared on reset or completion.
+  const [passkeysHidden, setPasskeysHidden] = useState(false);
+  const [passkeyMessage, setPasskeyMessage] = useState("");
+  const [passkeyError, setPasskeyError] = useState("");
+  const [checkingPasskey, setCheckingPasskey] = useState(false);
+  const [sessionEnded, setSessionEnded] = useState(false);
+  const [offerPasskey, setOfferPasskey] = useState(false);
+  const hideOffer = useRef(false);
+  const resume = useRef<{ step: Step; keyId: string } | null>(null);
+  const passkeySupport = useSyncExternalStore(subscribeToBrowser, passkeysSupported, browserUnavailable);
+  const showPasskeys = passkeysEnabled && passkeySupport && !passkeysHidden;
   const [setupDone, setSetupDone] = useState(false);
   // One idempotency key per kind of action, reused only to retry that same action after a network error.
   const keys = useRef(new Map<string, string>());
@@ -43,28 +60,111 @@ export function AssetFlow({ token, assetName, facilityName, timezone, badgeSigni
   // never sees a stale success or a stale name.
   const session = useRef(0);
   const heading = useRef<HTMLHeadingElement>(null);
+  const endedHeading = useRef<HTMLHeadingElement>(null);
 
   const reset = useCallback(() => {
     session.current += 1;
-    pinRef.current = ""; whoRef.current = null; keys.current.clear();
+    resume.current = null; keys.current.clear(); setSignIn(null);
     setStep("pin"); setSetupDone(false); setShift({ name: "", double: false }); setLookup(null); setResult(null); setError(null); setNote(""); setCategory(""); setSeverity(""); setToRef(""); setBusy(false);
+    setSessionEnded(false); setOfferPasskey(false); setCheckingPasskey(false); setPasskeyMessage(""); setPasskeyError("");
   }, []);
-  const secondsLeft = useIdleReset(60_000, reset, step !== "pin", 10_000);
+  const secondsLeft = useIdleReset(60_000, reset, step !== "pin" && signIn?.type !== "passkey", 10_000);
+
+  const expirePasskey = useCallback(() => {
+    if (signIn?.type === "passkey") resume.current = { step, keyId: signIn.keyId };
+    session.current += 1;
+    setSignIn(null); setLookup(null); setError(null); setBusy(false); setCheckingPasskey(false);
+    setSessionEnded(true); setPasskeyMessage(""); setPasskeyError(""); setStep("pin");
+  }, [signIn, step]);
+
+  useEffect(() => {
+    if (signIn?.type !== "passkey" || busy) return;
+    const timer = setTimeout(expirePasskey, Math.max(0, Date.parse(signIn.expiresAt) - Date.now()));
+    return () => clearTimeout(timer);
+  }, [busy, expirePasskey, signIn]);
 
   // Keyboard and screen-reader focus follows the step, and does not stay on a button that has disappeared.
   useEffect(() => { if (step !== "pin") heading.current?.focus(); }, [step]);
+  useEffect(() => { if (sessionEnded && step === "pin") endedHeading.current?.focus(); }, [sessionEnded, step]);
+
+  function dismissPasskeyOffer() {
+    hideOffer.current = true;
+    setOfferPasskey(false);
+    try { localStorage.setItem(passkeyOfferPreference, "1"); } catch { /* The preference still applies until this page closes. */ }
+  }
+
+  function finishSignIn(auth: SignIn, response: StaffActionResult) {
+    const draft = resume.current;
+    const samePasskey = auth.type === "passkey" && draft?.keyId === auth.keyId;
+    const canReport = response.state === "available" || response.state === "held_by_you";
+    if (!samePasskey) {
+      setNote(""); setToRef(""); keys.current.clear();
+    }
+    if (draft?.step !== "note" || !canReport) { setCategory(""); setSeverity(""); setNote(""); }
+    const canHandOver = response.state === "held_by_you" && !response.transfer;
+    if (draft?.step !== "handover" || !canHandOver) setToRef("");
+    setShift((previous) => {
+      const existing = draft && response.shift_options?.find((option) => option.name === previous.name);
+      return existing ? { name: existing.name, double: Boolean(previous.double && existing.double_until) }
+        : { name: response.shift_options?.[0]?.name ?? "", double: false };
+    });
+    setSignIn(auth); setLookup(response); setSessionEnded(false); setPasskeyMessage(""); setPasskeyError("");
+    resume.current = null;
+    setStep(draft?.step === "note" && canReport ? "note" : draft?.step === "handover" && canHandOver ? "handover" : "choose");
+  }
 
   async function submitSignIn(who: Who, pin: string) {
+    if (busy) return;
     const s = session.current;
     setBusy(true); setError(null);
     try {
       const r = await assetAction({ token, ...who, pin, action: "lookup" });
       if (s !== session.current) return;
       if (!r.ok) { setError(r.message ?? "That didn't work."); return; }
-      pinRef.current = pin; whoRef.current = who; setLookup(r); setShift({ name: r.shift_options?.[0]?.name ?? "", double: false }); setStep("choose");
+      let offer = showPasskeys && "employeeRef" in who && !r.return_only && !r.access_expires_at && !hideOffer.current;
+      if (offer) {
+        try { offer = localStorage.getItem(passkeyOfferPreference) !== "1"; } catch { /* Storage is optional. */ }
+      }
+      setOfferPasskey(offer);
+      finishSignIn({ type: "pin", access: { ...who, pin } }, r);
     } catch {
       if (s === session.current) setError("No connection. Check your signal and try again.");
     } finally { if (s === session.current) setBusy(false); }
+  }
+
+  async function submitPasskey() {
+    if (busy) return;
+    const s = session.current;
+    setBusy(true); setCheckingPasskey(true); setPasskeyMessage(""); setPasskeyError(""); setError(null);
+    try {
+      const options = await passkeySignInOptionsAction({ token });
+      if (s !== session.current) return;
+      if (!options.ok) { setPasskeyError(options.message); return; }
+      const prompt = await getPasskey(options.options);
+      if (s !== session.current) return;
+      if (!prompt.ok) {
+        if (prompt.reason === "unsupported") setPasskeysHidden(true);
+        if (prompt.reason === "failed") setPasskeyError(passkeyPromptMessage(prompt.reason));
+        else setPasskeyMessage(passkeyPromptMessage(prompt.reason));
+        return;
+      }
+      const verified = await passkeySignInVerifyAction({ token, challengeId: options.challengeId, response: prompt.response });
+      if (s !== session.current) return;
+      if (!verified.ok) { setPasskeyError(verified.message); return; }
+      const access = { passkeySession: verified.session };
+      const response = await assetAction({ token, ...access, action: "lookup" });
+      if (s !== session.current) return;
+      if (!response.ok) {
+        if (response.code === "session_expired") expirePasskey();
+        else setPasskeyError(response.message ?? "That passkey didn’t work. Use your Employee ID and PIN instead.");
+        return;
+      }
+      finishSignIn({ type: "passkey", access, keyId: prompt.response.id, expiresAt: verified.expiresAt }, response);
+    } catch {
+      if (s === session.current) setPasskeyError("Couldn’t connect. Check your signal or use your Employee ID and PIN.");
+    } finally {
+      if (s === session.current) { setBusy(false); setCheckingPasskey(false); }
+    }
   }
 
   async function submitSetup(v: { employeeRef: string; setupCode: string; pin: string }) {
@@ -80,7 +180,8 @@ export function AssetFlow({ token, assetName, facilityName, timezone, badgeSigni
   }
 
   async function run(action: StaffAction, colleague?: string) {
-    if (busy) return;
+    if (busy || !signIn) return;
+    if (signIn.type === "passkey" && Date.parse(signIn.expiresAt) <= Date.now()) { expirePasskey(); return; }
     const s = session.current;
     setBusy(true); setError(null);
     // Reused only when the same action is retried, so a double tap or flaky signal never doubles up,
@@ -89,10 +190,11 @@ export function AssetFlow({ token, assetName, facilityName, timezone, badgeSigni
     keys.current.set(action, key);
     try {
       const shiftChoice = action === "collect" && shift.name ? shiftChoiceValue(shift.name, shift.double) : undefined;
-      const r = await assetAction({ token, ...whoRef.current, pin: pinRef.current, action, idempotencyKey: key, note: note || undefined, faultCategory: action === "report_fault" && category ? category : undefined, faultSeverity: action === "report_fault" && severity ? (severity as "minor" | "major" | "safety") : undefined, toRef: colleague, shiftChoice });
+      const r = await assetAction({ token, ...signIn.access, action, idempotencyKey: key, note: action === "report_fault" ? note || undefined : undefined, faultCategory: action === "report_fault" && category ? category : undefined, faultSeverity: action === "report_fault" && severity ? (severity as "minor" | "major" | "safety") : undefined, toRef: colleague, shiftChoice });
       if (s !== session.current) return;
       keys.current.delete(action);
-      if (r.ok) { setResult(r); setStep("done"); pinRef.current = ""; whoRef.current = null; }
+      if (r.ok) { setResult(r); setStep("done"); setSignIn(null); }
+      else if (r.code === "session_expired") expirePasskey();
       else if (r.code === "rate_limited" || r.code === "invalid_pin" || r.code === "label_invalid") { reset(); setError(r.message ?? "That didn't work."); }
       else { setError(r.message ?? "That didn't work."); setStep(action === "offer_transfer" ? "handover" : "choose"); }
     } catch {
@@ -104,6 +206,8 @@ export function AssetFlow({ token, assetName, facilityName, timezone, badgeSigni
   const canUse = state === "available" || state === "held_by_you";
   const action = state === "held_by_you" ? "return" : "collect";
   const resultAction = result?.action ?? "lookup";
+  const access = signIn?.access;
+  const passkeyAccess = access && ("passkeySession" in access || "employeeRef" in access) ? access : null;
   return (
     <div className="mx-auto w-full max-w-md px-4 pt-6 pb-4 sm:pt-8">
       <StaffHeading facility={facilityName} title={assetName} />
@@ -116,7 +220,23 @@ export function AssetFlow({ token, assetName, facilityName, timezone, badgeSigni
 
       {step === "pin" && (
         <div className={staffPanel}>
-          <SignInEntry badgeEnabled={badgeSignin} onSubmit={submitSignIn} onSetup={() => { setError(null); setStep("setup"); }} disabled={busy} error={error} />
+          {sessionEnded && (
+            <div className="rounded-xl bg-amber-50 p-3 text-amber-950">
+              <h2 ref={endedHeading} tabIndex={-1} className="font-bold">Your passkey sign-in has ended</h2>
+              <p className="text-sm">Sign in again to continue with this item.</p>
+            </div>
+          )}
+          {showPasskeys && (
+            <div className="space-y-2 border-b border-brand-line pb-4">
+              <button type="button" className={staffPrimary} onClick={submitPasskey} disabled={busy}>
+                {checkingPasskey ? "Waiting for your phone…" : "Use your phone’s passkey"}
+              </button>
+              <p className="text-sm text-slate-700">Use your fingerprint, face or screen lock, or sign in below with your Employee ID and PIN.</p>
+            </div>
+          )}
+          <div role="status" className="empty:hidden text-sm text-slate-700">{checkingPasskey ? "Waiting for your phone…" : passkeyMessage}</div>
+          <StaffError message={passkeyError} />
+          <SignInEntry badgeEnabled={badgeSignin} onSubmit={submitSignIn} onSetup={() => { if (!busy) { setError(null); setStep("setup"); } }} disabled={busy} error={error} />
         </div>
       )}
 
@@ -173,6 +293,11 @@ export function AssetFlow({ token, assetName, facilityName, timezone, badgeSigni
           )}
           <button className={staffSecondary} onClick={reset}>Cancel</button>
         </section>
+      )}
+
+      {step === "choose" && showPasskeys && passkeyAccess && (
+        <StaffPasskeys token={token} timezone={timezone} access={passkeyAccess} offer={offerPasskey} busy={busy} setBusy={setBusy}
+          onDismiss={dismissPasskeyOffer} onExpired={expirePasskey} onPinSignIn={reset} onUnsupported={() => setPasskeysHidden(true)} />
       )}
 
       {step === "note" && (

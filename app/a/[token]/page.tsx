@@ -5,6 +5,7 @@ import { AssetFlow } from "@/components/AssetFlow";
 import { loadFaultCategories } from "@/lib/fault-categories";
 import { inspectionPlansForAsset, listOpenTasks } from "@/lib/staff-api";
 import { getAssetInfo } from "./actions";
+import { passkeyAvailability } from "./passkey-actions";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Collect or return", robots: { index: false, follow: false } };
@@ -23,11 +24,13 @@ export default async function AssetPage({ params }: { params: Promise<{ token: s
       </StaffScreen>
     );
   }
-  const [faultCategories, inspections, openTasks] = await Promise.all([loadFaultCategories(), inspectionPlansForAsset(token), listOpenTasks({ qrToken: token })]);
+  const [faultCategories, inspections, openTasks, passkeys] = await Promise.all([
+    loadFaultCategories(), inspectionPlansForAsset(token), listOpenTasks({ qrToken: token }), passkeyAvailability(token),
+  ]);
   // Only the asset name and facility are shown before a PIN. Never status or holder.
   return (
     <StaffScreen>
-      <AssetFlow token={token} assetName={info.asset_name} facilityName={info.facility_name} timezone={info.timezone ?? "Australia/Melbourne"} badgeSignin={info.badge_signin === true} faultCategories={faultCategories} />
+      <AssetFlow key={token} token={token} assetName={info.asset_name} facilityName={info.facility_name} timezone={info.timezone ?? "Australia/Melbourne"} badgeSignin={info.badge_signin === true} faultCategories={faultCategories} passkeysEnabled={passkeys.enabled} />
       {(openTasks.length > 0 || inspections.length > 0) && (
         <nav className="mx-auto grid max-w-md gap-2 px-4" aria-label="Inspections and tasks">
           {inspections.length > 0 && (

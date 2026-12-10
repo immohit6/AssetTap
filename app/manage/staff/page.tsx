@@ -7,7 +7,8 @@ import { SubmitButton } from "@/components/SubmitButton";
 import { Badge, type Tone } from "@/components/ui";
 import { getManagerContext, getPinStatus } from "@/lib/auth";
 import { formatInTimeZone } from "@/lib/time";
-import { anonymiseStaffAction, assignStaffAction, clearPinLockoutAction, registerBadgeAction, removeBadgeAction, setStaffActiveAction, unlockStaffAction } from "../actions";
+import { loadStaffPasskeys, passkeysOffered } from "@/lib/staff-passkeys-manager";
+import { anonymiseStaffAction, assignStaffAction, clearPinLockoutAction, registerBadgeAction, removeBadgeAction, revokeStaffPasskeysAction, setStaffActiveAction, unlockStaffAction } from "../actions";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Staff" };
@@ -27,14 +28,17 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
   const { supabase, can, facility, facilities } = await getManagerContext();
   const canManage = can("manage_staff");
   const canUnlock = can("unlock_pin");
+  const showPasskeys = canManage && passkeysOffered();
   // Independent lookups run side by side, not one after the other
-  const [pin, { data }, { data: peopleData }] = await Promise.all([
+  const [pin, { data }, { data: peopleData }, passkeys] = await Promise.all([
     getPinStatus(),
     supabase.from("staff").select("id, display_name, active, person_id").eq("facility_id", facility.id).order("active", { ascending: false }).order("display_name"),
     supabase.from("people").select("id, employee_ref, credential_state, setup_expires_at, badge_set_at").range(0, 4999),
+    showPasskeys ? loadStaffPasskeys(supabase, facility.id) : [],
   ]);
   const staff = data ?? [];
   const people = new Map((peopleData ?? []).map((p) => [p.id as string, p as Person]));
+  const passkeyCounts = new Map(passkeys.map((p) => [p.staff_id, p.active_passkeys]));
   return (
     <>
       <h1 className="mb-1 text-2xl font-bold">Staff</h1>
@@ -56,18 +60,31 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
       {canManage && <p className="mb-3"><Link className="btn btn-secondary" href="/manage/staff/import">Import many from a spreadsheet</Link></p>}
       {canManage && <AddStaffForm />}
       <h2 className="mb-3 mt-8 text-xl font-semibold">Everyone ({staff.length})</h2>
+      {showPasskeys && <p className="mb-3 max-w-3xl text-sm text-slate-700">Use this for a lost phone or someone who has left. They can still sign in with their Employee ID and PIN.</p>}
       {staff.length === 0 ? <p className="card text-slate-700">No staff yet. Add the first person above.</p> : (
         <ul className="grid gap-3">
           {staff.map((s) => {
             const person = people.get(s.person_id as string);
             const st = signInState(person, facility.timezone);
+            const passkeyCount = passkeyCounts.get(s.id);
             return (
               <li key={s.id} className="card flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <p className="text-lg font-semibold">{s.display_name}{person?.employee_ref && <span className="ml-2 font-mono text-sm font-normal text-slate-600">ID {person.employee_ref}</span>}</p>
+                <div className="min-w-0">
+                  <p className="wrap-anywhere text-lg font-semibold">{s.display_name}{person?.employee_ref && <span className="ml-2 font-mono text-sm font-normal text-slate-600">ID {person.employee_ref}</span>}</p>
                   {s.active ? <p className="mt-1 flex flex-wrap gap-2"><Badge tone={st.tone}>{st.label}</Badge>{person?.badge_set_at && <Badge tone="info">Has a badge</Badge>}</p> : <p className="text-slate-600">Deactivated: can&apos;t sign in</p>}
+                  {showPasskeys && <p className="mt-2 text-sm text-slate-700"><strong>Passkeys</strong> · {passkeyCount === undefined ? "Count unavailable" : `${passkeyCount} active`}</p>}
                 </div>
                 {canManage && <div className="flex flex-wrap items-start gap-2">
+                  {showPasskeys && person?.employee_ref && passkeyCount !== 0 && (
+                    <details className="min-w-0 max-w-full rounded-lg border border-slate-300 px-2">
+                      <summary className="min-h-11 cursor-pointer content-center font-medium">Switch off passkeys<span className="sr-only"> for {s.display_name}</span></summary>
+                      <form action={revokeStaffPasskeysAction} className="max-w-xs space-y-2 pb-2">
+                        <input type="hidden" name="staffId" value={s.id} />
+                        <p className="wrap-anywhere text-sm text-slate-700">Switch off all passkeys for <strong>{s.display_name}</strong>? This applies at every facility they work at. They can still use their Employee ID and PIN wherever they have access.</p>
+                        <SubmitButton className="btn btn-danger" pendingText="Switching off…">Confirm switch off</SubmitButton>
+                      </form>
+                    </details>
+                  )}
                   {!s.active && person?.employee_ref && (
                     <details className="rounded-lg border border-slate-300 p-2">
                       <summary className="cursor-pointer font-medium">Remove their details</summary>
