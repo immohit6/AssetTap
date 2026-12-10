@@ -2,7 +2,10 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { getSiteSettings } from "@/lib/site-settings";
 
-export const metadata: Metadata = { title: "Contact us" };
+export const metadata: Metadata = {
+  title: "Contact us",
+  description: "Ask about AssetTap for your hospital or aged care facility, or request a quote for several sites.",
+};
 
 export default async function Page() {
   const { contactEmail } = await getSiteSettings();

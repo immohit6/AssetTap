@@ -227,7 +227,10 @@ Applied to `assettap-staging` (migration 20270106000200, via the Supabase API, c
 
 - **Design, 9 Dec 2026:** Added hospital and aged care sample shifts to the homepage, with staff and manager views that follow the same equipment.
 
+- **Design, 9 Dec 2026:** Commercial frontend review on `dev/commercial-frontend` from `4f3b443`. Added shift settings, public pricing and catalogue presentation, owner plan comparison and version review, manager and staff refinements, and public layout polish. Review status and launch dependencies are in [the frontend completion report](FRONTEND_COMPLETION_REPORT.md) and [team handoff](TEAM_HANDOFF.md).
+
+- **Design, 9 Dec 2026:** Integrated Claude's `722c354` checkpoint. The frontend uses the new shift policy fields and shared public catalogue contract. Repeated the visual and targeted browser checks on the combined local build.
+
 ## 9 Dec 2026: commercial launch completion programme (backend)
 
 Done: shift policy (D-086), catalogue contract (D-087), both applied to staging; production upgrade rehearsal 97/97 over 74 pending migrations. Not done and blocked on the owner: Stripe genuine test payment (webhook points at an old preview), e-mail provider, price approval. Full detail: `docs/BACKEND_COMPLETION_REPORT.md`. Design hand-offs: `docs/TEAM_HANDOFF.md`.
-

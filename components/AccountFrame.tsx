@@ -10,10 +10,10 @@ export function AccountFrame({ title, children, privateConsole = false, showPhot
   showPhoto?: boolean;
 }) {
   return (
-    <div className="min-h-screen bg-[#faf8f2] text-[#19382e]">
-      <header className="border-b border-[#dce1d7] bg-[#fffdf8]">
+    <div className={privateConsole ? "min-h-screen bg-[#faf8f2] text-[#19382e]" : "public-account min-h-screen"}>
+      <header className={privateConsole ? "border-b border-[#dce1d7] bg-[#fffdf8]" : "account-header border-b"}>
         <div className="mx-auto flex min-h-16 max-w-6xl items-center px-5 sm:px-8">
-          <BrandWordmark href={privateConsole ? undefined : "/"} />
+          <BrandWordmark href={privateConsole ? undefined : "/"} className={privateConsole ? undefined : "site-wordmark"} />
         </div>
       </header>
       <main id="main" className={!showPhoto
@@ -24,7 +24,7 @@ export function AccountFrame({ title, children, privateConsole = false, showPhot
           {children}
         </div>
         {showPhoto && (
-          <figure className="relative isolate m-0 hidden min-h-[28rem] overflow-hidden rounded-[1.8rem] bg-[#19382e] lg:block">
+          <figure className="account-photo relative isolate m-0 hidden min-h-[28rem] overflow-hidden rounded-[1.8rem] bg-[#19382e] lg:block">
             <Image src="/assettap-care-station.jpg" alt="A healthcare worker scanning the QR label on a shared radio." fill sizes="(min-width: 1024px) 500px, 1px" className="object-cover object-center" />
             <figcaption className="absolute right-4 bottom-4 left-4 rounded-2xl bg-[#19382e] px-5 py-4 text-lg font-bold text-white">
               {TAGLINE}

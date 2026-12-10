@@ -119,7 +119,7 @@ export default function ShiftWalkthrough() {
     <section className="wrap shift-example" id="shift-example" aria-labelledby="shift-title">
       <div className="shift-story">
         <h2 id="shift-title">Try a sample shift.</h2>
-        <p className="section-intro">Follow a sample item from collection to return. Switch between the staff and manager views at any step.</p>
+        <p className="section-intro">Follow fictional equipment through a shift. Switch between staff and manager views at any step.</p>
         <fieldset className="shift-scenarios">
           <legend>Choose a setting</legend>
           <div className="shift-choice-grid">

@@ -20,7 +20,10 @@ const steps = [
   },
 ];
 
-export const metadata: Metadata = { title: "How it works" };
+export const metadata: Metadata = {
+  title: "How it works",
+  description: "See how healthcare staff scan, collect and return shared equipment on a phone or shared tablet.",
+};
 
 export default function Page() {
   return (

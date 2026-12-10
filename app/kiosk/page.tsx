@@ -24,7 +24,11 @@ export default async function KioskPage() {
   return (
     <StaffScreen>
       <KioskFlow facilityName={kiosk.facility_name} timezone={kiosk.timezone ?? "Australia/Melbourne"} badgeSignin={kiosk.badge_signin === true} />
-      {openTasks.length > 0 && <p className="px-4 text-center"><Link className="inline-flex min-h-11 items-center font-semibold text-brand-700 underline underline-offset-4" href="/kiosk/tasks">Tasks to do ({openTasks.length})</Link></p>}
+      {openTasks.length > 0 && (
+        <nav className="mx-auto grid max-w-md px-4" aria-label="Tasks">
+          <Link className="btn btn-secondary rounded-xl!" href="/kiosk/tasks">Tasks to do ({openTasks.length})</Link>
+        </nav>
+      )}
     </StaffScreen>
   );
 }

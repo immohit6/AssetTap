@@ -6,7 +6,7 @@ import { SetupPin } from "@/components/SetupPin";
 import { ShiftPicker, shiftChoiceValue } from "@/components/ShiftPicker";
 import { SignInEntry, type Who } from "@/components/SignInEntry";
 import { useIdleReset } from "@/components/useIdle";
-import { formatDuration, formatTimeOnly } from "@/lib/time";
+import { formatDuration } from "@/lib/time";
 import type { StaffActionResult } from "@/lib/staff-api";
 
 type TapAction = "collect" | "return" | "offer_transfer" | "accept_transfer" | "decline_transfer" | "cancel_transfer";
@@ -174,7 +174,14 @@ export function KioskFlow({ facilityName, timezone, badgeSignin }: { facilityNam
       else {
         setError(r.message ?? "That didn't work.");
         const again = await kioskLookup(whoRef.current, pinRef.current).catch(() => null);
-        if (s === session.current && again?.ok) setData(again);
+        if (s === session.current && again?.ok) {
+          setData(again);
+          setShift((previous) => {
+            const options = again.shift_options ?? [];
+            const selected = options.find((option) => option.name === previous.name);
+            return { name: selected?.name ?? options[0]?.name ?? "", double: previous.double && !!selected?.double_until };
+          });
+        }
       }
     } catch { if (s === session.current) setError("No connection. Tap again to retry. It won't be counted twice."); }
     finally { if (s === session.current) { setBusy(false); setPendingTile(null); } }
@@ -192,7 +199,7 @@ export function KioskFlow({ facilityName, timezone, badgeSignin }: { facilityNam
 
       {!data && !done && !settingUp && (
         <div className={staffPanel}>
-          <SignInEntry badgeEnabled={badgeSignin} onSubmit={submitSignIn} onSetup={() => { setError(null); setSettingUp(true); }} disabled={busy} error={error} />
+          <SignInEntry badgeEnabled={badgeSignin} onSubmit={submitSignIn} onSetup={() => { setError(null); setSettingUp(true); }} disabled={busy} error={error} keypad />
         </div>
       )}
       {!data && !done && settingUp && (
@@ -203,9 +210,9 @@ export function KioskFlow({ facilityName, timezone, badgeSignin }: { facilityNam
 
       {done && (
         <StaffConfirmation action={DONE_LABEL[done.action ?? ""] ?? "Done"} asset={done.asset?.name}
-          at={done.at} timezone={done.timezone ?? timezone} heading={heading} onDone={clear}>
+          at={done.at} dueAt={done.action === "collect" ? done.due_at : undefined} timezone={done.timezone ?? timezone}
+          heading={heading} onDone={clear}>
           {done.action === "offer_transfer" && done.transfer?.other_name && <p>Offered to <strong>{done.transfer.other_name}</strong>. It stays yours until they accept.</p>}
-          {done.action === "collect" && done.due_at && <p className="font-semibold">Please return it by {formatTimeOnly(done.due_at, done.timezone ?? timezone)}.</p>}
         </StaffConfirmation>
       )}
 
@@ -217,6 +224,7 @@ export function KioskFlow({ facilityName, timezone, badgeSignin }: { facilityNam
           </div>
           <GuestNotice returnOnly={data.return_only} expiresAt={data.access_expires_at} timezone={timezone} />
           <StaffError message={error} />
+          <p role="status" className="sr-only">{busy ? "Waiting for confirmation…" : ""}</p>
 
           {!!data.reminders?.length && (
             <section aria-labelledby="reminders" className="card border-2 border-amber-500 bg-amber-50">

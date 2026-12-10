@@ -19,7 +19,6 @@ export default async function AssetPage({ params }: { params: Promise<{ token: s
         <div className="mx-auto max-w-md px-4 py-16 text-center">
           <h1 className="text-2xl font-bold">Label not valid</h1>
           <p className="mt-3 text-slate-700">{info.message}</p>
-          <p className="mt-6"><Link className="inline-flex min-h-11 items-center font-semibold text-brand-700 underline underline-offset-4" href="/">AssetTap</Link></p>
         </div>
       </StaffScreen>
     );
@@ -29,11 +28,20 @@ export default async function AssetPage({ params }: { params: Promise<{ token: s
   return (
     <StaffScreen>
       <AssetFlow token={token} assetName={info.asset_name} facilityName={info.facility_name} timezone={info.timezone ?? "Australia/Melbourne"} badgeSignin={info.badge_signin === true} faultCategories={faultCategories} />
-      {openTasks.length > 0 && (
-        <p className="mx-auto max-w-md px-4 text-center"><Link className="inline-flex min-h-11 items-center font-semibold text-brand-700 underline underline-offset-4" href={`/a/${token}/tasks`}>Tasks to do ({openTasks.length})</Link></p>
-      )}
-      {inspections.length > 0 && (
-        <p className="mx-auto max-w-md px-4 text-center"><Link className="inline-flex min-h-11 items-center font-semibold text-brand-700 underline underline-offset-4" href={`/a/${token}/inspect`}>Do an inspection on this item</Link>{inspections.some((i) => i.overdue) ? " (one is due now)" : ""}</p>
+      {(openTasks.length > 0 || inspections.length > 0) && (
+        <nav className="mx-auto grid max-w-md gap-2 px-4" aria-label="Inspections and tasks">
+          {inspections.length > 0 && (
+            <Link className="btn btn-secondary min-w-0 justify-between! rounded-xl! text-left" href={`/a/${token}/inspect`}>
+              <span>Do an inspection on this item</span>
+              {inspections.some((inspection) => inspection.overdue) && (
+                <span className="shrink-0 rounded-full bg-amber-100 px-2.5 py-1 text-xs text-amber-900">Due now</span>
+              )}
+            </Link>
+          )}
+          {openTasks.length > 0 && (
+            <Link className="btn btn-secondary rounded-xl!" href={`/a/${token}/tasks`}>Tasks to do ({openTasks.length})</Link>
+          )}
+        </nav>
       )}
     </StaffScreen>
   );
