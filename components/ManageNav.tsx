@@ -27,7 +27,7 @@ export function ManageNav({
     <>
       {groups.map((g) => (
         <div key={g.id} className="workspace-nav-group">
-          <p aria-hidden="true" className="px-3 pt-1 pb-2 text-base leading-snug font-extrabold text-brand-900">{g.label}</p>
+          <p aria-hidden="true" className="mb-1 rounded-lg bg-brand-900 px-3 py-2 text-base leading-snug font-extrabold text-white">{g.label}</p>
           <ul aria-label={g.label}>
             {g.items.map((n) => {
               const here = isCurrent(n.href);

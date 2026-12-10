@@ -182,3 +182,4 @@ Stripe test-mode subscriptions with server-side plan limits, custody transfers, 
 
 - Applied the public site’s ink blue, sea glass, teal and cool white across account, manager, owner, staff and shared-tablet screens. Consolidated colour values in the shared stylesheet and kept operational status colours distinct.
 - Made the workspace sidebar group labels larger and extra bold, including Today, Equipment and People in the manager area.
+- Added ink-blue backgrounds with bold white text to workspace navigation group headings on desktop and mobile.

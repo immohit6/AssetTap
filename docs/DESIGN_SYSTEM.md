@@ -31,6 +31,6 @@ Manager menu = seven groups: Today, Equipment, People, Inspections and tasks, Re
 
 ## Public and commercial screens
 
-Public, account, manager, owner and staff screens use the same tokens in `app/globals.css`. The main headers share ink blue, with a white wordmark and sea-glass mark. Use the paper background, white cards and teal actions. Use the message tones above for operational status. Workspace navigation uses extra-bold ink-blue group labels and a sea-glass highlight on the current link.
+Public, account, manager, owner and staff screens use the same tokens in `app/globals.css`. The main headers share ink blue, with a white wordmark and sea-glass mark. Use the paper background, white cards and teal actions. Use the message tones above for operational status. Workspace navigation uses extra-bold white group labels on ink blue and a sea-glass highlight on the current link.
 
 The shift timetable is a preview of nominal local times. Use explicit text for overlaps, overnight shifts and unsaved edits. Staff collection confirmations use the deadline returned by the server, formatted in the facility's time zone. Pricing and plan versions use explicit labels for billing mode, release state, draft and published values.
