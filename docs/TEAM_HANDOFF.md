@@ -118,3 +118,19 @@ Decision record: `docs/DECISION_LOG.md` D-088. Everything below is for the label
 
 Inspections and task claims still ask for the PIN. Shared tablets and kiosks keep their existing sign-in. Badge sign-in is unchanged and cannot be used to add a passkey.
 
+
+
+## Australian online-selling compliance: requests for Codex (10 Dec 2026)
+
+Source: `docs/AUSTRALIAN_COMPLIANCE.md`. Backend has changed nothing in the screens for this. None of these may go live before the owner says the legal text is approved.
+
+| # | Request | Needs first | Status |
+| --- | --- | --- | --- |
+| 1 | Render `docs/legal/PRIVACY_POLICY.md` and `docs/legal/TERMS_OF_SERVICE.md` on `/privacy` and `/terms` (headings, numbered clauses, the plain-English summary box). Keep the "draft" banner until the owner approves | Owner approval (L-01) | Design to build |
+| 2 | Required, **un-ticked** checkbox at signup and before paying: "I agree to the Terms of Service and Privacy Policy", each linked in a new tab | Backend record (L-06). Build the checkbox now; the action to record it comes next | Design to build |
+| 3 | Show the price **including GST** beside the ex-GST price, plus setup fee and billing period, before the pay button | Owner and accountant decision (L-03). The catalogue `tax` field already says ex or inc | Waiting |
+| 4 | Footer: business name, ABN, contact address, links to Terms and Privacy | Owner supplies details (L-02) | Waiting |
+| 5 | Plain statement near checkout: renews automatically until cancelled, how to cancel | Lawyer wording | Waiting |
+| 6 | Handover page colour contrast (shift link secondary text, ratio 4.13 and 4.5 is needed) | none | Open since 9 Dec |
+
+Backend will provide a `recordTermsAcceptanceAction` (organisation id comes from the server, never the browser) once L-06 is approved; the checkbox needs to post `terms_version` and `privacy_version` as hidden fields supplied by the page from one constants file, so they cannot drift from the published documents.

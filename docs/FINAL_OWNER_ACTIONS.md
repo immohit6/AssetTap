@@ -17,8 +17,38 @@ The detailed, current position is in `docs/BACKEND_COMPLETION_REPORT.md`. Change
 | N-01 (new) | **Owner:** in the Stripe dashboard (test mode), add or edit a webhook endpoint for `https://<staging address>/api/stripe/webhook`, copy its new signing secret into the staging Vercel setting `STRIPE_WEBHOOK_SECRET`, and redeploy. Blocks genuine payment verification (pilot, commercial) |
 | N-02 (new) | **Owner:** the Stripe test account holds one stray price (`price_1Ujx2N...`, A$29 monthly, tagged starter version 0). It matches no published plan. Archive it in Stripe so nobody uses it by mistake. Does not block anything |
 | N-03 (new) | **Owner decision:** the draft price versions (Essential A$29, Professional A$49, Business A$89 a month, with setup fees A$99 / A$199 / A$299) have no Stripe prices yet. Approving them (B-01, B-02) is what lets us create those prices and run the paid test properly |
-| T-03 | Partly done: signed-in audit of 36 manager screens run 8 Dec (`docs/ROUTE_AUDIT.md`); re-run pending after the design team's fixes |
+| T-03 | Signed-in staging pass of every manager and owner screen (`ROUTE_AUDIT.md`) | Done 8 to 10 Dec 2026: 36 manager screens, a facility-manager and a restricted-viewer login, and 21 platform pages; 0 errors; the three sideways-scroll defects were fixed by Codex; one colour-contrast defect on the Handover page remains with Codex. Re-run after each design change. Data-changing actions went through the same functions the pages use, not by clicking every form | Claude | Pass table in `ROUTE_AUDIT.md` | P |
 | S-05 | Penetration test package unchanged (`docs/PENTEST_HANDOVER.md`); nothing here is independent certification |
+
+## Update 10 Dec 2026 (compliance, legal drafts and passkeys)
+
+| Ref | Change |
+| --- | --- |
+| L-01 | **Owner + lawyer:** review and approve `docs/legal/PRIVACY_POLICY.md` and `docs/legal/TERMS_OF_SERVICE.md` (written this session from what the product stores and does; every `[bracket]` needs a value). Then Codex publishes them on `/privacy` and `/terms`. Blocks P C. Cost: lawyer review, AUD 1,500 to 5,000 (unverified estimate, same as B-03/B-04) |
+| L-02 | **Owner:** give me the legal name, ABN, contact and privacy email, governing-law state, notice periods and liability cap; they go in the brackets. Blocks P C |
+| L-03 | **Owner + accountant:** decide GST (register at A$75,000 turnover or earlier) and whether prices are shown excluding or including GST (M-03). The Australian price rules favour showing the GST-inclusive total. Blocks C |
+| L-04 | **Owner (Stripe dashboard):** set your business name, ABN, GST registration and "Tax invoice" wording in Stripe invoice settings, save your Terms URL, and turn on customer receipts. Blocks C. Do before I turn on checkout consent |
+| L-05 | **Claude (after L-04 and your OK):** make checkout require consent to the Terms, and collect the customer's ABN and billing address. Small change in `lib/billing/stripe.ts`. Blocks C |
+| L-06 | **Claude + Codex (after the lawyer fixes the versions):** record which Terms and Privacy versions each organisation accepted, with who and when; Codex adds a required, un-ticked checkbox at signup. Contract in `docs/AUSTRALIAN_COMPLIANCE.md` section 9. Blocks C (P advised) |
+| L-07 | **Owner:** display name, ABN and contact in the site footer once supplied (Codex), and review every marketing claim is true on publication day. Blocks P C |
+| L-08 | **Owner:** insurance advice (cyber and professional indemnity), trading-name registration if you trade under another name, and a written refund policy (M-04). Customers in aged care may ask for the insurance certificate. Blocks C |
+| T-03, I-08 | Updated in place below |
+
+The full checklist, with what is in place and what is not, is `docs/AUSTRALIAN_COMPLIANCE.md`.
+
+## Register by group (10 Dec 2026)
+
+Each ID links to its row in the tables that follow. "Blocks" is D (demonstration), P (controlled pilot) or C (commercial launch).
+
+| Group | Items |
+| --- | --- |
+| **1. Defects Claude can fix now** | None open that is not waiting on a decision or a service. Waiting on you first: L-05 (needs L-04), L-06 (needs L-01), M-01 (needs N-01 and N-03), M-05 (needs your provider choice). One design-side defect: Handover page colour contrast (Codex) |
+| **2. Tasks for Codex** | Passkey screens (`docs/TEAM_HANDOFF.md`); Handover contrast fix; Admin-log pointer line; terms and privacy publishing and checkbox (L-01, L-06); GST-inclusive price display and footer ABN (L-03, L-07); reconcile with `main` (14 conflicting files) |
+| **3. Owner approvals and provider access** | B-01 and B-02 (prices and setup fees), B-05, B-07, B-09, N-01 (Stripe webhook), N-03, M-05 (email provider), M-03 and L-03 (GST), L-02, L-04, S-01 (rotate pepper), S-09 (passkeys in production), S-03 (GitHub protection), M-02 (live Stripe, **not authorised**) |
+| **4. Paid infrastructure** | I-01 Supabase Pro, I-02 point-in-time recovery, I-05 Vercel plan, I-07 domain, I-10 uptime monitoring, I-11 error tracking, I-12 firewall, M-05 email provider |
+| **5. Physical-device and human tests** | T-01 devices, T-02 usability, T-06 passkeys on real phones, T-04 Firefox and Safari runs, I-03 restore drill |
+| **6. Independent security and legal** | S-05 penetration test (`docs/PENTEST_HANDOVER.md`), B-03 and B-04 and L-01 legal review, L-03 accountant, L-08 insurance |
+| **7. Deferred, do not block launch** | M-07 SMS, B-08 advanced analytics, S-07 suspicious-login alerting, renewal-reminder email, staff passkeys on the shared tablet and for managers |
 
 ## Infrastructure
 
@@ -31,7 +61,7 @@ The detailed, current position is in `docs/BACKEND_COMPLETION_REPORT.md`. Change
 | I-05 | Vercel production configuration | Commercial use needs a suitable plan, domain and env vars | Not inspected | Owner | Vercel | 0 | USD 20 per user per month (Pro) | Production env vars, region `syd1` (already in `vercel.json`), Production Branch set | none | Deploy preview works; `/robots.txt` 200 | P C |
 | I-06 | Set Vercel Production Branch (staging currently serves an old branch) | Staging site still shows `dev/stage7-owner-totals` | Done 8 Dec 2026 (owner changed the branch; staging serves `dev/final-programme`). Re-verify the deployed commit before each test round | Owner | Vercel | 0 | 0 | Change branch to `dev/final-programme` for staging only | none | Staging shows `/platform/health` after login | D P |
 | I-07 | Domain and DNS | A branded address and e-mail sending domain | Not done | Owner | Domain registrar | AUD 20 to 50 per year | same | Register domain, point to Vercel | none | `https://` works with the new name | P C |
-| I-08 | Production migration readiness | Production has 5 of about 100 migrations | Rehearsed locally (92 checks pass) | Owner approves; Claude runs | Supabase | 0 | 0 | Follow `RUNBOOK_PRODUCTION_UPGRADE.md` after a fresh backup | I-01, I-03 | Rehearsal script passes against a copy; advisors clean | P C |
+| I-08 | Production migration readiness | Production has 5 of 80 migrations (75 pending) | Rehearsed on a real local Postgres on 10 Dec 2026: 75 pending migrations apply and 107 of 107 checks pass (includes staff passkeys). Staging has all 80 applied | Owner approves; Claude runs | Supabase | 0 | 0 | Follow `RUNBOOK_PRODUCTION_UPGRADE.md` after a fresh backup | I-01, I-03 | Rehearsal script passes against a copy; advisors clean | P C |
 | I-09 | Database capacity and connection pooling | 1,000 simultaneous users exceeded the 1 s target in the lab | Measured locally only | Owner | Supabase | 0 | Included or per usage | Use the pooled connection string; re-run `scripts/load-test.mjs` from Australia against staging | I-01 | p95 under 1 s at the expected load | C |
 | I-10 | Uptime monitoring | Nobody is paged if the site is down | Not configured (shown as "Not configured" on System health) | Owner | Any uptime service | 0 | Free to USD 20 per month | Monitor the home page and `/api/plans`; alert to your phone | I-07 | Test alert received | P C |
 | I-11 | Error tracking | Errors are only in Vercel logs | Not configured | Owner | Error-tracking service | 0 | Free to USD 30 per month | Add the service (new dependency, record in DECISION_LOG) | none | A test error appears | C (P advised) |

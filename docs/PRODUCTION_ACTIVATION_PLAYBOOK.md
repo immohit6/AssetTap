@@ -26,6 +26,11 @@ Legend: **Who** OWNER (you), CLAUDE (with your approval), BOTH.
 | 18 | **Controlled customer onboarding:** one customer at a time, using `CUSTOMER_ONBOARDING_GUIDE.md`; fictional data first if they want to practise | OWNER | 15, 16 | Customer completes first collect and return | Any safety issue |
 | 19 | **Initial pilot review** after 2 weeks and 4 weeks against the acceptance criteria | OWNER | 18 | Criteria met or recorded misses | Criteria missed |
 
+## Added 10 Dec 2026
+- **Migrations pending in production:** 75 of 80 (the passkey migration `20270112000100_staff_passkeys.sql` is the last). Rehearsal passes (107 checks). Staging has them all.
+- **Staff passkeys stay off at launch.** Do not set `STAFF_PASSKEYS_ENABLED` in production until the owner has decided S-09 and real phones have passed T-06. Applying the migration alone changes nothing visible.
+- **Before step 14 (live payments):** legal text approved and published (L-01), GST and invoice settings in Stripe done (L-03, L-04), the terms checkbox working (L-06). Australian checklist: `docs/AUSTRALIAN_COMPLIANCE.md`.
+
 ## Rollback
 **Criteria:** a failed migration step; staff cannot collect or return; any cross-customer data exposure; payments taken wrongly; sustained errors after deploy.
 **Immediately:** switch on Maintenance mode (Emergency page) if the app is reachable; staff returns keep working.

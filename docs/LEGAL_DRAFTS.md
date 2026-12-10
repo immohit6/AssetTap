@@ -1,5 +1,7 @@
 # Draft privacy policy and terms (for a lawyer to review)
 
+> **Superseded 10 Dec 2026.** Fuller drafts, written from what the product stores and does, are in `docs/legal/PRIVACY_POLICY.md` and `docs/legal/TERMS_OF_SERVICE.md`. This older file is kept as history. The checklist of Australian obligations is `docs/AUSTRALIAN_COMPLIANCE.md`.
+
 **These are drafts written from what the product actually does. They are not legal advice and must not be published until a qualified Australian lawyer has reviewed them.** The pages on the website (`/privacy`, `/terms`) still show a "draft placeholder" notice on purpose; replace them only after review. Square brackets are things only you can fill in.
 
 ---
