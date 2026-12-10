@@ -5,6 +5,7 @@ import { Alert, Badge, Card, PageHeader } from "@/components/ui";
 import { SubmitButton } from "@/components/SubmitButton";
 import { getManagerContext } from "@/lib/auth";
 import { currentBillingMode } from "@/lib/billing/pricing";
+import { quoteUpgrade, type UpgradeQuoteResult } from "@/lib/billing/upgrade";
 import { changePlanAction } from "@/app/manage/billing/actions";
 
 export const dynamic = "force-dynamic";
@@ -30,14 +31,21 @@ const PROBLEMS: Record<string, string> = {
   plan_same: "That is already your plan.",
   plan_no_subscription: "Plan changes here are for organisations with an active subscription. Contact AssetTap support.",
   plan_expired: "That took too long. Please start again.",
-  plan_provider: "Stripe did not accept the change, so nothing has changed. Please try again, or contact AssetTap support.",
+  plan_provider: "We couldn’t complete the payment, so your plan hasn’t changed. Check your card, try another or contact AssetTap support.",
   plan_server: "Something went wrong. Nothing has changed. Please try again.",
 };
 const money = (c: number) => `$${(Math.abs(c) / 100).toFixed(2)}`;
+const QUOTE_PROBLEMS: Record<Exclude<Extract<UpgradeQuoteResult, { ok: false }>["code"], "not_an_upgrade">, string> = {
+  invalid: "Choose one of the plans shown.",
+  unavailable: "Online plan changes are unavailable. Contact AssetTap support.",
+  refused: "Only owners can change the plan.",
+  no_subscription: "Plan changes here are for organisations with an active subscription.",
+  provider_error: "We couldn’t confirm today’s amount. Your plan hasn’t changed. Refresh to try again.",
+};
 
 export default async function ChangePlanPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const q = await searchParams;
-  const { supabase, orgId, can } = await getManagerContext();
+  const { supabase, orgId, can, facility } = await getManagerContext();
   if (!can("manage_billing")) notFound();
   const online = (await currentBillingMode()) !== "enquiry";
   const { data: cat } = await supabase.rpc("get_plan_catalogue");
@@ -52,6 +60,12 @@ export default async function ChangePlanPage({ searchParams }: { searchParams: P
     preview = (data as Preview | null) ?? null;
   }
   const over = preview?.facilities.filter((f) => f.limit !== null && f.active + f.paused > f.limit) ?? [];
+  const upgrade = preview?.direction === "upgrade";
+  const quote = preview && upgrade && online ? await quoteUpgrade(supabase, orgId, preview.new.plan, preview.new.interval) : null;
+  const charge = quote?.ok ? quote : null;
+  const canConfirm = online && (!upgrade || charge !== null);
+  const period = preview?.new.interval === "annual" ? "year" : "month";
+  const renewalDate = charge?.quote.renewsAt ? new Intl.DateTimeFormat("en-AU", { dateStyle: "long", timeZone: facility.timezone }).format(new Date(charge.quote.renewsAt)) : null;
 
   return (
     <>
@@ -62,6 +76,7 @@ export default async function ChangePlanPage({ searchParams }: { searchParams: P
 
       <section aria-labelledby="plans" className="mb-6">
         <h2 id="plans" className="mb-2 text-lg font-semibold">Plans</h2>
+        {plans.length === 0 && <Alert tone="warning">We couldn’t load the available plans. Refresh to try again.</Alert>}
         <ul className="grid gap-3 md:grid-cols-3">
           {plans.map((p) => {
             const current = preview ? preview.current.plan === p.key : false;
@@ -83,17 +98,26 @@ export default async function ChangePlanPage({ searchParams }: { searchParams: P
         </ul>
       </section>
 
+      {chosen && !preview && <Alert tone="warning">We couldn’t load the details for {chosen.name}. Refresh to try again.</Alert>}
       {preview && (
         <form action={changePlanAction}>
           <input type="hidden" name="plan" value={preview.new.plan} />
           <input type="hidden" name="interval" value={preview.new.interval} />
           <Card title={`${preview.direction === "downgrade" ? "Moving down" : preview.direction === "upgrade" ? "Moving up" : "Changing"} to ${preview.new.name} (${preview.new.interval})`}>
+            {charge && (
+              <div className="mb-4 rounded-xl border border-brand-line bg-brand-50 p-4">
+                <p className="text-xl font-bold text-brand-900">{charge.quote.dueTodayCents === 0 ? "Nothing to pay today" : `Pay ${money(charge.quote.dueTodayCents)} today`}</p>
+                <p className="mt-1 text-sm text-slate-700">Today’s amount covers the rest of this billing period on your new plan, after credit for the unused days on your current plan.</p>
+                <p className="mt-2 font-semibold">{renewalDate ? `From ${renewalDate}` : "At your next renewal"}: {money(charge.newPriceCents)} per facility per {period}{charge.quantity > 1 && ` (${money(charge.newPriceCents * charge.quantity)} for ${charge.quantity} facilities)`}.</p>
+                <p className="text-sm text-slate-700">All amounts are in AUD, excluding GST.</p>
+              </div>
+            )}
+            {quote && !quote.ok && <Alert tone="warning" className="mb-4">{quote.code === "not_an_upgrade" ? "The plan details changed while you were viewing this page. Refresh to check the latest cost." : QUOTE_PROBLEMS[quote.code]}</Alert>}
             <dl className="grid gap-1 sm:grid-cols-2">
               <dt className="text-slate-700">Now</dt><dd>{preview.current.name}{preview.current.price_cents !== null ? `: ${money(preview.current.price_cents)} per facility per ${preview.current.interval === "annual" ? "year" : "month"}` : ""}</dd>
               <dt className="text-slate-700">After</dt><dd>{preview.new.name}: {money(preview.new.price_cents)} per facility per {preview.new.interval === "annual" ? "year" : "month"}</dd>
               <dt className="text-slate-700">Facilities</dt><dd>{preview.quantity}</dd>
-              <dt className="text-slate-700">Change to your bill</dt>
-              <dd>{preview.monthly_change_cents === 0 ? "No change" : `${preview.monthly_change_cents > 0 ? "About " + money(preview.monthly_change_cents) + " more" : "About " + money(preview.monthly_change_cents) + " less"} a month`} (Stripe adjusts the current period automatically)</dd>
+              {!upgrade && <><dt className="text-slate-700">Change to your bill</dt><dd>Nothing to pay today. Any credit will be applied to your next invoice.</dd></>}
               <dt className="text-slate-700">When</dt><dd>Straight away</dd>
             </dl>
             {preview.features_lost.length > 0 && <Alert tone="warning" className="mt-3">You will lose: {preview.features_lost.join(", ")}.</Alert>}
@@ -131,10 +155,10 @@ export default async function ChangePlanPage({ searchParams }: { searchParams: P
                 <textarea name="reason" required maxLength={500} rows={3} className="input" />
               </label>
             )}
-            {online ? (
-              <div className="mt-3"><SubmitButton pendingText="Changing plan…">Change to {preview.new.name}</SubmitButton></div>
+            {canConfirm ? (
+              <div className="mt-3"><SubmitButton pendingText={charge ? "Confirming your upgrade…" : "Changing plan…"}>{charge ? (charge.quote.dueTodayCents === 0 ? `Confirm upgrade to ${preview.new.name}` : `Upgrade and pay ${money(charge.quote.dueTodayCents)} now`) : `Change to ${preview.new.name}`}</SubmitButton></div>
             ) : (
-              <p className="mt-3 text-slate-700">Online plan changes are not switched on yet. Contact AssetTap support.</p>
+              <p className="mt-3 text-slate-700">{online ? "You’ll be able to confirm once today’s amount is available." : "Contact AssetTap support to change plans."}</p>
             )}
           </Card>
         </form>

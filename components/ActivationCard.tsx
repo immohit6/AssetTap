@@ -1,67 +1,65 @@
-import { capacityLabel } from "@/lib/billing/public-catalogue";
 import { Alert, Card } from "@/components/ui";
+import { CheckoutReview, type CheckoutPlan } from "@/components/CheckoutReview";
 import { SubmitButton } from "@/components/SubmitButton";
-import { checkoutAction, portalAction } from "@/app/manage/billing/actions";
-import type { ActivationStatus } from "@/lib/billing/checkout";
+import { portalAction } from "@/app/manage/billing/actions";
+import { isPlan, type ActivationStatus } from "@/lib/billing/checkout";
+import { resolveSetupPriceId } from "@/lib/billing/pricing";
 import type { BillingMode } from "@/lib/billing/readiness";
+import { SUPPORT_EMAIL } from "@/lib/site";
 
-interface CatalogueForCard { plans: { key: string; name: string; monthly_cents: number; annual_cents: number; setup_fee_cents?: number; active_assets_per_facility: number | null }[] }
+interface CatalogueForCard { plans: (Omit<CheckoutPlan, "setupFeeCents"> & { setup_fee_cents?: number })[] }
 
-const STATE_LINE: Record<string, string> = {
-  payment_required: "Your AssetTap subscription is not active. Please complete your payment to access your account.",
-  processing: "We are waiting for the payment provider to confirm your subscription. Your plan changes only once it is confirmed, usually within a minute. Refresh this page to check.",
+const STATE_LINE: Record<ActivationStatus["state"], string> = {
+  payment_required: "Choose your plan and review the cost before you pay.",
+  processing: "We’re waiting for Stripe to confirm your payment. Your account opens once payment is confirmed.",
   active: "Your subscription is active.",
-  past_due_grace: "The last payment did not go through. Everything keeps working while you update your payment details.",
-  past_due_restricted: "The last payment did not go through, so nothing new can be added until it is fixed. Collecting and returning equipment still works.",
-  cancelled: "The subscription has ended. Your records are kept and collecting and returning still work.",
-  suspended: "This organisation is suspended. Please contact AssetTap support.",
-  pilot: "This organisation is on an approved free pilot.",
+  past_due_grace: "Your last payment didn’t go through. Equipment collection and returns still work while you update your payment details.",
+  past_due_restricted: "Your last payment didn’t go through. Staff can still collect and return equipment while you fix the payment.",
+  cancelled: "Your subscription has ended. Your records are kept and staff can still collect and return equipment.",
+  suspended: "Staff can still collect and return equipment. Contact AssetTap support for help reopening your account.",
+  pilot: "Your organisation is on an approved pilot.",
 };
-const date = (v: string | null) => (v ? new Date(v).toLocaleDateString("en-AU", { day: "numeric", month: "long", year: "numeric" }) : null);
-const dollars = (c: number) => `$${(c / 100).toFixed(2)}`;
+const date = (value: string) => new Date(value).toLocaleDateString("en-AU", { day: "numeric", month: "long", year: "numeric" });
 
-export function ActivationCard({ act, mode, catalogue, justReturned, setupFeeNote }: { act: ActivationStatus; mode: BillingMode; catalogue: CatalogueForCard | null; justReturned: boolean; setupFeeNote?: string | null }) {
-  const subscribed = act.has_payment_account && ["active", "past_due_grace", "past_due_restricted"].includes(act.state);
-  // Coming back from checkout never counts as paid: until the provider's confirmation is applied, say so.
-  const line = STATE_LINE[justReturned && act.state !== "active" ? "processing" : act.state] ?? "";
+export async function ActivationCard({ act, mode, catalogue, justReturned }: { act: ActivationStatus; mode: BillingMode; catalogue: CatalogueForCard | null; justReturned: boolean }) {
+  const checkoutAllowed = ["payment_required", "processing", "cancelled"].includes(act.state);
+  const waiting = justReturned && act.state !== "active";
+  const plans: CheckoutPlan[] = mode !== "enquiry" && checkoutAllowed && catalogue
+    ? await Promise.all(catalogue.plans.flatMap((plan) => {
+        if (!isPlan(plan.key)) return [];
+        const key = plan.key;
+        return [Promise.resolve(act.setup_fee_due ? resolveSetupPriceId(key) : null).then((priceId) => ({
+          ...plan, setupFeeCents: priceId ? (plan.setup_fee_cents || null) : 0,
+        }))];
+      }))
+    : [];
+  const paymentProblem = ["past_due_grace", "past_due_restricted"].includes(act.state);
   return (
-    <Card title="Activation" className="mb-6">
-      <p className="text-slate-700">{line}</p>
+    <Card title={checkoutAllowed ? "Review your subscription" : "Payment details"} className="mb-6 p-5 sm:p-6">
+      <p className="text-slate-700">{STATE_LINE[waiting ? "processing" : act.state]}</p>
       {act.grace_ends_at && act.state === "past_due_grace" && <p className="mt-2 font-medium">Please fix payment by {date(act.grace_ends_at)}.</p>}
-      <ul className="mt-3 space-y-1 text-slate-700">
-        {act.facilities.map((f) => <li key={f.id}>{f.name}: {f.plan_name}, {f.active_assets} of {f.asset_limit ?? "unlimited"} active items</li>)}
-      </ul>
-      {mode === "enquiry" && <p className="mt-3 text-slate-700">Online purchase is not switched on yet. Contact AssetTap to arrange your plan.</p>}
-      {mode !== "enquiry" && catalogue && !subscribed && (
-        <div className="mt-4">
-          {mode === "test" && <Alert tone="info" className="mb-3">Test mode: no real money is taken. Use Stripe test cards only.</Alert>}
-          <ul className="grid gap-3 sm:grid-cols-3">
-            {catalogue.plans.map((p) => (
-              <li key={p.key} className="rounded-lg border border-slate-200 p-3">
-                <p className="font-semibold">{p.name}</p>
-                <p className="text-sm text-slate-700">{capacityLabel(p)}, unlimited staff</p>
-                {act.setup_fee_due && (p.setup_fee_cents ?? 0) > 0 && <p className="text-sm text-slate-700">Plus a one-time setup fee of {dollars(p.setup_fee_cents ?? 0)} + GST on your first payment</p>}
-                <form action={checkoutAction} className="mt-2 grid gap-2">
-                  <input type="hidden" name="plan" value={p.key} />
-                  <div>
-                    <label htmlFor={`code-${p.key}`} className="label">Promotion code (optional)</label>
-                    <input id={`code-${p.key}`} name="promotion_code" maxLength={30} autoComplete="off" autoCapitalize="characters" className="field" />
-                  </div>
-                  {(["monthly", "annual"] as const).map((interval) => (
-                    <SubmitButton key={interval} name="interval" value={interval} pendingText="Opening secure checkout…" className={`btn w-full ${act.plan_key === p.key && act.interval === interval ? "btn-primary" : "btn-secondary"}`}>
-                      {act.state === "payment_required" || act.state === "processing" ? "Complete payment: " : ""}{interval === "monthly" ? `${dollars(p.monthly_cents)} a month` : `${dollars(p.annual_cents)} a year`}
-                    </SubmitButton>
-                  ))}
-                </form>
-              </li>
-            ))}
-          </ul>
-          <p className="mt-2 text-sm text-slate-600">Prices are per facility and exclude GST. {setupFeeNote ?? ""} You can cancel at any time and your records are kept.</p>
-        </div>
+      {!checkoutAllowed && (
+        <ul className="mt-3 space-y-1 text-sm text-slate-700">
+          {act.facilities.map((facility) => <li key={facility.id}>{facility.name}: {facility.plan_name}, {facility.active_assets} of {facility.asset_limit ?? "unlimited"} active items</li>)}
+        </ul>
       )}
-      {mode !== "enquiry" && act.has_payment_account && (
-        <form action={portalAction} className="mt-4"><SubmitButton pendingText="Opening…" className="btn btn-secondary">Manage payment details and invoices</SubmitButton></form>
+      {checkoutAllowed && mode === "enquiry" && <p className="mt-3 text-slate-700">Online payment is unavailable. <a className="underline" href={`mailto:${SUPPORT_EMAIL}`}>Contact AssetTap</a> to arrange your plan.</p>}
+      {checkoutAllowed && mode !== "enquiry" && !plans.length && <Alert tone="warning" className="mt-4">We couldn’t load the plans you can pay for. Refresh the page or <a className="underline" href={`mailto:${SUPPORT_EMAIL}`}>contact AssetTap</a>.</Alert>}
+      {plans.length > 0 && (
+        <>
+          {mode === "test" && <Alert tone="info" className="mt-4">Test checkout. Use a Stripe test card. No real payment is taken.</Alert>}
+          <CheckoutReview plans={plans} currentPlan={act.plan_key} currentInterval={act.interval} facilities={Math.max(1, act.facilities.length)} />
+        </>
       )}
+      {mode !== "enquiry" && act.has_payment_account && act.state !== "suspended" && (
+        <form action={portalAction} className="mt-4">
+          <SubmitButton pendingText="Opening Stripe…" className={`btn ${paymentProblem ? "btn-primary" : "btn-secondary"}`}>
+            {paymentProblem ? "Update payment details" : "Manage payment details and invoices"}
+          </SubmitButton>
+        </form>
+      )}
+      {(act.state === "suspended" || (paymentProblem && (mode === "enquiry" || !act.has_payment_account))) &&
+        <a className="btn btn-secondary mt-4" href={`mailto:${SUPPORT_EMAIL}`}>Contact AssetTap support</a>}
     </Card>
   );
 }

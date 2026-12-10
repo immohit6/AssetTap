@@ -7,7 +7,7 @@ export interface ShiftTimes {
 type ShiftField = keyof ShiftTimes;
 type RowProblems = Partial<Record<ShiftField, string>>;
 
-export const SHIFT_SLOTS = 4; // saveRulesAction reads the four indexed form rows.
+export const SHIFT_SLOTS = 6; // saveRulesAction reads the six indexed form rows.
 export const MINUTES_PER_DAY = 1440;
 export const HANDOVER_LIMIT_MINUTES = 120;
 

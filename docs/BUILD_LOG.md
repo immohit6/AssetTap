@@ -184,3 +184,9 @@ Stripe test-mode subscriptions with server-side plan limits, custody transfers, 
 - Made the workspace sidebar group labels larger and extra bold, including Today, Equipment and People in the manager area.
 - Added ink-blue backgrounds with bold white text to workspace navigation group headings on desktop and mobile.
 - Updated public hover, focus and selected states, buttons and icons to use blues. Replaced the green background in the For managers equipment photo with blue-grey and kept all equipment visible in the crop.
+
+## Checkout, plan changes and staff passkeys (10 Dec 2026)
+
+- Added a checkout order summary and secure Stripe hand-off for owners, including billing period, setup fee and renewal. Plan upgrades display Stripe’s amount due today and hold confirmation if the quote is unavailable.
+- Added inline plan hints, limits, team requests and restricted-account payment guidance. Preserved the selected Live board status, enabled six shift rows and improved shift selector contrast.
+- Built phone passkey sign-in, setup, removal and recovery with Employee ID and PIN available. Added manager counts and switch-off confirmation. Recorded signing limits and device tests in the team handoff.

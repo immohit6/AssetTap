@@ -9,6 +9,8 @@ import { errorMessage, isApiCode } from "@/lib/billing/api";
 import { loadOwner } from "@/lib/billing/checkout";
 import { loadCatalogue } from "@/lib/billing/catalogue";
 import { currentBillingMode } from "@/lib/billing/pricing";
+import { currentUpgradeOptions, listUpgradeRequests } from "@/lib/billing/upgrade";
+import { formatInTimeZone } from "@/lib/time";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Plan and billing" };
@@ -22,20 +24,25 @@ const ROWS: { key: keyof BillingSummary["usage"]; label: string }[] = [
 
 export default async function BillingPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const q = await searchParams;
-  const { supabase, orgId, can } = await getManagerContext();
+  const { supabase, orgId, can, facility } = await getManagerContext();
   if (!can("manage_billing")) notFound();
   const who = await loadOwner(supabase);
   const mode = await currentBillingMode();
   const catalogue = mode === "enquiry" ? null : await loadCatalogue();
   const problem = isApiCode(q.problem) ? errorMessage(q.problem) : null;
-  const [{ data }, historyRes] = await Promise.all([
+  const [{ data }, historyRes, upgrade, requests] = await Promise.all([
     supabase.rpc("get_billing_summary", { p_org: orgId }),
     supabase.rpc("org_plan_changes", { p_org: orgId }),
+    currentUpgradeOptions(),
+    listUpgradeRequests(supabase, orgId),
   ]);
   const history = (historyRes.data ?? []) as { id: string; old_plan: string; new_plan: string; new_interval: string | null; direction: string; effective_at: string; source: string; reason: string | null; paused: number; reactivated: number }[];
   const s = data as BillingSummary | null;
   if (!s) return <Alert tone="danger">Could not load billing details. Please try again.</Alert>;
   const words = STATUS_WORDS[s.status];
+  const upgradeFeatureNames = new Map(upgrade?.locked_features.map((feature) => [feature.key, feature.name]));
+  const nextFeatures = upgrade?.next_plan && !upgrade.restricted
+    ? upgrade.locked_features.filter((feature) => feature.unlocked_by.plan === upgrade.next_plan?.plan) : [];
   const date = (v: string | null) => (v ? new Date(v).toLocaleDateString("en-AU", { day: "numeric", month: "long", year: "numeric" }) : null);
   return (
     <>
@@ -75,14 +82,14 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
           })}
         </ul>
       </Card>
-      <Card title="Changing your plan" className="mt-6">
+      {!upgrade?.restricted && <Card title="Changing your plan" className="mt-6">
         <p className="text-slate-700">{mode === "enquiry" ? "Online plan changes are not switched on yet; contact AssetTap support. You can still compare plans." : "Compare plans and see exactly what changes before you confirm. Payment details and cancelling are in the billing portal."}</p>
         <p className="mt-2 text-slate-700">Moving to a smaller plan never deletes anything. Items above the new allowance are paused (you choose which stay active); paused items can still be returned, and an upgrade switches them back on with the same labels.</p>
         <div className="mt-3 flex flex-wrap gap-3">
           <Link className="btn btn-primary" href="/manage/billing/change">Compare and change plan</Link>
           <Link className="btn btn-secondary" href="/manage/plan-items">Active and paused items</Link>
         </div>
-      </Card>
+      </Card>}
       <Card title="Plan change history" className="mt-6">
         {history.length === 0 ? <p className="text-slate-700">No plan changes yet.</p> : (
           <ul className="divide-y divide-slate-200">
@@ -90,6 +97,25 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
               <li key={h.id} className="py-2">
                 <p className="font-medium">{h.old_plan} to {h.new_plan}{h.new_interval ? ` (${h.new_interval})` : ""} <Badge tone={h.direction === "downgrade" ? "warning" : "success"}>{h.direction}</Badge></p>
                 <p className="text-sm text-slate-700">{date(h.effective_at)}{h.source === "provider" ? ", changed in the billing portal" : h.source === "operator" ? ", changed by AssetTap" : ""}{h.paused ? `, ${h.paused} paused` : ""}{h.reactivated ? `, ${h.reactivated} switched back on` : ""}{h.reason ? `. Reason: ${h.reason}` : ""}</p>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
+      {nextFeatures.length > 0 && (
+        <Card title={`What you would get on ${upgrade?.next_plan?.name}`} className="mt-6">
+          <ul className="grid gap-3 sm:grid-cols-2">
+            {nextFeatures.map((feature) => <li key={feature.key}><strong>{feature.name}</strong><p className="text-sm text-slate-700">{feature.description}</p></li>)}
+          </ul>
+        </Card>
+      )}
+      <Card title="Requests from your team" className="mt-6">
+        {requests.length === 0 ? <p className="text-slate-700">No requests.</p> : (
+          <ul className="divide-y divide-slate-200">
+            {requests.map((request) => (
+              <li key={request.id} className="wrap-anywhere py-2">
+                <p className="font-semibold">{request.kind === "limit" ? "A higher item limit" : request.feature && upgradeFeatureNames.get(request.feature) || "Extra plan access"}</p>
+                <p className="text-sm text-slate-700">{request.requested_by || "Team member"} · {request.facility} · {formatInTimeZone(request.created_at, facility.timezone)}</p>
               </li>
             ))}
           </ul>

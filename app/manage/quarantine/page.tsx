@@ -43,7 +43,7 @@ export default async function QuarantinePage({ searchParams }: { searchParams: P
       {sp.error && <Alert tone="danger">{sp.error}</Alert>}
       {(holdsRes.error || assetsRes.error) && <Alert tone="danger">The quarantine list could not be loaded. Please refresh.</Alert>}
 
-      {canEdit && !hasQuarantine && <UpgradeNotice feature="Quarantine" what="Quarantine locks an item out of use until a manager approves its return. Items already in quarantine can still be approved back into service." canUpgrade={can("manage_billing")} />}
+      {canEdit && !hasQuarantine && <UpgradeNotice featureKey="quarantine" returnTo="/manage/quarantine" flash={sp} feature="Quarantine" what="Quarantine locks an item out of use until a manager approves its return. Items already in quarantine can still be approved back into service." canUpgrade={can("manage_billing")} />}
       {canEdit && hasQuarantine && (
         <Card>
           <h2 className="text-lg font-semibold">Quarantine an item</h2>

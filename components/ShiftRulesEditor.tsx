@@ -97,7 +97,7 @@ export function ShiftRulesEditor({ saved, canEdit, timezone }: { saved: Rules; c
       </header>
       <form action={saveRulesAction} noValidate onSubmit={checkBeforeSave} className="space-y-6 p-4 sm:p-6">
         {!canEdit && <Alert tone="info">Your role can see these rules.</Alert>}
-        {canEdit && tooMany && <Alert tone="warning" title="This schedule has more than four saved shifts">
+        {canEdit && tooMany && <Alert tone="warning" title="This schedule has more than six saved shifts">
           Review your saved times below. Contact support to edit these rules while preserving every shift.
         </Alert>}
         {canEdit && !tooMany && incompatibleTimes && <Alert tone="warning" title="A saved time needs support">

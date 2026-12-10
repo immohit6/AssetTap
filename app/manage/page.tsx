@@ -147,7 +147,7 @@ export default async function Board({ searchParams }: { searchParams: Promise<{ 
                 action={<LinkButton href="/manage">Show all equipment</LinkButton>}
               />
             ) : (
-              <EquipmentTable rows={shown} canManage={can("manage_assets")} />
+              <EquipmentTable rows={shown} canManage={can("manage_assets")} returnTo={filter ? `/manage?status=${filter}` : "/manage"} />
             )}
           </section>
         </>
@@ -156,7 +156,7 @@ export default async function Board({ searchParams }: { searchParams: Promise<{ 
   );
 }
 
-function EquipmentTable({ rows, canManage }: { rows: Row[]; canManage: boolean }) {
+function EquipmentTable({ rows, canManage, returnTo }: { rows: Row[]; canManage: boolean; returnTo: string }) {
   return (
     <div className="xl:rounded-xl xl:border xl:border-slate-200 xl:bg-white xl:shadow-sm">
       <table role="table" className="block w-full text-left xl:table">
@@ -198,10 +198,10 @@ function EquipmentTable({ rows, canManage }: { rows: Row[]; canManage: boolean }
               {canManage && (
                 <td role="cell" className="col-span-2 max-xl:empty:hidden xl:px-3 xl:py-3 xl:text-right">
                   {r.status === "checked_out" && (
-                    <RowAction assetId={r.id} action="force_return" label="Mark returned" pendingText="Returning…" />
+                    <RowAction assetId={r.id} action="force_return" label="Mark returned" pendingText="Returning…" returnTo={returnTo} />
                   )}
                   {r.status === "faulty" && (
-                    <RowAction assetId={r.id} action="resolve_fault" label="Fault resolved" pendingText="Saving…" />
+                    <RowAction assetId={r.id} action="resolve_fault" label="Fault resolved" pendingText="Saving…" returnTo={returnTo} />
                   )}
                 </td>
               )}
@@ -213,14 +213,14 @@ function EquipmentTable({ rows, canManage }: { rows: Row[]; canManage: boolean }
   );
 }
 
-function RowAction({ assetId, action, label, pendingText }: {
-  assetId: string; action: "force_return" | "resolve_fault"; label: string; pendingText: string;
+function RowAction({ assetId, action, label, pendingText, returnTo }: {
+  assetId: string; action: "force_return" | "resolve_fault"; label: string; pendingText: string; returnTo: string;
 }) {
   return (
     <form action={manageAssetAction}>
       <input type="hidden" name="assetId" value={assetId} />
       <input type="hidden" name="action" value={action} />
-      <input type="hidden" name="returnTo" value="/manage" />
+      <input type="hidden" name="returnTo" value={returnTo} />
       <SubmitButton className="btn btn-secondary w-full text-sm! xl:w-auto" pendingText={pendingText}>
         {label}
       </SubmitButton>

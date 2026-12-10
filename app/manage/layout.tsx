@@ -5,15 +5,35 @@ import { BrandWordmark } from "@/components/BrandWordmark";
 import { JobNotifier } from "@/components/JobNotifier";
 import { NotificationBell } from "@/components/NotificationBell";
 import { ManageNav } from "@/components/ManageNav";
+import { WorkspacePlan } from "@/components/WorkspacePlan";
+import { currentUpgradeOptions } from "@/lib/billing/upgrade";
 import { buildNav } from "@/lib/manage-nav";
 import { logoutAction } from "../auth-actions";
 import { switchFacilityAction } from "./actions";
 
 export const dynamic = "force-dynamic";
 
+const LOCKED_LINKS: Record<string, { href: string; label: string }> = {
+  recurring_tasks: { href: "/manage/tasks", label: "Tasks" },
+  quarantine: { href: "/manage/quarantine", label: "Quarantine" },
+  service_calibration: { href: "/manage/maintenance", label: "Inspections" },
+  operations_report: { href: "/manage/reports/operations", label: "Operations report" },
+  all_facilities_report: { href: "/manage/reports/all-facilities", label: "All facilities report" },
+};
+
 export default async function ManageLayout({ children }: { children: React.ReactNode }) {
   const { facility, facilities, can } = await getJobsContext();
   const groups = buildNav({ can, facilityCount: facilities.length });
+  const upgrade = can("view") ? await currentUpgradeOptions() : null;
+  const planTags: Record<string, string> = {};
+  if (upgrade && !upgrade.restricted) {
+    for (const { key, unlocked_by } of upgrade.locked_features) {
+      const link = LOCKED_LINKS[key];
+      if (!link) continue;
+      planTags[link.href] = unlocked_by.name;
+      if (link.href.startsWith("/manage/reports/")) groups.find(({ id }) => id === "records")?.items.push(link);
+    }
+  }
   return (
     <div className="min-h-screen">
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-10 focus:rounded focus:bg-white focus:p-2">Skip to content</a>
@@ -40,10 +60,10 @@ export default async function ManageLayout({ children }: { children: React.React
       </header>
       {/* Streams in on its own so a slow lookup never holds up the page */}
       <Suspense fallback={null}><PinLockBanner /></Suspense>
-      <Suspense fallback={null}><GrowthBanner /></Suspense>
+      {!upgrade?.restricted && <Suspense fallback={null}><GrowthBanner /></Suspense>}
       <Suspense fallback={null}><MfaReminder /></Suspense>
       {(can("work_jobs") || can("manage_jobs")) && <JobNotifier />}
-      <ManageNav groups={groups}>{children}</ManageNav>
+      <ManageNav groups={groups} planSummary={upgrade && <WorkspacePlan options={upgrade} />} planTags={planTags}>{children}</ManageNav>
     </div>
   );
 }

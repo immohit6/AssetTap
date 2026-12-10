@@ -39,6 +39,14 @@ One list so nothing is missed. Details for each item are in the section named in
 
 **After each batch:** write "ready for audit" here with the pages you touched. Backend re-runs the signed-in audit (36 manager pages, plus the role and platform checks) on staging and records the result in `docs/ROUTE_AUDIT.md`.
 
+## Design update · checkout, upgrades and staff passkeys
+
+- **Ready for audit after staging deploy:** `/account/payment`, `/manage/billing`, `/manage/billing/change`, the manager navigation and the five plan-locked screens. Checkout uses the published prices and the existing Stripe action, shows the plan, setup fee and renewal, and marks amounts as excluding GST. For a legacy setup price with no catalogue amount, the fee is shown in Stripe and the app labels its subtotal as the subscription before setup. GST-inclusive pricing and legal acceptance wording remain with the owner’s compliance approvals. Request a staging owner, facility manager and viewer on a fictional Essential facility for the signed-in audit.
+- **Ready for audit after staging deploy:** `/manage`, `/manage/handover`, `/manage/settings` and `/manage/audit`. The Live board keeps its equipment-status filter after row actions. The Assets list currently links to item details and has no comparable row mutation. Shift settings accept six rows, shift selector text uses its full contrast, and the Admin log links to staff History.
+- **Staff passkey screens implemented:** `/a/[token]` and `/manage/staff`. Local Chromium at 390 px with a virtual ES256 phone verified enrolment, sign-in, cancellation, PIN fallback, expiry, draft recovery with the same passkey, collect, return, manager revocation and the Admin log entry. Physical iPhone and Android checks are pending. See the three backend requests under the staff passkey contract. Use [the device checklist](DEVICE_TEST_CHECKLIST.md) and [manager usability script](USABILITY_TEST_SCRIPT.md).
+- The favicon and Apple touch icon use the AssetTap mark. The public site keeps the owner’s more recent ink-and-slate direction. The homepage’s main call to action remains “Try a sample shift”. Pricing keeps Claude’s server-rendered catalogue.
+- Eight plain-text [email layouts](email-templates/) are drafted for the backend wire-up. Sending awaits the provider decision.
+
 ## Backend to Design (needs a design fix)
 
 | Status | Page | Problem | Found by |
@@ -46,8 +54,8 @@ One list so nothing is missed. Details for each item are in the section named in
 | Verified 9 Dec 2026 | `/manage` (Live board) | Equipment rows now stack on narrow screens. Chromium verified no overflow at 390 px using fictional data. | Signed-in audit, 8 Dec 2026 |
 | Verified 9 Dec 2026 | `/manage/assets` | Stacked mobile rows and wrapping search controls. | Signed-in audit, 8 Dec 2026 |
 | Verified 9 Dec 2026 | `/manage/history` | Stacked mobile history rows and wrapping date and item filters. | Signed-in audit, 8 Dec 2026 |
-| Open | `/manage/handover` | Colour contrast: shift link secondary text #cfe4e2 on #0f766e is 4.13:1, needs 4.5:1 (selector `a[href="/manage/handover?shift=AM"] > .ml-1.opacity-80`). Found by the role audit, 9 Dec 2026. | `docs/ROUTE_AUDIT.md` |
-| Open | `/manage/audit` (Admin log) | Owner read the "By" column as the person who did a staff hand-over. The Admin log lists only what signed-in managers did (add staff, PIN codes, tablets, allocation, quarantine). Staff hand-overs, collects and returns are in History, under the employee's own name. Add one plain line under the title, for example: \"Equipment collected, returned or handed over by staff is in History\" with a link to `/manage/history`. | Owner screenshot, 10 Dec 2026 |
+| Implemented · staging recheck | `/manage/handover` | Colour contrast: shift link secondary text #cfe4e2 on #0f766e is 4.13:1, needs 4.5:1 (selector `a[href="/manage/handover?shift=AM"] > .ml-1.opacity-80`). Found by the role audit, 9 Dec 2026. | `docs/ROUTE_AUDIT.md` |
+| Implemented · staging recheck | `/manage/audit` (Admin log) | Owner read the "By" column as the person who did a staff hand-over. The Admin log lists only what signed-in managers did (add staff, PIN codes, tablets, allocation, quarantine). Staff hand-overs, collects and returns are in History, under the employee's own name. Add one plain line under the title, for example: \"Equipment collected, returned or handed over by staff is in History\" with a link to `/manage/history`. | Owner screenshot, 10 Dec 2026 |
 
 ## Backend to Design: new interface contracts (8 Dec 2026 onward)
 
@@ -63,10 +71,10 @@ One list so nothing is missed. Details for each item are in the section named in
 
 | Status | Need | Why |
 | --- | --- | --- |
-| Backend ready · design to build screens | Staff passkeys on personal phones | Backend built and tested (decision D-088, contract below). It is switched off until `STAFF_PASSKEYS_ENABLED=1`, so nothing shows in production. Design: build the screens from the contract in "Staff passkeys: frontend contract" at the end of this file. Employee ID and PIN stay the fallback and shared tablets are unchanged. |
-| Done by Claude, design to finish | Revised shift contract | The new early-collection and out-of-shift controls are wired to your action. The settings action still accepts four indexed shifts while the database supports six. Please align capacity and confirm the contract for explicit double-shift pairings. Staff see the server choices and confirmed deadline. |
+| Frontend implemented · phone check and signing contract follow-up | Staff passkeys on personal phones | Local browser and database tests are recorded above. The staging owner can test the Employee ID and PIN fallback and the passkey flow on a real phone. See the frontend requests for the Chromium signing limit, draft identity and inactive-staff counts. |
+| Six rows implemented · staging recheck | Revised shift contract | The form sends up to six indexed rows and keeps the early-collection and out-of-shift controls. Explicit double-shift pairings still need contract confirmation. |
 | Open · Claude | Published catalogue and checkout reconciliation | Public pricing uses the returned order, published amounts, fees, limits and billing mode. Please verify that the catalogue and Stripe resolve the same published version for both intervals, including zero setup fees versus the legacy shared-fee fallback. Confirm the approved GST treatment for the catalogue response and invoices. |
-| Done by Claude, design to finish | Keep Live board filter after row actions | The asset action accepts a bare return path. Preserve an allowlisted status on its redirect so completing a row action can return to the filtered list. |
+| Implemented · staging recheck | Keep Live board filter after row actions | Mark returned and Fault resolved include the selected equipment-status filter in the return path. |
 | Done by Claude (audit); Stripe part still blocked on owner | Signed-in staging and business-rule review | Run the existing manager audit with a throwaway staging account and verify owner plan publication, public catalogue, signup, checkout and original customer pricing in test mode. Confirm staff and tablet due times across overnight shifts. Review the frontend batch against permissions, MFA and data integrity. |
 
 ## Notes
@@ -155,7 +163,11 @@ Decision record: `docs/DECISION_LOG.md` D-088. Everything below is for the label
 
 Inspections and task claims still ask for the PIN. Shared tablets and kiosks keep their existing sign-in. Badge sign-in is unchanged and cannot be used to add a passkey.
 
+### Frontend requests
 
+- Align registration algorithms with the sign-in signature limit. Chromium’s default virtual phone accepted the server’s advertised ML-DSA option and added a passkey, then returned a 3,227-character signature. `authenticationResponseSchema` rejects signatures over 2,048 characters, so that passkey could not sign in. The browser checks could proceed using a virtual phone restricted to ES256. Please align the advertised algorithms and verifier limits, and confirm what to do with a passkey already created using a longer signature.
+- Return an opaque staff identity for successful label lookups through both PIN and passkey sign-in. The screen can restore private fault notes and handover recipients after the same passkey is verified again. It safely clears those fields when switching to PIN or another passkey because the current contract only supplies a display name. The item and workflow remain open and the screen checks the latest equipment state before showing any action.
+- Include deactivated staff in the passkey count summary and distinguish a failed summary lookup from a valid empty result. The manager screen currently shows “Count unavailable” when no summary row is returned, with the existing switch-off action still available for the person.
 
 ## Australian online-selling compliance: requests for Codex (10 Dec 2026)
 
@@ -178,9 +190,9 @@ Reported by the owner on the staging site. Backend has verified checkout, the we
 
 | # | Item | Detail | Status |
 | --- | --- | --- | --- |
-| 1 | **Checkout page needs a touch-up** | `/account/payment` (new customers, before first payment) and the billing page `/manage/billing`. Show the plan, the price **including and excluding GST** once decided (L-03), the one-off setup fee, the billing period, "renews until cancelled", and a clear Pay button before the hand-over to Stripe. Keep the existing server action `checkoutAction`; do not change what it posts (`plan`, `interval`, `promotion_code`) | Design to build |
-| 2 | **Home page "Get started" button (white on green)** | Colour and contrast CSS fix. The text must meet 4.5:1 against the green, with a visible focus ring | Design to build |
-| 3 | **No favicon on the browser tab** | The app has no `app/icon.*`, `app/favicon.ico`, `app/apple-icon.*` or `public/favicon*`. Add them (Next.js picks up `app/icon.png` / `app/favicon.ico` automatically), plus an Apple touch icon | Design to build |
+| 1 | **Checkout page needs a touch-up** | `/account/payment` (new customers, before first payment) and the billing page `/manage/billing`. Show the plan, the price **including and excluding GST** once decided (L-03), the one-off setup fee, the billing period, "renews until cancelled", and a clear Pay button before the hand-over to Stripe. Keep the existing server action `checkoutAction`; do not change what it posts (`plan`, `interval`, `promotion_code`) | Implemented · staging recheck |
+| 2 | **Home page "Get started" button (white on green)** | Colour and contrast CSS fix. The text must meet 4.5:1 against the green, with a visible focus ring | Covered by the ink-and-slate homepage action |
+| 3 | **No favicon on the browser tab** | The app has no `app/icon.*`, `app/favicon.ico`, `app/apple-icon.*` or `public/favicon*`. Add them (Next.js picks up `app/icon.png` / `app/favicon.ico` automatically), plus an Apple touch icon | Implemented |
 
 Item the owner raised about plans ("Essential can use any plan"): backend could not reproduce it. A facility on Essential is limited to Essential's features and 10 items; a plan change in the app is charged through Stripe; no manager action can assign a higher plan. Waiting on the owner for the exact screen and account. If the cause is menu links showing for features a plan does not include, that is a presentation issue for Codex.
 

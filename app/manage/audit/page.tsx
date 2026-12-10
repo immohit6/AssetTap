@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { AUDIT_LABEL, parseAuditFilters, queryAudit } from "@/lib/audit";
 import { getManagerContext } from "@/lib/auth";
 import { formatInTimeZone } from "@/lib/time";
@@ -14,7 +15,8 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
   return (
     <>
       <h1 className="mb-1 text-2xl font-bold">Admin log</h1>
-      <p className="mb-4 text-slate-700">Who changed staff, PINs and tablets, and when. This record can&apos;t be edited or deleted. PINs are never shown. Times are in {facility.timezone}.</p>
+      <p className="mb-2 text-slate-700">Who changed staff, PINs and tablets, and when. This record can&apos;t be edited or deleted. PINs are never shown. Times are in {facility.timezone}.</p>
+      <p className="mb-4 text-slate-700">Staff collections, returns and handovers are in <Link href="/manage/history" className="font-semibold underline">History</Link>.</p>
       <form method="get" className="card mb-4 flex flex-wrap items-end gap-3">
         <div><label htmlFor="f-action" className="label">What</label>
           <select id="f-action" name="action" defaultValue={filters.action ?? ""} className="field"><option value="">Everything</option>{Object.entries(AUDIT_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></div>
