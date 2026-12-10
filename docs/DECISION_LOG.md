@@ -474,3 +474,10 @@ Reversal path: set `STAFF_PASSKEYS_ENABLED` empty. Every passkey screen and acti
 **Mapping.** starter = Essential, professional = Standard, business = Plus.
 
 **Verified.** Unit tests cover the new names, the old-name fallback, new-name precedence, empty values, price-to-plan lookup from either name, and checkout switching on with all new, all old or a mix. No database change.
+
+
+## D-090 (10 Dec 2026): the pricing page is built with its prices, refreshed every ten seconds
+
+**Decision.** The pricing page builds the public plan catalogue on the server and sends it with the page (`revalidate = 10`), instead of showing "Loading" and waiting for the browser to call `/api/plans`. `/api/plans` keeps its contract and its `s-maxage=10`. The browser still re-checks after load, so the "published price visible within about ten seconds" rule from D-087 holds. If the server cannot read the catalogue the page falls back to the old browser load.
+
+**Measured.** From the sandbox the page itself answered in 0.2 to 0.7 s, and a cold `/api/plans` took 1.5 s against 0.15 s warm. These are single measurements from outside Australia, not a load test. The change removes the second round trip from the first view; a real before-and-after from an Australian device is still worth doing.

@@ -146,3 +146,16 @@ Reported by the owner on the staging site. Backend has verified checkout, the we
 | 3 | **No favicon on the browser tab** | The app has no `app/icon.*`, `app/favicon.ico`, `app/apple-icon.*` or `public/favicon*`. Add them (Next.js picks up `app/icon.png` / `app/favicon.ico` automatically), plus an Apple touch icon | Design to build |
 
 Item the owner raised about plans ("Essential can use any plan"): backend could not reproduce it. A facility on Essential is limited to Essential's features and 10 items; a plan change in the app is charged through Stripe; no manager action can assign a higher plan. Waiting on the owner for the exact screen and account. If the cause is menu links showing for features a plan does not include, that is a presentation issue for Codex.
+
+
+## Pricing page now arrives with the prices in it (10 Dec 2026), backend to Codex, FYI
+
+**Why.** The owner saw prices load slowly. The page was an empty shell: the browser had to load the script, then call `/api/plans`, and only then draw the plans. A cold call took about 1.5 s (about nine database lookups).
+
+**What changed (data plumbing only; no markup or styling touched).**
+- `lib/billing/public-catalogue-server.ts` builds the catalogue once. `GET /api/plans` and the pricing page both use it, so the contract in `docs/CATALOGUE_CONTRACT.md` is unchanged.
+- `app/(marketing)/pricing/page.tsx` builds the plans on the server (`revalidate = 10`) and passes them to `PlanComparison` as `initialCatalogue`. If the server cannot read the catalogue it passes `null` and the browser loads the plans exactly as before.
+- `PlanComparison.tsx`: starts from `initialCatalogue` (no "Loading current subscription plans" flash), still checks `/api/plans` quietly after load so a newly published price reaches visitors within about ten seconds, and a failed quiet check never replaces plans already on screen.
+- `e2e/public-pricing.spec.ts`: the unavailable-plans test now asserts that a failed browser refresh leaves the server-built plans in place. The "plans unavailable" message still shows when the page had no plans to start with (covered by the new unit test `tests/unit/pricing-first-paint.test.tsx`).
+
+**Codex:** if you redesign `PlanComparison`, keep the `initialCatalogue` prop and the initial state; do not go back to loading on mount.

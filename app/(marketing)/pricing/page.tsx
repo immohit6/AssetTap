@@ -1,6 +1,8 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { getSiteSettings } from "@/lib/site-settings";
+import { buildPublicCataloguePayload } from "@/lib/billing/public-catalogue-server";
+import { parsePublicCatalogue } from "@/lib/billing/public-catalogue";
 import PlanComparison from "./PlanComparison";
 import styles from "./pricing.module.css";
 
@@ -8,6 +10,10 @@ export const metadata: Metadata = {
   title: "Pricing",
   description: "Compare AssetTap plans for tracking shared equipment in Australian hospitals and aged care.",
 };
+
+// The plans are built on the server and arrive in the page, so prices show straight away. The page is rebuilt at most every 10 seconds,
+// and the browser also checks quietly after it loads, so a newly published price still reaches visitors within about ten seconds.
+export const revalidate = 10;
 
 const faqs = [
   ["What happens if we reach our equipment limit?", "You can keep using the equipment you’ve already added. To add more, move to a plan with a higher limit or retire an item you no longer use."],
@@ -19,7 +25,9 @@ const faqs = [
 ] as const;
 
 export default async function Page() {
-  const { contactEmail } = await getSiteSettings();
+  const [{ contactEmail }, payload] = await Promise.all([getSiteSettings(), buildPublicCataloguePayload().catch(() => null)]);
+  // Same validation the browser applies to /api/plans. If it fails, the page falls back to loading the plans in the browser as before.
+  const initialCatalogue = payload ? parsePublicCatalogue(JSON.parse(JSON.stringify(payload))) : null;
   return (
     <section className="pricing landing-detail" aria-labelledby="pricing-title">
       <div className="wrap">
@@ -28,7 +36,7 @@ export default async function Page() {
         <p className="section-intro">
           Compare plans for hospitals and aged care, sized around the shared equipment your team uses.
         </p>
-        <PlanComparison contactEmail={contactEmail} />
+        <PlanComparison contactEmail={contactEmail} initialCatalogue={initialCatalogue} />
         <div className="route-actions">
           <Link className="text-link" href="/contact#multi-site">Request a multi-site quote</Link>
         </div>

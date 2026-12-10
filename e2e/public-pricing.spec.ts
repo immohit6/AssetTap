@@ -56,9 +56,10 @@ test("enquiry mode presents enquiries and unavailable plans have a single fallba
   await page.goto("/pricing");
   await expect(page.getByRole("link", { name: "Enquire about Sample Plus" })).toHaveAttribute("href", /^mailto:/);
   await expect(page.getByRole("link", { name: /^Choose/ })).toHaveCount(0);
+  // The page arrives with the plans already in it (built on the server), so a failed quiet refresh in the browser must not blank them.
   await page.route("**/api/plans", route => route.fulfill({ status: 503, json: { ok: false } }));
   await page.reload();
-  await expect(page.getByRole("heading", { name: "Plans temporarily unavailable" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Enquire about AssetTap" })).toHaveCount(1);
-  await expect(page.getByRole("article")).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Plans temporarily unavailable" })).toHaveCount(0);
+  await expect(page.getByRole("article").first()).toBeVisible();
+  await expect(page.getByText("Loading current subscription plans…")).toHaveCount(0);
 });

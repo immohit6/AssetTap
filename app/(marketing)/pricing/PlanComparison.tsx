@@ -11,11 +11,11 @@ const format = new Intl.NumberFormat("en-AU", { style: "currency", currency: "AU
 const money = (cents: number) => format.format(cents / 100);
 const formatCount = (count: number) => count.toLocaleString("en-AU");
 
-export default function PlanComparison({ contactEmail }: { contactEmail: string }) {
+export default function PlanComparison({ contactEmail, initialCatalogue = null }: { contactEmail: string; initialCatalogue?: PublicCatalogue | null }) {
   const [interval, setInterval] = useState<Interval>("monthly");
   const [equipmentCount, setEquipmentCount] = useState("");
-  const [catalogue, setCatalogue] = useState<PublicCatalogue | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [catalogue, setCatalogue] = useState<PublicCatalogue | null>(initialCatalogue);
+  const [loading, setLoading] = useState(!initialCatalogue);
 
   useEffect(() => {
     let disposed = false;
@@ -23,7 +23,7 @@ export default function PlanComparison({ contactEmail }: { contactEmail: string 
     const timeout = setTimeout(() => controller.abort(), 8000);
     void requestPublicCatalogue(controller.signal).then(data => {
       if (disposed) return;
-      setCatalogue(data);
+      if (data) setCatalogue(data);   // a failed check never replaces plans the page already has
       setLoading(false);
     }).finally(() => clearTimeout(timeout));
     return () => { disposed = true; clearTimeout(timeout); controller.abort(); };
