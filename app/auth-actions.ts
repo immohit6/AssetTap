@@ -8,6 +8,7 @@ import type { FormState } from "@/lib/form-state";
 import { forgotPasswordSchema, loginSchema, newPasswordSchema, signUpSchema } from "@/lib/validators";
 import { makeIntent, parseIntentParams } from "@/lib/billing/plans";
 import { requestIp, withinLimits } from "@/lib/throttle";
+import { recordLegalAcceptance } from "@/lib/legal";
 
 const TOO_MANY = "Too many attempts. Please wait a few minutes and try again.";
 const isSendRateLimit = (e: { code?: string; status?: number; message?: string }) => e.code === "over_email_send_rate_limit" || e.status === 429 || /rate limit|too soon|security purposes/i.test(e.message ?? "");
@@ -84,6 +85,8 @@ export async function signUpAction(_prev: FormState, formData: FormData): Promis
     logServerError("signup_failed", { code: error.code, message: error.message });
     return { error: /password/i.test(error.message) ? "Choose a stronger password (at least 10 characters, not a common one)." : "We couldn't create that account. Please try again." };
   }
+  // The sign-up box records which versions were in force. Checkout asks again if this could not be recorded, so a failure here never blocks sign-up.
+  if (formData.get("accept_legal") === "1" && data.user?.id) await recordLegalAcceptance(data.user.id, "signup");
   if (data.session) redirect("/onboarding");
   return { message: "Check your email for a confirmation link, then log in to choose your plan and pay." };
 }

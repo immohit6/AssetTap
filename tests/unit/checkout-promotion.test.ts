@@ -7,6 +7,9 @@ let freshState = "payment_required";
 vi.mock("@/lib/env", () => ({ serverEnv: () => env }));
 vi.mock("@/lib/supabase/admin", () => ({ adminClient: () => ({ rpc: (fn: string, ...a: unknown[]) => (fn === "stripe_price_ids" ? Promise.resolve({ data: null, error: null }) : fn === "billing_lock_acquire" ? Promise.resolve({ data: lockFree ? "11111111-0000-4000-8000-000000000001" : null, error: null }) : fn === "billing_lock_release" ? Promise.resolve({ data: null, error: null }) : rpc(fn, ...a)) }) }));
 vi.mock("@/lib/log", () => ({ logServerError: vi.fn() }));
+let legal: { ok: boolean; required: boolean; missing: string[] } = { ok: true, required: false, missing: [] };
+const recordAcceptance = vi.fn(async () => true);
+vi.mock("@/lib/legal", () => ({ legalStatus: async () => legal, recordLegalAcceptance: (...a: unknown[]) => (recordAcceptance as (...x: unknown[]) => Promise<boolean>)(...a) }));
 vi.mock("server-only", () => ({}));
 vi.mock("react", async (orig) => ({ ...(await orig<typeof import("react")>()), cache: <T,>(f: T) => f }));
 
@@ -23,7 +26,7 @@ beforeEach(() => {
   Object.assign(env, { STRIPE_SECRET_KEY: "sk_test_x", STRIPE_WEBHOOK_SECRET: "whsec_x", APP_URL: "https://app.example.test", STRIPE_ALLOW_LIVE: false,
     STRIPE_PRICE_STARTER_MONTHLY: "price_sm", STRIPE_PRICE_STARTER_ANNUAL: "price_sa", STRIPE_PRICE_PROFESSIONAL_MONTHLY: "price_pm", STRIPE_PRICE_PROFESSIONAL_ANNUAL: "price_pa",
     STRIPE_PRICE_BUSINESS_MONTHLY: "price_bm", STRIPE_PRICE_BUSINESS_ANNUAL: "price_ba" });
-  lockFree = true; freshState = "payment_required"; rpc.mockReset(); sent.length = 0;
+  lockFree = true; freshState = "payment_required"; rpc.mockReset(); sent.length = 0; legal = { ok: true, required: false, missing: [] }; recordAcceptance.mockClear(); recordAcceptance.mockResolvedValue(true);
   rpc.mockImplementation(async (fn: string) => (fn === "open_checkout_sessions" ? { data: [], error: null } : fn === "promotion_check" ? { data: { ok: true, promotion_id: PROMO, stripe_promotion_code_id: "promo_abc123", applies_to: "recurring" }, error: null } : { data: null, error: null }));
   vi.stubGlobal("fetch", vi.fn(async (_u: string, init: { body: string }) => { sent.push(Object.fromEntries(new URLSearchParams(init.body))); return { ok: true, status: 200, json: async () => ({ id: "cs_test_1234", url: "https://checkout.stripe.test/c/1" }) }; }));
 });
@@ -74,5 +77,37 @@ describe("checkout with a promotion code", () => {
   it("an approval without Stripe ids is treated as not valid", async () => {
     rpc.mockImplementation(async (fn: string) => (fn === "promotion_check" ? { data: { ok: true, promotion_id: PROMO }, error: null } : { data: [], error: null }));
     expect(await startCheckout(owner, "starter", "monthly", "SOMECODE")).toEqual({ ok: false, code: "code_invalid" });
+  });
+});
+
+// Audit finding 18: the approved legal versions must be accepted, and recorded server-side, before the first payment.
+describe("legal acceptance before payment (audit finding 18)", () => {
+  it("changes nothing while the owner has published no versions", async () => {
+    expect(await startCheckout(owner, "starter", "monthly")).toMatchObject({ ok: true });
+    expect(recordAcceptance).not.toHaveBeenCalled();
+  });
+  it("refuses, and creates no Stripe session, when versions are in force and not accepted", async () => {
+    legal = { ok: true, required: true, missing: ["terms", "privacy"] };
+    expect(await startCheckout(owner, "starter", "monthly")).toEqual({ ok: false, code: "legal_required" });
+    expect(sent).toHaveLength(0);
+    expect(isApiCode("legal_required")).toBe(true);
+  });
+  it("records the acceptance server-side when the box was ticked, then continues", async () => {
+    legal = { ok: true, required: true, missing: ["terms"] };
+    expect(await startCheckout(owner, "starter", "monthly", undefined, true)).toMatchObject({ ok: true });
+    expect(recordAcceptance).toHaveBeenCalledWith("u1", "checkout");
+  });
+  it("refuses if the acceptance could not be recorded, and if the record cannot be read at all", async () => {
+    legal = { ok: true, required: true, missing: ["terms"] };
+    recordAcceptance.mockResolvedValue(false);
+    expect(await startCheckout(owner, "starter", "monthly", undefined, true)).toEqual({ ok: false, code: "legal_required" });
+    legal = { ok: false, required: false, missing: [] };
+    expect(await startCheckout(owner, "starter", "monthly", undefined, true)).toEqual({ ok: false, code: "server_error" });
+    expect(sent).toHaveLength(0);
+  });
+  it("an already-accepted customer is not asked again", async () => {
+    legal = { ok: true, required: true, missing: [] };
+    expect(await startCheckout(owner, "starter", "monthly")).toMatchObject({ ok: true });
+    expect(recordAcceptance).not.toHaveBeenCalled();
   });
 });

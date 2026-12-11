@@ -6,12 +6,12 @@ import { serverEnv } from "@/lib/env";
 export type ApiCode =
   | "unauthenticated" | "forbidden" | "bad_origin" | "bad_request" | "invalid_plan" | "checkout_unavailable"
   | "already_subscribed" | "no_payment_account" | "busy" | "provider_error" | "server_error"
-  | "code_invalid" | "code_expired" | "code_unavailable" | "code_wrong_plan";
+  | "code_invalid" | "code_expired" | "code_unavailable" | "code_wrong_plan" | "legal_required";
 
 const STATUS: Record<ApiCode, number> = {
   unauthenticated: 401, forbidden: 403, bad_origin: 403, bad_request: 400, invalid_plan: 400, checkout_unavailable: 503,
   already_subscribed: 409, no_payment_account: 409, busy: 409, provider_error: 502, server_error: 500,
-  code_invalid: 400, code_expired: 400, code_unavailable: 400, code_wrong_plan: 400,
+  code_invalid: 400, code_expired: 400, code_unavailable: 400, code_wrong_plan: 400, legal_required: 409,
 };
 const MESSAGE: Record<ApiCode, string> = {
   unauthenticated: "Log in to continue.",
@@ -29,6 +29,7 @@ const MESSAGE: Record<ApiCode, string> = {
   code_expired: "That promotion code has expired.",
   code_unavailable: "That promotion code has already been used or has no uses left.",
   code_wrong_plan: "That promotion code does not apply to the plan you chose.",
+  legal_required: "Please accept the Terms of Service and Privacy Policy to continue.",
 };
 export const isApiCode = (v: unknown): v is ApiCode => typeof v === "string" && Object.prototype.hasOwnProperty.call(MESSAGE, v);
 

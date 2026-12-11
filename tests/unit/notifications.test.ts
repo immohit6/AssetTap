@@ -114,7 +114,7 @@ describe("job route authentication", () => {
 
 // Audit finding 22: a lost "sent" report used to abort the pass and re-send the message after the lease; now it carries an idempotency key and does not stop the batch.
 describe("drainOutbox: safe retries", () => {
-  const row = (id: string): QueuedNotification => ({ id, kind: "overdue", recipient_email: `${id}@example.com`, payload: { asset: "Phone 1", facility: "North", due_at: "2027-01-01T01:00:00Z", timezone: "Australia/Melbourne", minutes_overdue: 30 }, attempts: 1 });
+  const row = (id: string): QueuedNotification => ({ id, kind: "overdue_manager", recipient_email: `${id}@example.com`, payload: { asset: "Phone 1", facility: "North", due_at: "2027-01-01T01:00:00Z", timezone: "Australia/Melbourne", minutes_overdue: 30 }, attempts: 1 });
   it("sends each queued notification with its own idempotency key", async () => {
     const seen: (string | undefined)[] = [];
     const outbox: Outbox = { claim: vi.fn().mockResolvedValueOnce([row("a"), row("b")]).mockResolvedValue([]), complete: vi.fn() };

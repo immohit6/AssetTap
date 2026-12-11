@@ -8,6 +8,7 @@ import type { ApiCode } from "@/lib/billing/api";
 import { INTERVALS, SELF_SERVICE_PLANS, type Interval, type PlanKey } from "@/lib/billing/plans";
 import { currentBillingMode, resolvePriceId, resolveSetupPriceId } from "@/lib/billing/pricing";
 import { withBillingLock } from "@/lib/billing/lock";
+import { legalStatus, recordLegalAcceptance } from "@/lib/legal";
 import { createCheckoutSession, createPortalSession, expireCheckoutSession, StripeError } from "@/lib/billing/stripe";
 
 export interface ActivationStatus {
@@ -55,12 +56,17 @@ async function approvePromotion(orgId: string, plan: PlanKey, code: unknown): Pr
   return { ok: true, promotion: { id: r.promotion_id, stripePromotionCodeId: r.stripe_promotion_code_id } };
 }
 
-export async function startCheckout(o: Owner, plan: unknown, interval: unknown, promotionCode?: unknown): Promise<Result<{ url: string }>> {
+export async function startCheckout(o: Owner, plan: unknown, interval: unknown, promotionCode?: unknown, acceptLegal = false): Promise<Result<{ url: string }>> {
   if (!isPlan(plan) || !isInterval(interval)) return { ok: false, code: "invalid_plan" };
   if ((await currentBillingMode()) === "enquiry") return { ok: false, code: "checkout_unavailable" };
   const s = o.status;
   // Paid, approved or suspended organisations change plan in the provider's portal; only never-paid (or ended) ones check out here.
   if (!["payment_required", "processing", "cancelled"].includes(s.state)) return { ok: false, code: "already_subscribed" };
+  // The approved Terms and Privacy Policy versions in force must be accepted before the first payment. Nothing is required until the owner publishes
+  // versions. If the record cannot be read, no payment is taken. The browser only says "accepted"; the server decides which versions that means.
+  const legal = await legalStatus(o.userId);
+  if (!legal.ok) return { ok: false, code: "server_error" };
+  if (legal.required && legal.missing.length > 0 && !(acceptLegal && (await recordLegalAcceptance(o.userId, "checkout")))) return { ok: false, code: "legal_required" };
   const priceId = await resolvePriceId(plan, interval);
   if (!priceId) return { ok: false, code: "checkout_unavailable" };
   // The setup fee is charged once: only while the database says this organisation has never been activated.
