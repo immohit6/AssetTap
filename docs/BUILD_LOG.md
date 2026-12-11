@@ -1,5 +1,7 @@
 > **HISTORICAL log of the pilot build (1 to 2 Dec 2026).** Current status is in `docs/PROGRESS.md`; decisions are in `docs/DECISION_LOG.md`.
 
+> Pricing follow-up (11 Dec 2026). The public comparison highlights the full plan when the published catalogue gives it additional equipment capacity or released features. The proposed Plus name, prices and inclusions are owner catalogue decisions. The frontend uses published names, fees and features directly.
+
 # AssetTap build log (pilot MVP)
 
 Branch: `feat/pilot-mvp`. Repo state at start: only `README.md` and `AGENTS.md` on `main`; `docs/PRODUCT_SPEC.md` was referenced but missing, so it was written from the handover. `AGENTS.md` mentions Stripe test mode; the handover says no Stripe in this scope and wins.
