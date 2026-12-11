@@ -198,3 +198,10 @@ Set these on the site (test-mode ids on staging). They are ids, not secrets. If 
 | `STRIPE_PRICE_PLUS_MONTHLY` / `STRIPE_PRICE_PLUS_ANNUAL` | Plus (internal key `business`) |
 
 The earlier names (`STRIPE_PRICE_STARTER_*`, `_PROFESSIONAL_*`, `_BUSINESS_*`) still work, and the new name wins when both exist. After renaming rows in Vercel, redeploy. See D-089.
+
+
+## Per-environment switches added by the audit remediation
+
+- **`platform_switches.customer_delete`** (database): customer deletion is refused by the database unless this is `true`. It is `true` on staging only. Never enable it on production without the owner's approval. Enable with `update public.platform_switches set enabled = true where key = 'customer_delete'` (run as the database owner) and also set `ALLOW_CUSTOMER_DELETE=1` on the web project.
+- **Legal versions:** after the lawyer approves the text, publish with `select public.legal_publish_version('terms', '<version>', '<effective date>')` and the same for `'privacy'`. Until then checkout does not ask for acceptance. Versions cannot be edited or removed.
+- **Scheduled jobs:** still once a day on the free plan (finding 21). A faster cadence needs Vercel Pro cron, a GitHub Actions schedule or Supabase pg_cron calling `/api/jobs/notifications` with `CRON_SECRET`.

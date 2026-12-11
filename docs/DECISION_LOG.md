@@ -525,3 +525,15 @@ Migration `20270114000100_passkey_followups.sql` (two functions replaced, same s
 
 **Platform-owner action (same day).** Migration `20270116000100_platform_org_delete.sql` adds `platform_org_delete_preview` and `platform_org_delete`: platform owner (`is_platform_admin()`), fresh authenticator code (`_recent_mfa(10)`), then the existing `delete_organisation` (exact name, no live subscription, audit entry). The app action (`app/platform/(console)/organisations/[org]/delete-action.ts`) removes inspection photo files from storage after the rows are gone and is switched on only where `ALLOW_CUSTOMER_DELETE=1` (staging).
 
+
+
+## D-094 (11 Dec 2026): audit remediation
+
+- **Billing locks and binding (findings 5 to 10).** One billing action per organisation at a time (`billing_locks`, 90 s lease, fails closed). Plan-version stamping is part of the webhook transaction. Upgrade amounts are re-quoted and bound to what the customer accepted. Unknown Stripe prices are recorded and ignored, never granted.
+- **Customer deletion (1, 2, 20).** The privileged function itself checks `platform_switches.customer_delete` (OFF by default; enabled on staging only; production stays off until the owner decides). File cleanup and sign-in account retirement (30 days, platform staff excluded) are queued in the same transaction and drained with retry.
+- **Shifts (11, 12).** Approved double-shift pairs are data (`double_shift_pairs`); an invalid choice is refused, never silently replaced.
+- **Photos (13).** A photo must be a complete JPEG with sane dimensions and no metadata blocks.
+- **Headers (15), outage behaviour (16, 17).** Token routes get privacy headers by path wildcard. Emergency switches keep the last value and back off for 5 s. Only the operator console sign-in fails closed when the rate counter is down; customer sign-in, sign-up and reset stay fail-open because Supabase Auth has its own limits and nothing safety-related depends on it.
+- **Legal (18).** Server-side append-only acceptance record, enforced at checkout only once the owner publishes approved versions. The record is keyed to the sign-in account id with no cascade so it survives deletion as evidence.
+- **Messages and retries (19, 22).** Truthful email messages; every queued email carries an idempotency key and a failed report no longer stops the batch.
+- **Not changed:** job frequency (21) needs paid infrastructure (owner decision).

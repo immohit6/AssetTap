@@ -361,3 +361,16 @@ const blockedReason = await deleteBlockedReason(org);
 
 **Also fixed (D-093):** `delete_organisation` / `export_organisation` now cover all customer data. Export wording for the customer-facing page can stay as is.
 
+
+
+## Audit remediation (backend): what Codex needs to do
+
+Backend changes from `docs/INDEPENDENT_FULL_CODEBASE_AUDIT.md`. Contracts only; no layout is dictated.
+
+1. **Change-plan form.** Add a hidden field `accepted_due_cents` holding the "due today" amount the page showed (integer cents). The server re-checks it and answers `plan_quote_changed` if the amount rose. Add copy for `plan_busy` ("another billing action is in progress") and `plan_quote_changed` ("the price changed, please review and confirm again"). The result `?changed=pending` means "received, confirming": show an info notice, never "changed". Claude added minimal copy for these in `app/manage/billing/change/page.tsx` and `app/manage/billing/page.tsx`; restyle freely.
+2. **Terms and Privacy checkbox.** On sign-up and on `/account/payment`, send `accept_legal=1` when ticked. Checkout answers `legal_required` (`/account/payment?problem=legal_required`) until the versions in force are accepted. It only applies once the owner publishes approved versions, so build it behind the final text. The API route accepts `acceptLegal: true`.
+3. **Approved double shifts.** Settings control calling `set_facility_double_shifts(p_facility_id, p_pairs)` with pairs like `[["AM","PM"]]`. New facilities start with AM-PM, PM-Night, Night-AM approved.
+4. **Staff messages.** `shift_unavailable` ("That shift is not running now. Please choose your shift again.") and `double_shift_not_allowed` are now returned instead of a silent fallback; show them and let the person choose again.
+5. **Wording.** A QR label scan is no longer called proof of attendance. Keep it that way in any new copy (`tests/unit/no-attendance-claims.test.ts` fails otherwise).
+6. **Token pages.** Everything under `/a/*` and `/kiosk/*` is sent with no-referrer, no-store and noindex. Do not add external images, links with the token or analytics on those pages.
+7. **Still open from the audit for you:** the Handover page contrast (4.13, needs 4.5), and the Delete customer screen already mounted.
