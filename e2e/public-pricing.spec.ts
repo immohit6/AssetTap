@@ -34,6 +34,12 @@ test("uses the published catalogue order, amounts and selected checkout intent",
   await expect(plus).toContainText("$190.00 one-off setup fee");
   await expect(plus).toContainText("Live equipment board");
   await expect(plus).toContainText("Planned analytics — not yet available");
+  const added = plus.getByRole("heading", { name: "What Sample Plus adds" }).locator("..");
+  await expect(added).toContainText("Compared with Sample Essential");
+  await expect(added).toContainText("Live equipment board");
+  await expect(added).toContainText("up from 30");
+  await expect(added).toContainText("$55.00 more per facility / month");
+  await expect(added).not.toContainText("Planned analytics");
   await expect(page.getByText("Test environment. No real charges.")).toBeVisible();
   await expect(page.getByText("Prices in AUD excluding GST.")).toBeVisible();
 
@@ -44,6 +50,7 @@ test("uses the published catalogue order, amounts and selected checkout intent",
   await page.getByRole("button", { name: "Annual", exact: true }).click();
   await expect(plus).toContainText("$730.00 per facility / year");
   await expect(plus).toContainText("$60.83 per month equivalent");
+  await expect(added).toContainText("$530.00 more per facility / year");
   const choose = plus.getByRole("link", { name: "Choose (test) Sample Plus" });
   await expect(choose).toHaveAttribute("href", "/signup?plan=business&interval=annual");
   await choose.click();

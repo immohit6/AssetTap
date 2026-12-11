@@ -38,6 +38,7 @@ export default async function Page() {
         </p>
         <PlanComparison contactEmail={contactEmail} initialCatalogue={initialCatalogue} />
         <div className="route-actions">
+          <Link className="text-link" href="/#shift-example">Try a sample shift</Link>
           <Link className="text-link" href="/contact#multi-site">Request a multi-site quote</Link>
         </div>
         <section className={styles.faq} aria-labelledby="pricing-faq">

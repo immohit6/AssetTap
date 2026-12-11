@@ -45,6 +45,16 @@ export default function PlanComparison({ contactEmail, initialCatalogue = null }
   const hasCount = equipmentCount !== "";
   const validCount = Number.isSafeInteger(count) && count > 0;
   const smallestFit = findEquipmentPlan(catalogue.plans, count);
+  const fullPlan = catalogue.plans.find(plan => plan.key === "business");
+  const comparisonPlan = catalogue.plans.find(plan => plan.key === "professional")
+    ?? catalogue.plans.find(plan => plan.key === "starter");
+  const comparisonCapacity = comparisonPlan?.active_assets_per_facility;
+  const comparisonFeatures = new Set(comparisonPlan?.features.filter(feature => feature.release_status === "enabled").map(feature => feature.key));
+  const addedFeatures = fullPlan?.features.filter(feature => feature.release_status === "enabled" && !comparisonFeatures.has(feature.key)) ?? [];
+  const higherCapacity = fullPlan && typeof comparisonCapacity === "number"
+    && (fullPlan.active_assets_per_facility === null || fullPlan.active_assets_per_facility > comparisonCapacity);
+  const highlightFullPlan = comparisonPlan && (higherCapacity || addedFeatures.length > 0);
+  const comparisonAmount = comparisonPlan ? (annual ? comparisonPlan.annual_cents : comparisonPlan.monthly_cents) : 0;
 
   return (
     <>
@@ -75,13 +85,14 @@ export default function PlanComparison({ contactEmail, initialCatalogue = null }
         {catalogue.plans.map(plan => {
           const subject = encodeURIComponent(`AssetTap enquiry — ${plan.name} — ${interval}`);
           const fit = plan.key === smallestFit?.key;
+          const featured = highlightFullPlan && plan.key === fullPlan?.key;
           const amount = annual ? plan.annual_cents : plan.monthly_cents;
           const available = !enquiry && plan.billing_available === true;
-          const button = fit ? "button" : "button button-outline";
+          const button = fit || (featured && !smallestFit) ? "button" : "button button-outline";
 
           return (
             <article id={`plan-${plan.key}`} tabIndex={-1} aria-labelledby={`plan-title-${plan.key}`}
-              className={`price-card ${styles.plan}${fit ? " price-card-fit" : ""}`} key={plan.key}>
+              className={`price-card ${styles.plan}${featured ? ` ${styles.featured}` : ""}${fit ? " price-card-fit" : ""}`} key={plan.key}>
               <h2 id={`plan-title-${plan.key}`}>{plan.name}</h2>
               {fit && <p className="plan-fit-label">Fits your equipment count</p>}
               <div className={styles.amount}>
@@ -89,6 +100,17 @@ export default function PlanComparison({ contactEmail, initialCatalogue = null }
                 {annual && <p>{money(plan.annual_cents / 12)} per month equivalent</p>}
                 <p>{plan.setup_fee_cents ? `${money(plan.setup_fee_cents)} one-off setup fee` : "No setup fee"}</p>
               </div>
+              {featured && comparisonPlan && (
+                <div className={styles.planValue}>
+                  <h3>What {plan.name} adds</h3>
+                  <p>Compared with {comparisonPlan.name}</p>
+                  <ul>
+                    {higherCapacity && <li>{capacityLabel(plan)}, up from {formatCount(comparisonCapacity)}.</li>}
+                    {addedFeatures.slice(0, 3).map(feature => <li key={feature.key}>{feature.name}</li>)}
+                  </ul>
+                  {amount > comparisonAmount && <p className={styles.priceDifference}>{money(amount - comparisonAmount)} more per facility / {annual ? "year" : "month"} in subscription fees.</p>}
+                </div>
+              )}
               <ul className={styles.features}>
                 <li><strong>{capacityLabel(plan)}</strong></li>
                 <li>Unlimited staff</li>
