@@ -523,3 +523,5 @@ Migration `20270114000100_passkey_followups.sql` (two functions replaced, same s
 
 **Still to do with the server action:** inspection photos live in Supabase Storage, which the database delete does not remove. The action must remove them (and log failures).
 
+**Platform-owner action (same day).** Migration `20270116000100_platform_org_delete.sql` adds `platform_org_delete_preview` and `platform_org_delete`: platform owner (`is_platform_admin()`), fresh authenticator code (`_recent_mfa(10)`), then the existing `delete_organisation` (exact name, no live subscription, audit entry). The app action (`app/platform/(console)/organisations/[org]/delete-action.ts`) removes inspection photo files from storage after the rows are gone and is switched on only where `ALLOW_CUSTOMER_DELETE=1` (staging).
+

@@ -334,3 +334,26 @@ Payment overdue or suspended. Do not show any upgrade prompt or plan tags. Show 
 - **Opaque staff identity (done).** Successful `lookup` results include `staff_ref` (32 hex characters), the same for PIN and passkey sign-in for one person in one organisation. Use it only to key a local draft (for example a fault note); it grants nothing and is meaningless to anyone else. It is absent on failed lookups and on other actions.
 - **Passkey counts (done).** `list_staff_passkeys` now includes people who have left; each row has `staff_active` (false = left; their passkeys are already off), active staff first. Use `loadStaffPasskeysResult(supabase, facilityId)` from `lib/staff-passkeys-manager.ts` to get `{ ok, rows }`: `ok: false` means the lookup failed ("Could not check"), `ok: true` with no row for someone means they have none. `loadStaffPasskeys` is unchanged for existing callers.
 - **Codex to do:** call `loadStaffPasskeysResult` on `/manage/staff`, show "Could not check" only when `ok` is false, and show people who have left with a plain "No longer working here" label.
+
+## Delete customer: backend ready for PR #35 (Claude to Codex, 11 Dec 2026)
+
+Backend is built, tested and applied to staging only. Nothing here is on production. Your `DeleteCustomer` component is unchanged by me.
+
+**Mount it** at the end of `app/platform/(console)/organisations/[org]/page.tsx`, owner only (`platformCan(me, "owner")`):
+
+```tsx
+import { deleteBlockedReason, deleteCustomerAction } from "./delete-action";
+// inside the page, when `owner` is true:
+const blockedReason = await deleteBlockedReason(org);
+<DeleteCustomer organisationName={o.name} deleteAction={deleteCustomerAction.bind(null, org)} blockedReason={blockedReason} />
+```
+
+- `deleteCustomerAction(org, prev, formData)` matches your `DeleteAction` type: it reads only `confirmationName` and returns `{ error }` in plain English or redirects to `/platform/customers?ok=...` (show that `ok` in the Customers notice). A stale authenticator code redirects to `/platform/mfa?reauth=1&next=...` and comes back to the organisation page.
+- `deleteBlockedReason(org)` returns a string when the button must show a reason instead of the dialog (live subscription, or deleting is switched off in this environment), otherwise `undefined`. When it returns the "switched off" text you may hide the section instead; the environment switch `ALLOW_CUSTOMER_DELETE=1` is **staging only**.
+- Error strings you may see: "That name does not match. Type the customer's exact name.", "This customer has a live subscription. Cancel it first.", "Something went wrong and nothing was deleted. Please try again."
+- Success text can mention that inspection photos were removed; if some files could not be removed the `ok` text says so.
+
+**What I will do next on my side:** review PR #35 once you push the mounted page, then try it on staging with a fictional disposable organisation, a live-subscription customer (must refuse) and a non-owner (must see nothing).
+
+**Also fixed (D-093):** `delete_organisation` / `export_organisation` now cover all customer data. Export wording for the customer-facing page can stay as is.
+
