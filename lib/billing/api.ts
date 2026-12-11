@@ -5,12 +5,12 @@ import { serverEnv } from "@/lib/env";
 /** Every billing API error has this shape: { ok: false, error: { code, message } }. Messages are safe to show. */
 export type ApiCode =
   | "unauthenticated" | "forbidden" | "bad_origin" | "bad_request" | "invalid_plan" | "checkout_unavailable"
-  | "already_subscribed" | "no_payment_account" | "provider_error" | "server_error"
+  | "already_subscribed" | "no_payment_account" | "busy" | "provider_error" | "server_error"
   | "code_invalid" | "code_expired" | "code_unavailable" | "code_wrong_plan";
 
 const STATUS: Record<ApiCode, number> = {
   unauthenticated: 401, forbidden: 403, bad_origin: 403, bad_request: 400, invalid_plan: 400, checkout_unavailable: 503,
-  already_subscribed: 409, no_payment_account: 409, provider_error: 502, server_error: 500,
+  already_subscribed: 409, no_payment_account: 409, busy: 409, provider_error: 502, server_error: 500,
   code_invalid: 400, code_expired: 400, code_unavailable: 400, code_wrong_plan: 400,
 };
 const MESSAGE: Record<ApiCode, string> = {
@@ -21,6 +21,7 @@ const MESSAGE: Record<ApiCode, string> = {
   invalid_plan: "Choose a valid plan and billing interval.",
   checkout_unavailable: "Online purchase is not switched on yet. Please contact AssetTap to arrange your plan.",
   already_subscribed: "This organisation already has a subscription. Use the billing portal to change it.",
+  busy: "Another billing action for this organisation is still in progress. Wait a moment, then check the billing page before trying again.",
   no_payment_account: "There is no payment account to manage yet. Start a subscription first.",
   provider_error: "The payment provider could not be reached. Nothing was charged. Please try again.",
   server_error: "Something went wrong. Please try again.",

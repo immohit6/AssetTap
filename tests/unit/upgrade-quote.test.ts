@@ -4,7 +4,7 @@ const env: Record<string, unknown> = {};
 const adminRpc = vi.fn();
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/env", () => ({ serverEnv: () => env }));
-vi.mock("@/lib/supabase/admin", () => ({ adminClient: () => ({ rpc: (fn: string, ...a: unknown[]) => (fn === "stripe_price_ids" ? Promise.resolve({ data: null, error: null }) : adminRpc(fn, ...a)) }) }));
+vi.mock("@/lib/supabase/admin", () => ({ adminClient: () => ({ rpc: (fn: string, ...a: unknown[]) => (fn === "stripe_price_ids" ? Promise.resolve({ data: null, error: null }) : fn === "billing_lock_acquire" ? Promise.resolve({ data: "11111111-0000-4000-8000-000000000001", error: null }) : fn === "billing_lock_release" ? Promise.resolve({ data: null, error: null }) : adminRpc(fn, ...a)) }) }));
 vi.mock("@/lib/log", () => ({ logServerError: vi.fn() }));
 vi.mock("@/lib/auth", () => ({ getManagerContext: vi.fn() }));
 vi.mock("react", async (orig) => ({ ...(await orig<typeof import("react")>()), cache: <T,>(f: T) => f }));

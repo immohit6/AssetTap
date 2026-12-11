@@ -1,7 +1,7 @@
 "use server";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { customerDeleteEnabled, removeEvidenceFiles, type DeletePreview } from "@/lib/org-delete";
+import { customerDeleteEnabled, drainStorageCleanup, type DeletePreview } from "@/lib/org-delete";
 import { logServerError } from "@/lib/log";
 import { platformCan, requirePlatform } from "@/lib/platform";
 
@@ -43,12 +43,15 @@ export async function deleteCustomerAction(org: string, _prev: State, formData: 
   const del = await supabase.rpc("platform_org_delete", { p_org: id.data, p_confirm_name: typed.data });
   if (del.error) {
     if (/authenticator code again/i.test(del.error.message)) redirect(`/platform/mfa?reauth=1&next=${encodeURIComponent(`/platform/organisations/${id.data}`)}`);
+    if (/switched off/i.test(del.error.message)) return { error: "Deleting a customer is switched off in this environment." };
     if (/Cancel the subscription/.test(del.error.message)) return { error: "This customer has a live subscription. Cancel it first." };
     if (/does not match/.test(del.error.message)) return { error: "That name does not match. Type the customer's exact name." };
     logServerError("org_delete_failed", del.error);
     return { error: "Something went wrong and nothing was deleted. Please try again." };
   }
-  const failed = await removeEvidenceFiles(preview.evidencePaths);
-  const ok = failed > 0 ? `Customer deleted. ${failed} inspection photo file(s) could not be removed and need clearing by hand.` : "Customer deleted.";
+  // The photo files were queued inside the delete itself, so none can be lost. Remove what we can now; anything left is retried by the daily job.
+  let waiting = 0;
+  try { waiting = (await drainStorageCleanup(500)).pending; } catch (e) { logServerError("org_delete_cleanup_failed", e); waiting = preview.evidencePaths.length; }
+  const ok = waiting > 0 ? `Customer deleted. ${waiting} inspection photo file(s) are queued for removal and will be retried automatically each day.` : "Customer deleted.";
   redirect(`/platform/customers?ok=${encodeURIComponent(ok)}`);
 }

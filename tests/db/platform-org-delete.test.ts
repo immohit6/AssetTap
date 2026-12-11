@@ -18,6 +18,7 @@ const owner = <T,>(fn: (q: Q) => Promise<T>, claims: Record<string, unknown> = f
 
 beforeAll(async () => {
   db = await createDb(); f = await buildFixtures(db);
+  await db.query(`update public.platform_switches set enabled = true where key = 'customer_delete'`);   // off by default in the database; see org-delete-hardening.test.ts
   for (const [id, email, role] of [[OP, "op@example.test", "owner"], [SUPPORT, "sup@example.test", "service_admin"]] as const) {
     await db.query(`insert into auth.users (id, email) values ($1, $2)`, [id, email]);
     await db.query(`insert into public.platform_admins (user_id, role) values ($1, $2)`, [id, role]);

@@ -61,15 +61,29 @@ export async function resolveSetupPriceId(plan: PlanKey): Promise<string | null>
   return db.setup;
 }
 
+export type PriceLookup = { status: "known"; plan: string; version: number | null } | { status: "unknown" } | { status: "error" };
+
+/**
+ * Which of our plans a Stripe price belongs to, telling "not one of ours" apart from "could not check". A subscription event for a price we
+ * do not know must never grant a plan, and a failed lookup must make Stripe retry rather than be treated as unknown.
+ */
+export async function lookupStripePrice(priceId: string): Promise<PriceLookup> {
+  let failed = false;
+  try {
+    const { data, error } = await adminClient().rpc("plan_for_stripe_price", { p_price_id: priceId });
+    if (error) failed = true;
+    const d = data as { plan_key?: string; version?: number } | null;
+    if (!error && d?.plan_key) return { status: "known", plan: d.plan_key, version: typeof d.version === "number" ? d.version : null };
+  } catch { failed = true; }
+  const fromSettings = planForPrice(priceId);
+  if (fromSettings) return { status: "known", plan: fromSettings, version: null };
+  return failed ? { status: "error" } : { status: "unknown" };
+}
+
 /** Our plan (and version, when the price was created in the portal) for a Stripe price, in any mode. */
 export async function planForStripePrice(priceId: string): Promise<{ plan: string; version: number | null } | null> {
-  try {
-    const { data } = await adminClient().rpc("plan_for_stripe_price", { p_price_id: priceId });
-    const d = data as { plan_key?: string; version?: number } | null;
-    if (d?.plan_key) return { plan: d.plan_key, version: typeof d.version === "number" ? d.version : null };
-  } catch { /* fall through to settings */ }
-  const fromSettings = planForPrice(priceId);
-  return fromSettings ? { plan: fromSettings, version: null } : null;
+  const l = await lookupStripePrice(priceId);
+  return l.status === "known" ? { plan: l.plan, version: l.version } : null;
 }
 
 /** Whether online purchase is available: keys present and every plan has a price for both intervals (from the portal or settings). */

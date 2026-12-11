@@ -33,6 +33,8 @@ const PROBLEMS: Record<string, string> = {
   plan_expired: "That took too long. Please start again.",
   plan_provider: "We couldn’t complete the payment, so your plan hasn’t changed. Check your card, try another or contact AssetTap support.",
   plan_server: "Something went wrong. Nothing has changed. Please try again.",
+  plan_busy: "Another billing action for your organisation is still in progress. Wait a minute, check the billing page, then try again.",
+  plan_quote_changed: "The amount due today has gone up since you looked. Nothing was charged. Review the new amount and confirm again.",
 };
 const money = (c: number) => `$${(Math.abs(c) / 100).toFixed(2)}`;
 

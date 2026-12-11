@@ -7,6 +7,7 @@ import { drainOutbox } from "@/lib/notifications/drain";
 import { autoFlagMissing, dbOutbox, purgeOldNotifications, purgeOldPinAttempts, sweepAlerts, sweepHandovers, sweepJobs, sweepReservations, sweepTasks } from "@/lib/notifications/db-outbox";
 import { adminClient } from "@/lib/supabase/admin";
 import { purgeEvidence } from "@/lib/evidence-storage";
+import { drainRetiredAccounts, drainStorageCleanup } from "@/lib/org-delete";
 import { configuredSender } from "@/lib/notifications/sender";
 import { drainAccountNotices } from "@/lib/notifications/account-notices";
 import { drainOwnerNotices } from "@/lib/notifications/owner-notices";
@@ -36,6 +37,8 @@ async function run(request: NextRequest) {
       { name: "purge_notifications", run: () => purgeOldNotifications(now) },   // keeps e-mail addresses from piling up in finished queue rows
       { name: "purge_pin_attempts", run: () => purgeOldPinAttempts(now) },
       { name: "sweep_reservations", run: () => sweepReservations(now) },
+      { name: "storage_cleanup", run: () => drainStorageCleanup(200) },   // retries photo files of deleted customers until they are really gone
+      { name: "retire_accounts", run: () => drainRetiredAccounts() },   // sign-ins left with no organisation for 30 days
       { name: "purge_evidence", run: () => purgeEvidence(now) },   // inspection photos past 12 months (unless kept)
       ...(sender ? [
         { name: "send_notifications", run: () => drainOutbox({ outbox: dbOutbox, sender, appUrl: env.APP_URL }) },

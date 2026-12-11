@@ -2,8 +2,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const env: Record<string, unknown> = {};
 const rpc = vi.fn();
+let lockFree = true;
+let freshState = "payment_required";
 vi.mock("@/lib/env", () => ({ serverEnv: () => env }));
-vi.mock("@/lib/supabase/admin", () => ({ adminClient: () => ({ rpc: (fn: string, ...a: unknown[]) => (fn === "stripe_price_ids" ? Promise.resolve({ data: null, error: null }) : rpc(fn, ...a)) }) }));
+vi.mock("@/lib/supabase/admin", () => ({ adminClient: () => ({ rpc: (fn: string, ...a: unknown[]) => (fn === "stripe_price_ids" ? Promise.resolve({ data: null, error: null }) : fn === "billing_lock_acquire" ? Promise.resolve({ data: lockFree ? "11111111-0000-4000-8000-000000000001" : null, error: null }) : fn === "billing_lock_release" ? Promise.resolve({ data: null, error: null }) : rpc(fn, ...a)) }) }));
 vi.mock("@/lib/log", () => ({ logServerError: vi.fn() }));
 vi.mock("server-only", () => ({}));
 vi.mock("react", async (orig) => ({ ...(await orig<typeof import("react")>()), cache: <T,>(f: T) => f }));
@@ -13,7 +15,7 @@ import { isApiCode } from "@/lib/billing/api";
 
 const ORG = "11111111-2222-4333-8444-555555555555";
 const PROMO = "99999999-2222-4333-8444-555555555555";
-const owner = { supabase: {} as never, userId: "u1", orgId: ORG, status: { state: "payment_required", setup_fee_due: false, facilities: [{ id: "f" }] } } as unknown as Owner;
+const owner = { supabase: { rpc: async () => ({ data: { state: freshState }, error: null }) } as never, userId: "u1", orgId: ORG, status: { state: "payment_required", setup_fee_due: false, facilities: [{ id: "f" }] } } as unknown as Owner;
 const sent: Record<string, string>[] = [];
 
 beforeEach(() => {
@@ -21,9 +23,26 @@ beforeEach(() => {
   Object.assign(env, { STRIPE_SECRET_KEY: "sk_test_x", STRIPE_WEBHOOK_SECRET: "whsec_x", APP_URL: "https://app.example.test", STRIPE_ALLOW_LIVE: false,
     STRIPE_PRICE_STARTER_MONTHLY: "price_sm", STRIPE_PRICE_STARTER_ANNUAL: "price_sa", STRIPE_PRICE_PROFESSIONAL_MONTHLY: "price_pm", STRIPE_PRICE_PROFESSIONAL_ANNUAL: "price_pa",
     STRIPE_PRICE_BUSINESS_MONTHLY: "price_bm", STRIPE_PRICE_BUSINESS_ANNUAL: "price_ba" });
-  rpc.mockReset(); sent.length = 0;
+  lockFree = true; freshState = "payment_required"; rpc.mockReset(); sent.length = 0;
   rpc.mockImplementation(async (fn: string) => (fn === "open_checkout_sessions" ? { data: [], error: null } : fn === "promotion_check" ? { data: { ok: true, promotion_id: PROMO, stripe_promotion_code_id: "promo_abc123", applies_to: "recurring" }, error: null } : { data: null, error: null }));
   vi.stubGlobal("fetch", vi.fn(async (_u: string, init: { body: string }) => { sent.push(Object.fromEntries(new URLSearchParams(init.body))); return { ok: true, status: 200, json: async () => ({ id: "cs_test_1234", url: "https://checkout.stripe.test/c/1" }) }; }));
+});
+
+describe("two checkouts at once (audit finding 5)", () => {
+  it("refuses a second checkout while another is being made for the same customer, and creates nothing", async () => {
+    lockFree = false;
+    expect(await startCheckout(owner, "starter", "monthly")).toEqual({ ok: false, code: "busy" });
+    expect(sent).toHaveLength(0);
+    expect(rpc).not.toHaveBeenCalledWith("open_checkout_sessions", expect.anything());
+  });
+  it("asks the database again once it has the lock: if the other tab already finished and paid, no second checkout is made", async () => {
+    freshState = "active";
+    expect(await startCheckout(owner, "starter", "monthly")).toEqual({ ok: false, code: "already_subscribed" });
+    expect(sent).toHaveLength(0);
+  });
+  it("the busy code is a known, plainly worded API error", () => {
+    expect(isApiCode("busy")).toBe(true);
+  });
 });
 
 describe("checkout with a promotion code", () => {

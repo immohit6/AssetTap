@@ -48,6 +48,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
     <>
       <PageHeader title="Plan and billing" intro="Only owners can see this page. Collecting and returning equipment is never blocked by billing." />
       {problem && <Alert tone="warning" className="mb-4">{problem}</Alert>}
+      {q.changed === "pending" && <Alert tone="info" className="mb-4">Your plan change was received and the payment went through. We are waiting for the final confirmation, which can take a minute. Refresh this page shortly. Nothing more is needed from you.</Alert>}
       {q.changed === "1" && <Alert tone="success" className="mb-4">Your plan has been changed. Your allowance applies straight away.</Alert>}
       {q.checkout === "cancelled" && <Alert tone="info" className="mb-4">Checkout was cancelled. Nothing was charged and your plan has not changed.</Alert>}
       {who.ok && <ActivationCard act={who.owner.status} mode={mode} catalogue={catalogue} justReturned={q.checkout === "return"} />}
