@@ -27,7 +27,7 @@ Legend: **Who** OWNER (you), CLAUDE (with your approval), BOTH.
 | 19 | **Initial pilot review** after 2 weeks and 4 weeks against the acceptance criteria | OWNER | 18 | Criteria met or recorded misses | Criteria missed |
 
 ## Added 10 Dec 2026
-- **Migrations pending in production:** 77 of 82 (the passkey follow-ups migration `20270114000100_passkey_followups.sql` is the last). Rehearsal passes (109 checks). Staging has them all.
+- **Migrations pending in production:** 79 of 84 (the platform-owner delete migration `20270116000100_platform_org_delete.sql` is the last). Rehearsal passes (109 checks). Staging has them all.
 - **Staff passkeys stay off at launch.** Do not set `STAFF_PASSKEYS_ENABLED` in production until the owner has decided S-09 and real phones have passed T-06. Applying the migration alone changes nothing visible.
 - **Before step 14 (live payments):** legal text approved and published (L-01), GST and invoice settings in Stripe done (L-03, L-04), the terms checkbox working (L-06). Australian checklist: `docs/AUSTRALIAN_COMPLIANCE.md`.
 

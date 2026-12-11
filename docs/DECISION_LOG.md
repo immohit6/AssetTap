@@ -512,3 +512,16 @@ Reversal path: set `STAFF_PASSKEYS_ENABLED` empty. Every passkey screen and acti
 **Manager counts.** `list_staff_passkeys` now includes people who have left (`staff_active: false`; their passkeys are already off) and sorts active staff first. `loadStaffPasskeysResult` returns `{ ok, rows }` so a screen can tell "lookup failed" from "nobody has one". `loadStaffPasskeys` still returns the plain list.
 
 Migration `20270114000100_passkey_followups.sql` (two functions replaced, same signatures and grants).
+
+## D-093 (11 Dec 2026): customer deletion and export made complete
+
+**Defect found while reviewing Codex's Delete customer request.** `delete_organisation` and `export_organisation` were last updated on 30 Dec 2026. About 29 tables added since hold customer data (tasks, inspections, forms, handovers, plan changes, upgrade requests, passkeys, quarantine records, dock controllers, promotions, payments). About 25 had links that blocked the delete, and several protection triggers refused every delete (`entitlement_grants` refused all), so deleting any customer who had used those features failed with a database error. None of the tables were exported, which also undermined the Privacy Act access and deletion promises in the draft policy.
+
+**Fix (migration `20270115000100_org_offboarding_complete.sql`).** Both functions cover every table. The append-only triggers now allow a DELETE only while `assettap.org_delete` names that row's own organisation. That setting is set solely inside `delete_organisation` (service role only), so no app role can use it, and updates, truncates and other organisations' history stay protected. `platform_audit_log` is kept on purpose. The export strips hashes, tokens, key material, storage paths and idempotency keys through `_export_clean`; internal platform notes, owner notices and one-off passkey challenges are not exported (reasons listed in the test).
+
+**Guard test.** `tests/db/org-deletion-complete.test.ts` fails whenever a table with an `org_id` (or a non-cascading dependent) is added without being deleted and exported, or listed with a reason. It also fills every table for two organisations, deletes one, and checks nothing is left, the other is untouched, the exception stays closed and the functions stay service-role only.
+
+**Still to do with the server action:** inspection photos live in Supabase Storage, which the database delete does not remove. The action must remove them (and log failures).
+
+**Platform-owner action (same day).** Migration `20270116000100_platform_org_delete.sql` adds `platform_org_delete_preview` and `platform_org_delete`: platform owner (`is_platform_admin()`), fresh authenticator code (`_recent_mfa(10)`), then the existing `delete_organisation` (exact name, no live subscription, audit entry). The app action (`app/platform/(console)/organisations/[org]/delete-action.ts`) removes inspection photo files from storage after the rows are gone and is switched on only where `ALLOW_CUSTOMER_DELETE=1` (staging).
+
