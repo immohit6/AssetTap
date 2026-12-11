@@ -20,7 +20,7 @@ export async function buildPublicCataloguePayload() {
   // Online checkout can start for a plan only when its published version has its Stripe prices (monthly, annual, and the setup fee when there is one).
   const plans = await Promise.all(c.plans.map(async (p) => {
     const key = p.key as PlanKey;
-    const [monthly, annual, setup] = await Promise.all([resolvePriceId(key, "monthly"), resolvePriceId(key, "annual"), resolveSetupPriceId(key)]);
+    const [monthly, annual, setup] = await Promise.all([resolvePriceId(key, "monthly"), resolvePriceId(key, "annual"), resolveSetupPriceId(key).catch(() => null)]);
     return { ...p, billing_available: mode !== "enquiry" && Boolean(monthly && annual) && (p.setup_fee_cents === 0 || Boolean(setup)) };
   }));
   return {

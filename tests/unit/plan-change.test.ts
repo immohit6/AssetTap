@@ -69,6 +69,7 @@ describe("changePlan", () => {
     adminRpc.mockImplementation(async (fn: string) => {
       if (fn === "plan_change_request_info") return { data: { org_id: ORG, subscription: "sub_test123", quantity: 1, open: true }, error: null };
       if (fn === "claim_owner_notices") return { data: [], error: null };
+      if (fn === "stripe_price_ids") return { data: null, error: null };   // no published version in the database: the original settings apply
       return { data: { ok: true }, error: null };
     });
   });

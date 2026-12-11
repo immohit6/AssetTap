@@ -17,32 +17,48 @@ export const stripeConfigured = (): boolean => Boolean(serverEnv().STRIPE_SECRET
 
 export const keyIsLive = (): boolean => serverEnv().STRIPE_SECRET_KEY?.startsWith("sk_live_") === true;
 
-const loadPublished = cache(async (): Promise<Partial<Record<PlanKey, PublishedPrices>>> => {
+/** What the database said about a plan: its published version, "none" when there is no published version, or "error" when it could not be read. */
+type PublishedState = PublishedPrices | "none" | "error";
+
+const loadPublished = cache(async (): Promise<Record<PlanKey, PublishedState>> => {
   const live = keyIsLive();
-  const entries = await Promise.all(SELF_SERVICE_PLANS.map(async (plan) => {
+  const entries = await Promise.all(SELF_SERVICE_PLANS.map(async (plan): Promise<readonly [PlanKey, PublishedState]> => {
     try {
       const { data, error } = await adminClient().rpc("stripe_price_ids", { p_plan: plan, p_livemode: live });
-      return [plan, error || !data ? null : (data as PublishedPrices)] as const;
-    } catch { return [plan, null] as const; }   // the database being unreachable falls back to settings, never to a guess
+      if (error) return [plan, "error"];
+      return [plan, data ? (data as PublishedPrices) : "none"];
+    } catch { return [plan, "error"]; }   // an unreadable catalogue is never answered with an older price: checkout stays off until it can be read
   }));
-  return Object.fromEntries(entries.filter(([, v]) => v)) as Partial<Record<PlanKey, PublishedPrices>>;
+  return Object.fromEntries(entries) as Record<PlanKey, PublishedState>;
 });
 
-/** The Stripe price to subscribe to for this plan and interval, or null when none has been set up. */
+/**
+ * The Stripe price to subscribe to for this plan and interval, or null when none can be offered.
+ * The published version's own Stripe price is used. Only the ORIGINAL version (1), which was created before prices were made in the portal,
+ * may use the server's settings. A later version without a price, or a catalogue that cannot be read, gives null: never an older price.
+ */
 export async function resolvePriceId(plan: PlanKey, interval: Interval): Promise<string | null> {
   const db = (await loadPublished())[plan];
-  return (interval === "annual" ? db?.annual : db?.monthly) ?? priceIdFor(plan, interval);
+  if (db === "error") return null;
+  if (db === "none") return priceIdFor(plan, interval);
+  const own = interval === "annual" ? db.annual : db.monthly;
+  if (own) return own;
+  return db.version === 1 ? priceIdFor(plan, interval) : null;
 }
 
 /**
- * The one-time setup fee price for this plan. If the published version has a fee but its Stripe price is missing, NOTHING is charged
- * rather than falling back to an old price of a different amount; the portal refuses to publish in that state anyway.
+ * The one-time setup fee price for this plan, or null when none is due. The published version decides: a zero fee charges nothing (the
+ * old shared setting is never used over it), a fee uses its own Stripe price. Throws when a fee is due but cannot be charged correctly
+ * (no price, or the catalogue cannot be read): checkout must refuse rather than charge less, or something different, from what is shown.
+ * The old shared setting applies only when the database has no published version at all.
  */
 export async function resolveSetupPriceId(plan: PlanKey): Promise<string | null> {
   const db = (await loadPublished())[plan];
-  if (db?.setup) return db.setup;
-  if (db && db.setup_fee_cents > 0) return null;
-  return setupFeePriceId();   // the original versions carried one shared fee from settings
+  if (db === "error") throw new Error("The setup fee could not be checked");
+  if (db === "none") return setupFeePriceId();
+  if (db.setup_fee_cents <= 0) return null;
+  if (!db.setup) throw new Error("The setup fee has no price in the payment provider");
+  return db.setup;
 }
 
 /** Our plan (and version, when the price was created in the portal) for a Stripe price, in any mode. */

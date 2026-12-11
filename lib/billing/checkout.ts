@@ -63,7 +63,11 @@ export async function startCheckout(o: Owner, plan: unknown, interval: unknown, 
   const priceId = await resolvePriceId(plan, interval);
   if (!priceId) return { ok: false, code: "checkout_unavailable" };
   // The setup fee is charged once: only while the database says this organisation has never been activated.
-  const setupPriceId = s.setup_fee_due ? await resolveSetupPriceId(plan) : null;
+  let setupPriceId: string | null = null;
+  if (s.setup_fee_due) {
+    try { setupPriceId = await resolveSetupPriceId(plan); }
+    catch (e) { logServerError("setup_fee_unavailable", e); return { ok: false, code: "checkout_unavailable" }; }   // never charge less, or something else, than what is shown
+  }
   const approved = await approvePromotion(o.orgId, plan, promotionCode);
   if (!approved.ok) return approved;
   const base = serverEnv().APP_URL;
