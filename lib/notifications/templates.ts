@@ -1,7 +1,8 @@
 import { formatInTimeZone } from "@/lib/time";
 
 export type NotificationKind = "overdue_manager" | "overdue_owner" | "fault" | "maintenance_due" | "missing_auto" | "guest_access_ended" | "handover_reminder" | "handover_escalation" | "task_reminder" | "task_missed" | "task_escalation" | "asset_quarantined" | "warranty_expiry";
-export interface Message { to: string; subject: string; text: string }
+/** `idempotencyKey` is set by the queue worker (one per queued notification). A provider that supports idempotency keys must pass it on, so a retry after a lost report can never send the same e-mail twice. */
+export interface Message { to: string; subject: string; text: string; idempotencyKey?: string }
 export interface QueuedNotification { id: string; kind: NotificationKind; recipient_email: string; payload: Record<string, unknown>; attempts: number }
 
 /** Plain text only. Control characters are removed from anything a person typed (asset names) so a subject can never be split or forged. */

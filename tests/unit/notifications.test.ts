@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { drainOutbox, safeError, type Outbox, type Sender } from "@/lib/notifications/drain";
 import { renderNotification, type Message, type QueuedNotification } from "@/lib/notifications/templates";
 import { verifyBearer } from "@/lib/job-auth";
@@ -109,5 +109,37 @@ describe("job route authentication", () => {
     expect(verifyBearer("Bearer anything", undefined)).toBe(false);
     expect(verifyBearer("Bearer short", "short")).toBe(false);
     expect(verifyBearer("Bearer ", "")).toBe(false);
+  });
+});
+
+// Audit finding 22: a lost "sent" report used to abort the pass and re-send the message after the lease; now it carries an idempotency key and does not stop the batch.
+describe("drainOutbox: safe retries", () => {
+  const row = (id: string): QueuedNotification => ({ id, kind: "overdue", recipient_email: `${id}@example.com`, payload: { asset: "Phone 1", facility: "North", due_at: "2027-01-01T01:00:00Z", timezone: "Australia/Melbourne", minutes_overdue: 30 }, attempts: 1 });
+  it("sends each queued notification with its own idempotency key", async () => {
+    const seen: (string | undefined)[] = [];
+    const outbox: Outbox = { claim: vi.fn().mockResolvedValueOnce([row("a"), row("b")]).mockResolvedValue([]), complete: vi.fn() };
+    await drainOutbox({ outbox, sender: { send: async (m) => { seen.push(m.idempotencyKey); } }, appUrl: APP });
+    expect(seen).toEqual(["assettap-notification-a", "assettap-notification-b"]);
+  });
+  it("keeps going, and reports it, when the 'sent' report fails", async () => {
+    const complete = vi.fn().mockRejectedValue(new Error("db blip"));
+    const outbox: Outbox = { claim: vi.fn().mockResolvedValueOnce([row("a"), row("b")]).mockResolvedValue([]), complete };
+    const send = vi.fn().mockResolvedValue(undefined);
+    const r = await drainOutbox({ outbox, sender: { send }, appUrl: APP });
+    expect(send).toHaveBeenCalledTimes(2);                       // the second message is still sent
+    expect(r).toEqual({ sent: 2, failed: 0, unconfirmed: 2 });
+    expect(complete).toHaveBeenCalledTimes(6);                   // three tries each
+  });
+  it("recovers when the report succeeds on a retry", async () => {
+    const complete = vi.fn().mockRejectedValueOnce(new Error("blip")).mockResolvedValue(undefined);
+    const outbox: Outbox = { claim: vi.fn().mockResolvedValueOnce([row("a")]).mockResolvedValue([]), complete };
+    expect(await drainOutbox({ outbox, sender: { send: async () => {} }, appUrl: APP })).toEqual({ sent: 1, failed: 0 });
+  });
+  it("a provider that honours the key sends a message once even when it is handed over twice", async () => {
+    const delivered = new Map<string, string>();
+    const provider: Sender = { send: async (m) => { if (!delivered.has(m.idempotencyKey!)) delivered.set(m.idempotencyKey!, m.to); } };
+    const flaky: Outbox = { claim: vi.fn().mockResolvedValueOnce([row("a")]).mockResolvedValueOnce([row("a")]).mockResolvedValue([]), complete: vi.fn().mockRejectedValueOnce(new Error("x")).mockRejectedValueOnce(new Error("x")).mockRejectedValueOnce(new Error("x")).mockResolvedValue(undefined) };
+    await drainOutbox({ outbox: flaky, sender: provider, appUrl: APP });
+    expect(delivered.size).toBe(1);
   });
 });
