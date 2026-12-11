@@ -8,7 +8,7 @@ import { getAssetInfo } from "../actions";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Inspection", robots: { index: false, follow: false } };
 
-/** Staff inspection from the item's own QR label: scanning the label is the proof of being at the item. */
+/** Staff inspection from the item's own QR label: opening the label ties the inspection to that item. It is not proof of physical attendance (a label can be photographed); review items and supervisor checks cover that. */
 export default async function InspectPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   const info = await getAssetInfo(token).catch(() => ({ ok: false as const, message: "Something went wrong. Please try again." }));

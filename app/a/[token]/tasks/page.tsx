@@ -9,7 +9,7 @@ import { labelTaskAct, labelTasksList } from "./actions";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Tasks", robots: { index: false, follow: false } };
 
-/** Tasks for the facility, opened from any item's QR label: scanning the label is the proof of being on site. */
+/** Tasks for the facility, opened from any item's QR label: opening the label tells us which facility the task list is for. It is not proof that the person is on site (a label can be photographed). */
 export default async function LabelTasksPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   const info = await getAssetInfo(token).catch(() => ({ ok: false as const, message: "Something went wrong. Please try again." }));

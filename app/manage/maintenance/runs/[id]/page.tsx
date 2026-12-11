@@ -42,7 +42,7 @@ export default async function RunPage({ params, searchParams }: { params: Promis
       <Card title="Record">
         <p className="text-sm">
           <Badge tone={run.outcome === "pass" ? "success" : "danger"}>{run.outcome === "pass" ? "Passed" : "Failed"}</Badge>{" "}
-          {run.qr_verified ? <Badge tone="info">Scanned at the item</Badge> : null}{" "}
+          {run.qr_verified ? <Badge tone="info">Opened from the item&apos;s label</Badge> : null}{" "}
           Took {run.duration_seconds < 60 ? `${run.duration_seconds} seconds` : `${Math.round(run.duration_seconds / 60)} minutes`}.
         </p>
         {run.note && <p className="mt-2 text-sm">Note: {run.note}</p>}

@@ -182,7 +182,7 @@ export default async function MaintenancePage({ searchParams }: { searchParams: 
 
       {runs.length > 0 && (
         <Card title="Done by staff" className="mt-6">
-          <p className="mb-3 text-sm text-slate-700">Inspections staff did from an item&apos;s QR label. Scanning the label is the proof they were at the item.</p>
+          <p className="mb-3 text-sm text-slate-700">Inspections staff did from an item&apos;s QR label. Opening the label shows which item the inspection was started from. It does not prove the person was physically there, because a label can be photographed; use the review items and supervisor check for that.</p>
           <ul className="divide-y divide-slate-200">
             {runs.map((r) => (
               <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
