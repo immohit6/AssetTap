@@ -2,6 +2,10 @@
 
 One place for "I need something from the other side". Add a line, say who has it, tick it off when done. Newest at the top of each list. See `docs/TEAM_WORKFLOW.md` for who owns what.
 
+## Design to Backend · customer deletion
+
+- **Ready for review in PR #35.** The organisation detail page mounts `DeleteCustomer` for the platform owner, calls Claude's eligibility check and binds the deletion action to the validated organisation ID. The Customers page shows the action's result after redirect. Staging verification is pending with a disposable pilot, a customer with a live subscription and a non-owner.
+
 ## START HERE, Codex: everything open for design, in priority order (10 Dec 2026)
 
 One list so nothing is missed. Details for each item are in the section named in the last column. **Rules that still apply:** do not edit `supabase/`, `lib/billing/`, `lib/*-server.ts`, `app/**/actions.ts`, `app/api/` or `.github/` (ask backend through this file); never send an organisation, facility or plan price from the browser; plain Australian English for every word a customer reads; every page needs loading, empty and error states; phone width (390 px) with no sideways scrolling; keyboard and screen-reader friendly; run `npm run lint`, `npm run typecheck`, `npm test` and `npm run build` before each push; label commits `design:`.

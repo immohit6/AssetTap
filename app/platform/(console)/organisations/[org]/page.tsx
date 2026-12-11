@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { z } from "zod";
+import { DeleteCustomer } from "@/components/platform/DeleteCustomer";
 import { SubmitButton } from "@/components/SubmitButton";
 import { Alert, Badge, Card, EmptyState, PageHeader } from "@/components/ui";
 import { platformCan, platformWhen, requirePlatform } from "@/lib/platform";
 import { Notice } from "../../Notice";
 import { addNoteAction, endOverrideAction, setOverrideAction } from "./actions";
+import { deleteBlockedReason, deleteCustomerAction } from "./delete-action";
 
 export const metadata: Metadata = { title: "Organisation", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
@@ -30,6 +32,7 @@ export default async function OrganisationPage({ params, searchParams }: { param
   if (!d.data) notFound();
   const o = d.data as unknown as Detail;
   const features = ((f.data ?? []) as Feature[]).filter((x) => !x.core);
+  const blockedReason = owner ? await deleteBlockedReason(org) : undefined;
   return (
     <>
       <PageHeader title={o.name} intro="Counts and plan state only. Support notes are internal and permanent: never put resident or staff personal details in one." />
@@ -77,6 +80,8 @@ export default async function OrganisationPage({ params, searchParams }: { param
       {o.notes.length === 0 ? <EmptyState title="No notes yet" /> : (
         <ul className="mt-3 space-y-2">{o.notes.map((n, i) => <li key={i}><Card as="div"><p className="whitespace-pre-wrap">{n.note}</p><p className="mt-1 text-xs text-slate-600">{platformWhen(n.at)}{n.author ? ` · ${n.author}` : ""}</p></Card></li>)}</ul>
       )}
+      {owner && <DeleteCustomer organisationName={o.name} deleteAction={deleteCustomerAction.bind(null, org)}
+        blockedReason={blockedReason} />}
     </>
   );
 }

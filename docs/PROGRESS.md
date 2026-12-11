@@ -9,6 +9,8 @@ Single source of truth for "what is done, what is next, what is blocked". Update
 
 ## Completed
 
+**Customer deletion frontend.** The customer detail page mounts the exact-name confirmation dialogue for the platform owner and uses the backend eligibility check. Customers displays the result after deletion. Ready for staging verification after PR #35 is merged.
+
 ### Pilot MVP and production foundations (before the programme)
 
 | What | Evidence |
