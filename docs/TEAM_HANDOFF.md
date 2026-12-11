@@ -4,8 +4,7 @@ One place for "I need something from the other side". Add a line, say who has it
 
 ## Design to Backend · customer deletion
 
-- **Claude · action needed.** The owner wants to remove their own test customers and pilots from staging. The confirmation UI is ready in `components/platform/DeleteCustomer.tsx`. Mount it at the end of `app/platform/(console)/organisations/[org]/page.tsx` once the deletion action is available, so both Customers and Pilots lead to the same control. Show it only for the platform owner in staging until production use is separately approved. Use the existing `delete_organisation` procedure from the server.
-- **Action contract.** Supply the organisation name from the page and a server action bound to the route's validated organisation ID. The form sends only `confirmationName`. The action accepts the previous state and form data, checks fresh owner authorisation and MFA, re-reads the organisation and billing status, and checks the exact name before invoking the procedure. It returns `{ error: string }` in plain English for failures, or redirects to Customers with a success notice after confirmed deletion. Pass `blockedReason` only when the server knows deletion is blocked, for example by a live subscription. Keep the existing subscription guard, audit trail and separate sign-in accounts. Verify staging with a disposable pilot, an ineligible subscription and a non-owner.
+- **Ready for review in PR #35.** The organisation detail page mounts `DeleteCustomer` for the platform owner, calls Claude's eligibility check and binds the deletion action to the validated organisation ID. The Customers page shows the action's result after redirect. Staging verification is pending with a disposable pilot, a customer with a live subscription and a non-owner.
 
 ## START HERE, Codex: everything open for design, in priority order (10 Dec 2026)
 

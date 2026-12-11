@@ -1,6 +1,6 @@
 > **HISTORICAL log of the pilot build (1 to 2 Dec 2026).** Current status is in `docs/PROGRESS.md`; decisions are in `docs/DECISION_LOG.md`.
 
-> Customer deletion follow-up (10 Dec 2026). The confirmation UI uses the organisation's exact name. Its placement on the customer detail page is gated on Claude's authorised staging action. The action contract is in `docs/TEAM_HANDOFF.md`.
+> Customer deletion follow-up (11 Dec 2026). The customer detail page mounts the exact-name confirmation for the platform owner and uses the backend eligibility check. The Customers page displays the result after redirect. The action contract is in `docs/TEAM_HANDOFF.md`.
 
 # AssetTap build log (pilot MVP)
 

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Alert, Badge, Card, EmptyState, PageHeader } from "@/components/ui";
 import { platformWhen, requirePlatform } from "@/lib/platform";
+import { Notice } from "../Notice";
 
 export const metadata: Metadata = { title: "Customers", robots: { index: false, follow: false } };
 
@@ -21,15 +22,18 @@ const STAGE: Record<string, { label: string; tone: "info" | "warning" | "success
 };
 
 /** Sign-up contact list for follow-up calls. Platform staff only; each view is logged. */
-export default async function CustomersPage() {
+export default async function CustomersPage({ searchParams }: { searchParams: Promise<{ ok?: string | string[] }> }) {
   const { supabase } = await requirePlatform("view_customers");
+  const { ok } = await searchParams;
   const { data, error } = await supabase.rpc("platform_customer_contacts");
-  if (error) return <Alert tone="danger">Could not load customers. Please try again.</Alert>;
+  const notice = <Notice ok={typeof ok === "string" ? ok : undefined} />;
+  if (error) return <>{notice}<Alert tone="danger">Could not load customers. Please try again.</Alert></>;
   const rows = (data ?? []) as Contact[];
   const followUp = rows.filter((r) => r.billing_status === "no_organisation" || r.billing_status === "incomplete").length;
   return (
     <>
       <PageHeader title="Customers" intro={`Everyone who has signed up, with the contact details they gave, newest first. ${followUp} may need a follow-up call (no organisation yet, or not paid). Each view of this page is logged. Use these details only to help the customer with AssetTap.`} />
+      {notice}
       {rows.length === 0 ? <EmptyState title="No customer sign-ups yet" /> : (
         <Card>
           <div className="record-table-frame">
