@@ -1,5 +1,7 @@
 > **HISTORICAL log of the pilot build (1 to 2 Dec 2026).** Current status is in `docs/PROGRESS.md`; decisions are in `docs/DECISION_LOG.md`.
 
+> Customer deletion follow-up (10 Dec 2026). The confirmation UI uses the organisation's exact name. Its placement on the customer detail page is gated on Claude's authorised staging action. The action contract is in `docs/TEAM_HANDOFF.md`.
+
 # AssetTap build log (pilot MVP)
 
 Branch: `feat/pilot-mvp`. Repo state at start: only `README.md` and `AGENTS.md` on `main`; `docs/PRODUCT_SPEC.md` was referenced but missing, so it was written from the handover. `AGENTS.md` mentions Stripe test mode; the handover says no Stripe in this scope and wins.

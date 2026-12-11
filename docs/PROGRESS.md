@@ -9,6 +9,8 @@ Single source of truth for "what is done, what is next, what is blocked". Update
 
 ## Completed
 
+**Customer deletion frontend.** The owner-only customer detail placement and exact-name confirmation dialogue are prepared. Wiring depends on the staging-only owner action in the team hand-off. The control stays off customer pages until that action is connected.
+
 ### Pilot MVP and production foundations (before the programme)
 
 | What | Evidence |

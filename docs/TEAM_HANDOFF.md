@@ -2,6 +2,11 @@
 
 One place for "I need something from the other side". Add a line, say who has it, tick it off when done. Newest at the top of each list. See `docs/TEAM_WORKFLOW.md` for who owns what.
 
+## Design to Backend · customer deletion
+
+- **Claude · action needed.** The owner wants to remove their own test customers and pilots from staging. The confirmation UI is ready in `components/platform/DeleteCustomer.tsx`. Mount it at the end of `app/platform/(console)/organisations/[org]/page.tsx` once the deletion action is available, so both Customers and Pilots lead to the same control. Show it only for the platform owner in staging until production use is separately approved. Use the existing `delete_organisation` procedure from the server.
+- **Action contract.** Supply the organisation name from the page and a server action bound to the route's validated organisation ID. The form sends only `confirmationName`. The action accepts the previous state and form data, checks fresh owner authorisation and MFA, re-reads the organisation and billing status, and checks the exact name before invoking the procedure. It returns `{ error: string }` in plain English for failures, or redirects to Customers with a success notice after confirmed deletion. Pass `blockedReason` only when the server knows deletion is blocked, for example by a live subscription. Keep the existing subscription guard, audit trail and separate sign-in accounts. Verify staging with a disposable pilot, an ineligible subscription and a non-owner.
+
 ## START HERE, Codex: everything open for design, in priority order (10 Dec 2026)
 
 One list so nothing is missed. Details for each item are in the section named in the last column. **Rules that still apply:** do not edit `supabase/`, `lib/billing/`, `lib/*-server.ts`, `app/**/actions.ts`, `app/api/` or `.github/` (ask backend through this file); never send an organisation, facility or plan price from the browser; plain Australian English for every word a customer reads; every page needs loading, empty and error states; phone width (390 px) with no sideways scrolling; keyboard and screen-reader friendly; run `npm run lint`, `npm run typecheck`, `npm test` and `npm run build` before each push; label commits `design:`.
