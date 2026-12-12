@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { FieldInput, type Answers } from "@/components/InspectionFlow";
-import { StaffError, staffPrimary, staffSecondary } from "@/components/StaffPresentation";
+import { Icon, StaffError, staffPrimary, staffSecondary } from "@/components/StaffPresentation";
 import { visibleFields, type Definition } from "@/lib/forms";
 import type { TaskActResult, TaskInfo } from "@/lib/staff-api";
 
@@ -46,18 +46,18 @@ export function TaskFlow({ initial, timezone, act, reload }: { initial: TaskInfo
 
   return (
     <div className="mt-6 space-y-4">
-      {message && <p role="status" className="rounded-lg border border-green-300 bg-green-50 p-3 font-semibold">{message}</p>}
-      {tasks.length === 0 && <p className="rounded-lg border border-slate-300 p-5 text-center">No tasks to do right now.</p>}
+      {message && <p role="status" className="flex items-start gap-3 rounded-2xl bg-brand-100 px-4 py-4 text-lg font-bold text-brand-900"><Icon name="check" className="mt-0.5 size-6 shrink-0" /><span>{message}</span></p>}
+      {tasks.length === 0 && <p className="rounded-[28px] bg-white px-5 py-10 text-center text-xl font-semibold text-slate-800 ring-1 ring-brand-line">No tasks to do right now.</p>}
       <ul className="space-y-3">
         {tasks.map((t) => (
-          <li key={t.id} className="rounded-2xl border border-slate-300 bg-white p-4">
+          <li key={t.id} className="rounded-[28px] bg-white p-3 shadow-[0_24px_56px_-32px_rgba(18,43,69,.55)] ring-1 ring-brand-line sm:p-4">
             <button type="button" onClick={() => { setOpen(open === t.id ? null : t.id); setError(null); setMessage(null); setAnswers({}); setRef(""); setPin(""); setNote(""); }}
-              disabled={busy} aria-expanded={open === t.id} className="min-h-11 w-full rounded-md text-left">
-              <span className="block text-lg font-semibold">{t.title}</span>
-              <span className="block text-sm text-slate-700">Due {time(t.due_at, timezone)}{t.overdue ? " (overdue)" : ""}{t.claimed ? " · someone is doing this" : ""}</span>
+              disabled={busy} aria-expanded={open === t.id} className="min-h-20 w-full rounded-2xl px-3 py-2 text-left">
+              <span className="block text-xl font-bold text-brand-900">{t.title}</span>
+              <span className={`mt-0.5 block text-base font-semibold ${t.overdue ? "text-red-800" : "text-slate-700"}`}>Due {time(t.due_at, timezone)}{t.overdue ? " (overdue)" : ""}{t.claimed ? " · someone is doing this" : ""}</span>
             </button>
             {open === t.id && (
-              <form className="mt-4 space-y-3" onSubmit={(e) => { e.preventDefault(); void run("complete"); }}>
+              <form className="mt-3 space-y-4 border-t border-brand-line px-1 pt-4" onSubmit={(e) => { e.preventDefault(); void run("complete"); }}>
                 {shown.map((f) => <FieldInput key={f.key} f={f} value={answers[f.key]} onChange={(v) => setAnswers((a) => ({ ...a, [f.key]: v }))} />)}
                 <div><label htmlFor={`note-${t.id}`} className="label">Note (optional)</label><input id={`note-${t.id}`} value={note} onChange={(e) => setNote(e.target.value)} maxLength={200} className="field" /></div>
                 <div><label htmlFor={`ref-${t.id}`} className="label">Employee ID</label><input id={`ref-${t.id}`} value={ref} onChange={(e) => setRef(e.target.value)} autoComplete="off" autoCapitalize="none" className="field" /></div>

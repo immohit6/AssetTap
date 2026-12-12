@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { StaffScreen } from "@/components/StaffScreen";
+import { Icon, StaffMessage } from "@/components/StaffPresentation";
 import { KioskFlow } from "@/components/KioskFlow";
 import { currentKiosk } from "./actions";
 import { kioskTasksList } from "./tasks/actions";
@@ -13,10 +14,7 @@ export default async function KioskPage() {
   if (!kiosk.ok || !kiosk.facility_name) {
     return (
       <StaffScreen>
-        <div className="mx-auto max-w-md px-4 py-16 text-center">
-          <h1 className="text-2xl font-bold">This tablet isn&apos;t set up</h1>
-          <p className="mt-3 text-slate-700">{kiosk.message}</p>
-        </div>
+        <StaffMessage title="This tablet isn't set up" icon="tablet"><p>{kiosk.message}</p></StaffMessage>
       </StaffScreen>
     );
   }
@@ -26,7 +24,7 @@ export default async function KioskPage() {
       <KioskFlow facilityName={kiosk.facility_name} timezone={kiosk.timezone ?? "Australia/Melbourne"} badgeSignin={kiosk.badge_signin === true} />
       {openTasks.length > 0 && (
         <nav className="mx-auto grid max-w-md px-4" aria-label="Tasks">
-          <Link className="btn btn-secondary rounded-xl!" href="/kiosk/tasks">Tasks to do ({openTasks.length})</Link>
+          <Link className="btn btn-secondary min-h-16! gap-3 rounded-2xl! text-xl! font-bold!" href="/kiosk/tasks"><Icon name="tasks" />Tasks to do ({openTasks.length})</Link>
         </nav>
       )}
     </StaffScreen>

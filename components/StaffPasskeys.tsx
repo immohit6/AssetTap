@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import { staffPanel, staffPrimary, staffSecondary, StaffError } from "@/components/StaffPresentation";
+import { Icon, staffPanel, staffPrimary, staffSecondary, StaffError } from "@/components/StaffPresentation";
 import {
   passkeyListAction, passkeyRegisterOptionsAction, passkeyRegisterVerifyAction, passkeyRevokeAction,
 } from "@/app/a/[token]/passkey-actions";
@@ -123,10 +123,10 @@ export function StaffPasskeys({ token, timezone, access, offer, busy, setBusy, o
     <section aria-label="Passkeys" className={`mt-4 ${staffPanel}`}>
       {(offer || showAdd) && (
         <form className="space-y-3" onSubmit={(event) => { event.preventDefault(); void add(); }}>
-          <h2 className="text-xl font-bold text-brand-900">Sign in faster next time</h2>
-          <p className="text-sm text-slate-700">Add a passkey to use your fingerprint, face or screen lock. Your fingerprint or face stays on your phone. Asset Tap never sees it.</p>
+          <h2 className="flex items-center gap-3 text-2xl font-extrabold tracking-tight text-brand-900"><Icon name="key" className="size-7" />Sign in faster next time</h2>
+          <p className="text-lg text-slate-800">Add a passkey to use your fingerprint, face or screen lock. Your fingerprint or face stays on your phone. Asset Tap never sees it.</p>
           <details>
-            <summary className="min-h-11 cursor-pointer content-center text-sm font-semibold text-brand-700">Name this phone (optional)</summary>
+            <summary className="min-h-14 cursor-pointer content-center text-lg font-semibold text-brand-700">Name this phone (optional)</summary>
             <label htmlFor={inputId} className="label">Phone name</label>
             <input id={inputId} className="field" maxLength={40} value={label} onChange={(event) => setLabel(event.target.value)} placeholder="My phone" disabled={busy} />
           </details>
@@ -136,23 +136,23 @@ export function StaffPasskeys({ token, timezone, access, offer, busy, setBusy, o
           }}>{offer ? "No thanks" : "Cancel setup"}</button>
         </form>
       )}
-      <div ref={feedback} tabIndex={-1} role="status" className="empty:hidden rounded-lg bg-brand-50 px-3 py-2 text-sm text-brand-900">{message}</div>
+      <div ref={feedback} tabIndex={-1} role="status" className="empty:hidden rounded-2xl bg-brand-100 px-4 py-3 text-lg font-semibold text-brand-900">{message}</div>
       <StaffError message={error} />
       <button type="button" ref={listToggle} className={staffSecondary} disabled={busy} aria-controls={listId} aria-expanded={showList}
         onClick={() => { setShowList(!showList); setConfirm(null); if (!showList) void load(); }}>
         My passkeys
       </button>
       <div id={listId} hidden={!showList} className="space-y-3">
-        <p className="text-sm text-slate-700">Lost your phone? Remove its passkey here.</p>
-        {operation === "list" && <p role="status" className="text-sm text-slate-700">Loading your passkeys…</p>}
+        <p className="text-lg text-slate-800">Lost your phone? Remove its passkey here.</p>
+        {operation === "list" && <p role="status" className="text-lg text-slate-800">Loading your passkeys…</p>}
         {operation !== "list" && passkeys === null && <button type="button" className={staffSecondary} onClick={() => void load()} disabled={busy}>Try loading again</button>}
-        {passkeys?.length === 0 && <p className="text-sm text-slate-700">You haven’t added any passkeys.</p>}
+        {passkeys?.length === 0 && <p className="text-lg text-slate-800">You haven’t added any passkeys.</p>}
         {!!passkeys?.length && (
           <ul className="grid gap-2">
             {passkeys.map((item) => (
-              <li key={item.id} className="space-y-2 rounded-xl border border-brand-line p-3">
-                <p className="wrap-anywhere font-semibold">{item.label}</p>
-                <dl className="text-sm text-slate-700">
+              <li key={item.id} className="space-y-3 rounded-2xl border-2 border-brand-line p-4">
+                <p className="wrap-anywhere text-xl font-bold">{item.label}</p>
+                <dl className="text-base text-slate-800">
                   <div><dt className="inline">Added </dt><dd className="inline"><time dateTime={item.created_at}>{formatInTimeZone(item.created_at, timezone)}</time></dd></div>
                   <div><dt className="inline">Last used </dt><dd className="inline">{item.last_used_at ? <time dateTime={item.last_used_at}>{formatInTimeZone(item.last_used_at, timezone)}</time> : "Never"}</dd></div>
                 </dl>
@@ -163,10 +163,10 @@ export function StaffPasskeys({ token, timezone, access, offer, busy, setBusy, o
         )}
         {(passkeys?.length ?? 0) > 1 && <button type="button" className={staffSecondary} disabled={busy} onClick={() => setConfirm("all")}>Remove all passkeys</button>}
         {confirm && (
-          <div className="space-y-2 rounded-xl border border-red-200 bg-red-50 p-3">
-            <p ref={confirmHeading} tabIndex={-1} className="wrap-anywhere font-semibold">{confirm === "all" ? "Remove all your passkeys?" : `Remove the passkey for ${confirm.label}?`}</p>
-            <p className="text-sm text-slate-700">You can still sign in with your Employee ID and PIN.</p>
-            <button type="button" className="btn btn-danger w-full" disabled={busy} onClick={() => void remove(confirm)}>{operation === "remove" ? "Removing…" : "Confirm removal"}</button>
+          <div className="space-y-3 rounded-2xl border-2 border-red-300 bg-red-50 p-4">
+            <p ref={confirmHeading} tabIndex={-1} className="wrap-anywhere text-xl font-bold">{confirm === "all" ? "Remove all your passkeys?" : `Remove the passkey for ${confirm.label}?`}</p>
+            <p className="text-lg text-slate-800">You can still sign in with your Employee ID and PIN.</p>
+            <button type="button" className="btn btn-danger min-h-16! w-full rounded-2xl! text-xl! font-bold!" disabled={busy} onClick={() => void remove(confirm)}>{operation === "remove" ? "Removing…" : "Confirm removal"}</button>
             <button type="button" className={staffSecondary} disabled={busy} onClick={() => { setConfirm(null); listToggle.current?.focus(); }}>Keep passkeys</button>
           </div>
         )}
