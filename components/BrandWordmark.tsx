@@ -13,7 +13,7 @@ export function BrandWordmark({ href, className = "" }: { href?: string; classNa
       {SITE_NAME}
     </>
   );
-  const classes = `site-wordmark text-brand-900 inline-flex min-h-11 w-fit items-center gap-2.5 rounded-lg text-[1.35rem] leading-none font-extrabold tracking-[-0.055em] ${className}`;
+  const classes = `site-wordmark text-brand-900 inline-flex min-h-11 w-fit items-center gap-2.5 rounded-lg text-[1.35rem] leading-none ${className}`;
   return href
     ? <Link href={href} aria-label={`${SITE_NAME} home`} className={classes}>{mark}</Link>
     : <span className={classes}>{mark}</span>;

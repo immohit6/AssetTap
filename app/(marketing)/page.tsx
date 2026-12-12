@@ -2,7 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { getSiteSettings } from "@/lib/site-settings";
-import ShiftWalkthrough from "./ShiftWalkthrough";
+import ShiftWalkthrough, { ShiftStory } from "./ShiftWalkthrough";
 
 export const metadata: Metadata = {
   title: { absolute: "AssetTap | Equipment tracking for hospitals and aged care" },
@@ -18,8 +18,8 @@ export default async function Home() {
           <h1 id="hero-title">{settings.heroHeadline}<br /><em>{settings.heroAccent}</em></h1>
           <p className="lead">{settings.heroCopy}</p>
           <div className="hero-links">
-            <Link className="button" href="#shift-example">Try a sample shift <span className="home-arrow" aria-hidden="true" /></Link>
-            <Link className="button button-outline" href="/contact">Contact us</Link>
+            <Link className="button" href="#shift-story">See how it works <span className="home-arrow" aria-hidden="true" /></Link>
+            <Link className="text-link" href="#shift-example">Try a sample shift</Link>
           </div>
         </div>
         <figure className="photo">
@@ -39,6 +39,7 @@ export default async function Home() {
         </figure>
       </section>
 
+      <ShiftStory />
       <ShiftWalkthrough />
 
       <section className="workflow home-explore" aria-labelledby="start-heading">
@@ -54,9 +55,9 @@ export default async function Home() {
       <section className="wrap site-contact" aria-labelledby="home-contact-title">
         <div>
           <h2 id="home-contact-title">Try AssetTap at your facility.</h2>
-          <p>Tell us what your hospital or aged care team needs to track and ask us about pilot access.</p>
+          <p>Tell us what your hospital or aged care team shares. We’ll walk you through collection, handover and return for your facility.</p>
         </div>
-        <Link className="button button-tint" href="/contact">Ask about pilot access <span className="home-arrow" aria-hidden="true" /></Link>
+        <Link className="button button-tint" href="/contact">Ask for a demo <span className="home-arrow" aria-hidden="true" /></Link>
       </section>
     </>
   );

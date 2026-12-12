@@ -64,6 +64,27 @@ test("a phone visitor can act on either sample shift after arriving from the her
   await expect(demo.getByRole("button", { name: "Collect floor radio" })).toBeVisible();
 });
 
+test("the scroll story follows the phone through collection, handover and return", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "sets desktop and mobile viewports");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  const story = page.getByRole("region", { name: "One phone, from collect to return." });
+  await page.locator('a[href="#shift-story"]').click();
+  const display = story.locator(".shift-film-sticky");
+  for (const [chapter, status] of [["Collect at the start of shift", "Collected"], ["See what’s still out", "Overdue"], ["Return it for the next team", "Returned"]] as const) {
+    await story.getByRole("heading", { name: chapter }).evaluate(heading => heading.scrollIntoView({ block: "center" }));
+    await expect(display.getByText(status, { exact: true })).toBeVisible();
+  }
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(display.locator(".shift-film-screen")).toHaveCSS("animation-name", "none");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(display).toBeHidden();
+  const chapters = story.getByRole("list", { name: "A shared phone’s shift" });
+  for (const status of ["Collected", "Overdue", "Returned"]) {
+    await expect(chapters.getByText(status, { exact: true })).toBeVisible();
+  }
+});
+
 test("the getting started guide uses a single main landmark and the skip link reaches it", async ({ page }, info) => {
   test.skip(info.project.name !== "phone", "checks mobile navigation");
   await page.goto("/help/getting-started");
