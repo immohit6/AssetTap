@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 const scenarios = [
   {
@@ -102,13 +102,118 @@ function getMoment(scenario: Scenario, step: Step, view: View): Moment {
   }
 }
 
+function ShiftScreen({ scenario, step, view }: { scenario: Scenario; step: Step; view: View }) {
+  const moment = getMoment(scenario, step, view);
+  const screen = view === "manager" ? "Manager live board" : step === "returned" ? "Shared tablet" : "Staff phone";
+
+  return (
+    <>
+      <header className="shift-preview-heading">
+        <p>{screen}</p>
+        <p>{scenario.facility}</p>
+      </header>
+      <div className="shift-item">
+        <div className="shift-item-heading">
+          <p className="shift-item-name">{scenario.item}</p>
+          <span className={moment.tone ? `shift-status shift-status-${moment.tone}` : "shift-status"}>{moment.status}</span>
+        </div>
+        <dl>
+          {moment.details.map(([label, value]) => (
+            <div key={label}><dt>{label}</dt><dd>{value}</dd></div>
+          ))}
+        </dl>
+      </div>
+      <p className="shift-note">{moment.note}</p>
+    </>
+  );
+}
+
+const storyChapters = [
+  { step: "collected", view: "staff", time: "collected", title: "Collect at the start of shift", copy: "Scan the label on a shared phone, sign in and collect it. Staff see when it’s due back." },
+  { step: "handover", view: "manager", time: "handover", title: "See what’s still out", copy: "At handover, the live board shows which item is overdue, who has it and when it was due." },
+  { step: "returned", view: "staff", time: "returned", title: "Return it for the next team", copy: "Staff can return the phone on a shared tablet. AssetTap records the return time and makes the item available again." },
+] as const;
+
+export function ShiftStory() {
+  const [active, setActive] = useState(0);
+  const chapters = useRef<HTMLOListElement>(null);
+  const scenario = scenarios[0];
+  const scene = storyChapters[active] ?? storyChapters[0];
+
+  useEffect(() => {
+    const list = chapters.current;
+    const layout = list?.parentElement;
+    if (!list || !layout) return;
+    layout.dataset.scrollStory = "ready";
+    const wide = window.matchMedia("(min-width: 850px) and (min-height: 640px)");
+    let frame: number | null = null;
+
+    const sync = () => {
+      frame = null;
+      if (!wide.matches) return;
+      const line = window.innerHeight * .56;
+      let next = 0;
+      for (const [index, chapter] of Array.from(list.children).entries()) {
+        if (chapter.getBoundingClientRect().top > line) break;
+        next = index;
+      }
+      setActive(next);
+    };
+    const schedule = () => {
+      if (frame === null) frame = window.requestAnimationFrame(sync);
+    };
+
+    schedule();
+    window.addEventListener("scroll", schedule, { passive: true });
+    window.addEventListener("resize", schedule);
+    return () => {
+      window.removeEventListener("scroll", schedule);
+      window.removeEventListener("resize", schedule);
+      if (frame !== null) window.cancelAnimationFrame(frame);
+      delete layout.dataset.scrollStory;
+    };
+  }, []);
+
+  return (
+    <section className="shift-film" id="shift-story" aria-labelledby="shift-film-title">
+      <div className="wrap">
+        <header className="shift-film-intro">
+          <h2 id="shift-film-title">One phone, from collect to return.</h2>
+          <p className="section-intro">Follow a shared ward phone through a fictional hospital shift. See what staff and managers see along the way.</p>
+        </header>
+        <div className="shift-film-layout">
+          <ol ref={chapters} className="shift-film-chapters" aria-label="A shared phone’s shift" role="list">
+            {storyChapters.map(chapter => (
+              <li key={chapter.step}>
+                <p className="shift-film-time">{scenario[chapter.time]}</p>
+                <h3>{chapter.title}</h3>
+                <p>{chapter.copy}</p>
+                <div className="shift-film-inline">
+                  <div className="shift-preview">
+                    <ShiftScreen scenario={scenario} step={chapter.step} view={chapter.view} />
+                  </div>
+                </div>
+              </li>
+            ))}
+          </ol>
+          <div className="shift-film-sticky" aria-hidden="true">
+            <p className="shift-film-caption">Example screens from the shift</p>
+            <div className="shift-preview shift-film-screen" key={scene.step}>
+              <ShiftScreen scenario={scenario} step={scene.step} view={scene.view} />
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 export default function ShiftWalkthrough() {
   const [scenario, setScenario] = useState<Scenario>(scenarios[0]);
   const [view, setView] = useState<View>("staff");
   const [step, setStep] = useState<Step>("available");
 
   const moment = getMoment(scenario, step, view);
-  const screen = view === "manager" ? "Manager live board" : step === "returned" ? "Shared tablet" : "Staff phone";
   const stops = [
     { label: "Collect", time: scenario.collected },
     { label: "Handover", time: scenario.handover },
@@ -171,22 +276,7 @@ export default function ShiftWalkthrough() {
             </div>
           </fieldset>
           <div id="shift-preview" aria-live="polite" aria-atomic="true">
-            <header className="shift-preview-heading">
-              <p>{screen}</p>
-              <p>{scenario.facility}</p>
-            </header>
-            <div className="shift-item">
-              <div className="shift-item-heading">
-                <h3>{scenario.item}</h3>
-                <span className={moment.tone ? `shift-status shift-status-${moment.tone}` : "shift-status"}>{moment.status}</span>
-              </div>
-              <dl>
-                {moment.details.map(([label, value]) => (
-                  <div key={label}><dt>{label}</dt><dd>{value}</dd></div>
-                ))}
-              </dl>
-            </div>
-            <p className="shift-note">{moment.note}</p>
+            <ShiftScreen scenario={scenario} step={step} view={view} />
           </div>
           <div className="shift-action">
             <button type="button" className="button" aria-controls="shift-preview" onClick={() => setStep(moment.next)}>

@@ -1,5 +1,7 @@
 > **HISTORICAL log of the pilot build (1 to 2 Dec 2026).** Current status is in `docs/PROGRESS.md`; decisions are in `docs/DECISION_LOG.md`.
 
+> Homepage follow-up (12 Dec 2026). The public site leads with a fictional hospital shift, with a scroll-linked example screen on wide displays and inline screens on phones. It reuses the existing sample shift states. The interactive hospital and aged-care demo remains available from the hero.
+
 > Customer deletion follow-up (11 Dec 2026). The customer detail page mounts the exact-name confirmation for the platform owner and uses the backend eligibility check. The Customers page displays the result after redirect. The action contract is in `docs/TEAM_HANDOFF.md`.
 
 # AssetTap build log (pilot MVP)
