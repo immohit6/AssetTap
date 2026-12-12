@@ -1,5 +1,8 @@
 # Launch readiness register
 
+> **8 Dec 2026: the consolidated register is now `docs/FINAL_OWNER_ACTIONS.md`; readiness classes are in `docs/FINAL_DEVELOPMENT_REPORT.md`.** This file is kept as history.
+
+
 **Single authoritative launch checklist.** If another document disagrees, this one wins for launch status; `PROGRESS.md` stays the engineering log. Opened 6 Dec 2026 under the owner's "Final Commercial Launch Readiness Programme" (feature freeze in force).
 
 **Status words (strict):** Not started, In progress, Implemented (code exists, no test evidence), Locally tested (automated tests on a local emulated or local real Postgres), Staging verified (checked on the hosted staging project), Production verified (checked on production), Blocked. Passing automated tests never means "production-ready". **Nothing in this register is Production verified**, because production is still on the first five migrations and has had none of this code.
@@ -73,7 +76,7 @@ Known unfinished billing items (from `PROGRESS.md`, not built): D-05 reconciliat
 | E-02 | P0 | Website does not advertise physical docks as available | Not started (website branch not audited line by line for this) | G | | | No |
 | E-03 | P0 | `/admin` (website) vs `/platform` (app) reconciled | Implemented on `integration/rc1` (owner chose `/platform`; `/admin` removed there only) | O | website branch adds its own migration `20261203000100_platform_admin.sql` that collides in name with the app's `20261203000100_integrity_patch.sql` | Duplicate migration version breaks ordering | Yes |
 | F-01 | P0 | Auth emails (verify, recovery, invite) | Blocked (owner: provider/SMTP) | O | Supabase built-in sender is heavily rate-limited | Cannot onboard customers without it | Yes (paid service) |
-| F-02 | P1 | App notification emails (6 kinds: overdue to manager/owner, fault, maintenance due, auto-missing, guest access ended) | Locally tested; sender **not connected to any provider** | O | `lib/notifications/*`, tests/db/notifications.test.ts | Trial expiry, subscription confirmation, failed payment, cancellation, onboarding, missing (manual) and invitation emails are **not implemented** | Yes |
+| F-02 | P1 | App notification emails (now 8 kinds incl. warranty and safety-fault, personal opt-outs, owner wording; was 6: overdue to manager/owner, fault, maintenance due, auto-missing, guest access ended) | Locally tested; sender **not connected to any provider** | O | `lib/notifications/*`, tests/db/notifications.test.ts | Trial expiry, subscription confirmation, failed payment, cancellation, onboarding, missing (manual) and invitation emails are **not implemented** | Yes |
 | F-03 | P1 | Scheduler | Implemented | O | `vercel.json`: one run daily at 19:00 UTC | Alerts are daily at best; do not promise prompt alerts. Hobby plan cannot run more often | Yes (plan) |
 | G-01 | P0 | Supabase production plan, backups, restore drill | Blocked (owner) | O | Production is on the free plan: no backups. Restore drill only done on a local database | | Yes |
 | G-02 | P0 | GitHub protection, secret scanning, Dependabot | Blocked (owner) | O | API read 6 Dec: `main` unprotected | | Yes |

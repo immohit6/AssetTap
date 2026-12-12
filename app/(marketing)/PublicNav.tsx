@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRef } from "react";
 import { usePathname } from "next/navigation";
 
 const links = [
@@ -13,11 +14,18 @@ const links = [
 
 export default function PublicNav() {
   const current = usePathname();
+  const menu = useRef<HTMLDetailsElement>(null);
+  const navLinks = links.map(([href, label]) => (
+    <Link key={href} href={href} aria-current={current === href ? "page" : undefined}
+      onNavigate={() => { if (menu.current) menu.current.open = false; }}>{label}</Link>
+  ));
   return (
-    <nav className="nav" aria-label="Main navigation">
-      {links.map(([href, label]) => (
-        <Link key={href} href={href} aria-current={current === href ? "page" : undefined}>{label}</Link>
-      ))}
-    </nav>
+    <>
+      <nav className="nav public-desktop-nav" aria-label="Main navigation">{navLinks}</nav>
+      <details ref={menu} className="public-menu">
+        <summary>Menu <span aria-hidden="true" /></summary>
+        <nav className="nav" aria-label="Main navigation">{navLinks}</nav>
+      </details>
+    </>
   );
 }

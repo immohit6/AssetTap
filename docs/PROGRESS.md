@@ -9,6 +9,8 @@ Single source of truth for "what is done, what is next, what is blocked". Update
 
 ## Completed
 
+**Customer deletion frontend.** The customer detail page mounts the exact-name confirmation dialogue for the platform owner and uses the backend eligibility check. Customers displays the result after deletion. Ready for staging verification after PR #35 is merged.
+
 ### Pilot MVP and production foundations (before the programme)
 
 | What | Evidence |
@@ -197,3 +199,76 @@ Applied to `assettap-staging` (migration 20270106000200, via the Supabase API, c
 - Browser-checked locally against the staging database (e2e/staging-gating.mjs): an Essential facility sees the upgrade notice on quarantine and the operations report and axe finds no problems; tasks still work; a temporary grant unlocked quarantine. Staging data restored afterwards.
 
 - 8 Dec: starting split corrected so the website no longer shows every feature on every plan; "Included in every plan" bar added to /platform/plans (D-075, migration 20270108000200, staging only). Tests: 1369 passed.
+
+- 8 Dec (final programme): Stage 1.1 personal alert preferences and 1.3 warranty reminders built, locally tested, migration 20270109000100 on staging (D-076).
+- 8 Dec (final programme): Stage 1 (operational workflow completion) checkpoint. Items 1.1-1.7 done in code; real-Postgres suite 1442 passed/0 skipped, e2e 128 passed/4 skipped, build, lint, typecheck, migration-lint, npm audit clean. Signed-in staging browser check of the new screens still open (needs a staging manager login).
+- 8 Dec (final programme): Stage 2 owner control built (D-080): dashboard, organisation page with overrides and support notes, pilots, searchable audit with before/after values, kill switch fix. Staging migration applied. Tests: 1456 passed/0 skipped, e2e 128 passed.
+- 8 Dec (final programme): Stage 3 billing lifecycle written down and tested; new read-only Stripe reconciliation and /platform/billing-health. Mock data only. Tests 1473 passed/0 skipped.
+- 8 Dec (final programme): Stage 4 notification centre, disabled channel abstractions, isolated daily-job steps with recorded runs. Staging migration applied. Tests 1484 passed/0 skipped, e2e 128.
+- 8 Dec (final programme): Stage 5 website integration: already in the stack; claims audit fixed two statements and added a guard test; all public pages checked at 4 widths. Onboarding journey end to end not verified (needs real sign-up).
+- 8 Dec (final programme): Stage 6 verification: upgrade rehearsal 92/0, whole-database privilege audit test added, full suite 1499 passed, staging advisors reviewed. Not verified: signed-in staging browser, Stripe test mode, real email, load, pen test.
+- 8 Dec (final programme): Stage 7 cybersecurity: ASVS L2 checklist report, shared safe-redirect helper with tests, production security-headers e2e (36 checks), upload/SSRF/redirect/webhook review. Open: S-1..S-9 (none critical/high); independent pen test is the owner's decision.
+- 8 Dec (final programme): Stage 8 performance: load scripts (collect/return at 10/50/100/500/1000, contention, public pages, LCP), report with measured results and honest limits.
+- 8 Dec (final programme): Stage 9: owner Emergency controls (maintenance, pause sign-ups, optional features off, sign managers out), System health with thresholds and Not configured items, restore rehearsal script, DR plan, incident runbook, health guide. Staging migration applied.
+- 8 Dec (final programme): Stage 10: manager menu in seven groups (side column / Menu button), six-width responsive audit test, design system, component guide, UX audit and visual regression report with honest gaps.
+- 8 Dec (final programme): Stage 11 validation: route audit, 24-hour simulation, failure tests, commercial consistency, launch register, playbook, pen-test handover, final test results. Status: DEVELOPMENT PARTIALLY COMPLETE, BLOCKERS REMAIN (see FINAL_DEVELOPMENT_REPORT).
+
+- **Design, 8 Dec 2026:** Added the public shift walkthrough and refreshed the staff QR, shared-tablet, and manager Live board screens. Local Chromium verified the full fictional collection-to-return sequence and the Live board fit at 390 px. Signed-in staging audit recheck pending.
+
+- **Design, 9 Dec 2026:** Assets and History now stack rows on phones. Updated the team hand-off for a signed-in staging recheck.
+
+- **Design, 9 Dec 2026:** Shared visual system across public pages, sign-in, staff tools, manager tabs and the platform console. Wider report and console tables now stack on phones. Signed-in staging audit pending.
+
+- **Design, 9 Dec 2026:** Made the homepage shift walkthrough playable and added equipment-count guidance to public pricing.
+
+- **Design, 9 Dec 2026:** Broadened public website wording and search descriptions to cover hospitals and aged care.
+
+- **Design, 9 Dec 2026:** Refined homepage calls to action, phone spacing and links to staff, manager and pricing pages.
+
+- **Design, 9 Dec 2026:** Applied the ink blue and sea glass palette across the public website.
+
+- **Design, 9 Dec 2026:** Added hospital and aged care sample shifts to the homepage, with staff and manager views that follow the same equipment.
+
+- **Design, 9 Dec 2026:** Commercial frontend review on `dev/commercial-frontend` from `4f3b443`. Added shift settings, public pricing and catalogue presentation, owner plan comparison and version review, manager and staff refinements, and public layout polish. Review status and launch dependencies are in [the frontend completion report](FRONTEND_COMPLETION_REPORT.md) and [team handoff](TEAM_HANDOFF.md).
+
+- **Design, 9 Dec 2026:** Integrated Claude's `722c354` checkpoint. The frontend uses the new shift policy fields and shared public catalogue contract. Repeated the visual and targeted browser checks on the combined local build.
+
+## 9 Dec 2026: commercial launch completion programme (backend)
+
+Done: shift policy (D-086), catalogue contract (D-087), both applied to staging; production upgrade rehearsal 97/97 over 74 pending migrations. Not done and blocked on the owner: Stripe genuine test payment (webhook points at an old preview), e-mail provider, price approval. Full detail: `docs/BACKEND_COMPLETION_REPORT.md`. Design hand-offs: `docs/TEAM_HANDOFF.md`.
+
+## 10 Dec 2026: Codex's PR 32 merged into the integration branch
+
+PR 32 (frontend completion) reviewed and merged. Backend follow-ups done: shift settings now accept six shifts and refuse more (instead of dropping extras), and row actions can return to a filtered list. Audit on the merged build: 36 of 36 manager pages clean; role checks 41 of 44 (one Handover contrast defect, with design). Next: Stripe journey and e-mail (blocked on owner), reconcile with `main`.
+
+
+- **Design, 10 Dec 2026:** Applied the approved ink-blue public header with the larger AssetTap wordmark.
+
+- **Design, 10 Dec 2026:** Made the owner’s plan feature controls easier to reach and scan. Added the personal-phone staff passkey request to the team handoff for backend review.
+
+## 10 Dec 2026: staff passkeys, backend built and tested (not deployed)
+
+Backend for optional staff passkeys on personal phones (decision D-088). Staff add a passkey after signing in with Employee ID and PIN, then use it on the next scan to reach the existing Collect or Return screen. Employee ID and PIN remain the fallback; shared tablets are unchanged. Only the public credential is stored.
+
+- **Built:** migration `20270112000100_staff_passkeys.sql` (4 tables, 3 manager functions, 10 staff functions, automatic revocation), `lib/staff-passkeys.ts` (WebAuthn verification), server actions in `app/a/[token]/passkey-actions.ts`, `assetAction` accepts a passkey session, manager loaders and `revokeStaffPasskeysAction`, a dependency-free browser helper `lib/passkey-browser.ts`, an admin-log label and a flash message.
+- **Verified (real command output):** 52 database tests, 38 end-to-end tests that drive the real WebAuthn library with a virtual phone (including wrong website, forged signature, replay, missing biometric, cloned credential), 8 `assetAction` tests; real-Postgres upgrade rehearsal 107 of 107 (9 new passkey checks); lint, typecheck, migration lint and the server-secret scan pass.
+- **Not verified:** a real phone or browser; the staging browser journey (the sandbox cannot reach the staging site).
+- **State:** switched off by default (`STAFF_PASSKEYS_ENABLED`). **Staging (10 Dec 2026):** migration applied to the staging database (20 passkey functions, 4 tables with row-level security and no app-role privileges, 4 triggers; no passkey function is callable by `anon` or `authenticated` except the three manager functions). A rolled-back SQL smoke test on staging passed: register, replay blocked, wrong PIN blocked, sign-in, session action, other-label session refused, counter replay revoked (`counter_anomaly`), leaver revoked (`departed`), session ended on revoke, and the event history recorded each step; the test left no rows behind. Security advisor: only the expected notes for the new objects (RLS on with no policy by design; the three manager functions executable by signed-in users, each checking permission). **Not verified:** a real phone or browser, and the staging site journey (the sandbox cannot reach it). **Production: not applied, awaiting the owner's approval.**
+- **For Codex:** the request and response contract is in `docs/TEAM_HANDOFF.md`.
+
+- **Design, 10 Dec 2026:** Standardised the homepage palette across public, account, manager, owner and staff surfaces. Strengthened workspace navigation group labels on desktop and mobile.
+
+
+## 10 Dec 2026: upgrade prompts, backend built and applied to staging (decision D-091)
+
+- **Built:** migration `20270113000100_upgrade_prompts.sql` (1 table, 4 functions, 1 audit action); `lib/billing/upgrade.ts` (`currentUpgradeOptions`, `quoteUpgrade`, `requestUpgrade`, `listUpgradeRequests`); `requestUpgradeAction`; Stripe invoice preview; **upgrades now charged immediately and refused if the card fails** (`lib/billing/plan-change.ts`, `lib/billing/stripe.ts`).
+- **Verified (real command output):** 21 database tests, 16 new unit tests, full suite 1,736 passed (28 skipped need a real Postgres), lint 0 errors, type check clean, build and migration check pass, upgrade rehearsal 108 of 108. **Stripe test mode, scratch customers (deleted):** good card paid the $10.00 difference at once; a failing card was refused and the plan stayed; the old behaviour left the credit and charge pending until renewal. **Real preview:** Standard annual to Plus annual = $199.99 due today. **Staging:** migration applied, privileges as designed, the Pakenham owner sees Plus as next plan with 3 locked features.
+- **Not verified:** the full upgrade through the signed-in app on staging; 3D Secure cards (U-01); e-mail to the owner (U-04).
+- **For Codex:** the full to-do list is at the top of `docs/TEAM_HANDOFF.md` ("START HERE") and the screen contract is at the end.
+
+## 10 Dec 2026: Codex's passkey and checkout screens reviewed; passkey follow-ups built (D-092)
+
+- **Review:** Codex's 7 commits changed no backend code (no migrations, server code, API routes or database tests). One new library, `markdown-to-jsx` (legal pages), is now recorded in D-092.
+- **Fixed (my bug):** registration offered a post-quantum signing method whose signatures the sign-in check rejects, so such a passkey could never sign in. Registration now offers only ES256 and RS256.
+- **Built:** opaque `staff_ref` on successful lookups (same for PIN and passkey); manager passkey list includes people who have left and says whether each is active; `loadStaffPasskeysResult` distinguishes a failed lookup. Migration `20270114000100_passkey_followups.sql` applied to staging.
+- **Verified:** 1,743 tests pass (28 skipped need a real Postgres), lint 0 errors, type check clean, build passes, upgrade rehearsal 109 of 109. Staging grants checked. **Not verified:** the new screens against staging (it must redeploy first) and a real phone.

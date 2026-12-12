@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createHmac } from "node:crypto";
-import { formatSetupCode, generateSetupCode, hashSetupCode, hashSignIn, normaliseSetupCode } from "@/lib/pin";
+import { formatSetupCode, generateSetupCode, hashSetupCode, hashSignIn, hashStaffRef, normaliseSetupCode } from "@/lib/pin";
 import { normaliseEmployeeRef, SETUP_CODE_REGEX } from "@/lib/pin-format";
 import { pinProblem } from "@/lib/pin-rules";
 
@@ -105,3 +105,21 @@ describe("badge numbers", () => {
     expect(() => hashBadge("short", "org-1", "04A1B2C3")).toThrow(/pepper/);
   });
 });
+
+describe("hashStaffRef", () => {
+  const pepper = "x".repeat(32);
+  it("is stable, case-insensitive for the Employee ID, and different from the PIN and badge hashes", () => {
+    const r = hashStaffRef(pepper, "org-1", "EMP-1");
+    expect(r).toMatch(/^[0-9a-f]{32}$/);
+    expect(hashStaffRef(pepper, "org-1", "emp-1")).toBe(r);
+    expect(hashStaffRef(pepper, "org-2", "EMP-1")).not.toBe(r);
+    expect(hashStaffRef(pepper, "org-1", "EMP-2")).not.toBe(r);
+    expect(hashStaffRef("y".repeat(32), "org-1", "EMP-1")).not.toBe(r);
+    expect(hashSignIn(pepper, "org-1", "EMP-1", "123456").startsWith(r)).toBe(false);
+  });
+  it("rejects a short pepper and bad input", () => {
+    expect(() => hashStaffRef("short", "org-1", "EMP-1")).toThrow();
+    expect(() => hashStaffRef(pepper, "", "EMP-1")).toThrow();
+  });
+});
+

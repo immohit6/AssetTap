@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Alert, Badge, Button, Card, EmptyState, Field, LinkButton, PageHeader, Skeleton, type Tone } from "@/components/ui";
 import { StatusBadge } from "@/components/StatusBadge";
+import { ManageNav } from "@/components/ManageNav";
+import { buildNav } from "@/lib/manage-nav";
 
 export const metadata: Metadata = { title: "Design system", robots: { index: false, follow: false } };
 
@@ -71,6 +73,13 @@ export default function DesignSystem() {
           <EmptyState title="No equipment yet" action={<Button>Add the first item</Button>}>Add a phone, radio or set of keys, then print its QR label.</EmptyState>
           <Skeleton className="h-8 w-48" />
           <Skeleton className="h-16" />
+        </div>
+      </Card>
+
+      <Card title="Manager menu">
+        <p className="mb-3 text-sm text-slate-700">Seven groups. A side column from 1024 px wide; a Menu button below that. Items a person has no permission for are not shown.</p>
+        <div data-testid="nav-sample" className="rounded-lg border border-slate-200 bg-slate-50 p-3">
+          <ManageNav sample groups={buildNav({ can: () => true, facilityCount: 2 })}><p className="text-sm text-slate-700">Page content appears here.</p></ManageNav>
         </div>
       </Card>
 

@@ -16,8 +16,8 @@ export async function loadFaultCategories(): Promise<FaultCategory[]> {
  * The note to record for a fault. The category's label always comes from the database list (never from the browser). A category that is
  * unknown or has just been switched off is dropped, so reporting a fault is never refused because of it.
  */
-export async function noteWithCategory(categoryKey: string | undefined, note: string | undefined): Promise<string | undefined> {
-  if (!categoryKey) return note;
+export async function noteWithCategory(categoryKey: string | undefined, note: string | undefined, severity?: string): Promise<string | undefined> {
+  if (!categoryKey) return composeFaultNote(undefined, note, severity);
   const match = (await loadFaultCategories()).find((c) => c.key === categoryKey);
-  return composeFaultNote(match?.label, note);
+  return composeFaultNote(match?.label, note, severity);
 }

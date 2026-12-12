@@ -42,7 +42,18 @@ export function readIntent(stored: unknown, now: Date = new Date()): { plan: Pla
   return { plan: v.plan, interval: v.interval, fromIntent: true };
 }
 
+/**
+ * The server settings that hold each plan's Stripe price id. They use the names customers see (Essential, Standard, Plus).
+ * The internal plan keys (`starter`, `professional`, `business`) are unchanged: they are stored in the database and in links.
+ */
 export const PRICE_ENV: Record<PlanKey, Record<Interval, string>> = {
+  starter: { monthly: "STRIPE_PRICE_ESSENTIAL_MONTHLY", annual: "STRIPE_PRICE_ESSENTIAL_ANNUAL" },
+  professional: { monthly: "STRIPE_PRICE_STANDARD_MONTHLY", annual: "STRIPE_PRICE_STANDARD_ANNUAL" },
+  business: { monthly: "STRIPE_PRICE_PLUS_MONTHLY", annual: "STRIPE_PRICE_PLUS_ANNUAL" },
+};
+
+/** The earlier setting names (internal plan keys). Still read, so a site configured the old way keeps working. The new name wins if both are set. */
+export const PRICE_ENV_LEGACY: Record<PlanKey, Record<Interval, string>> = {
   starter: { monthly: "STRIPE_PRICE_STARTER_MONTHLY", annual: "STRIPE_PRICE_STARTER_ANNUAL" },
   professional: { monthly: "STRIPE_PRICE_PROFESSIONAL_MONTHLY", annual: "STRIPE_PRICE_PROFESSIONAL_ANNUAL" },
   business: { monthly: "STRIPE_PRICE_BUSINESS_MONTHLY", annual: "STRIPE_PRICE_BUSINESS_ANNUAL" },

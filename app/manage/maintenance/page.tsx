@@ -163,7 +163,7 @@ export default async function MaintenancePage({ searchParams }: { searchParams: 
         })()}
       </Card>
       ) : (
-        <div className="mt-6"><UpgradeNotice feature="Service, calibration and warranty" what="Set service and calibration plans, and warranty end dates, for your items." canUpgrade={can("manage_billing")} /></div>
+        <div className="mt-6"><UpgradeNotice featureKey="service_calibration" returnTo="/manage/maintenance" feature="Service, calibration and warranty" what="Set service and calibration plans, and warranty end dates, for your items." canUpgrade={can("manage_billing")} autoPrompt={false} /></div>
       )}
 
       {flags.length > 0 && (
@@ -182,7 +182,7 @@ export default async function MaintenancePage({ searchParams }: { searchParams: 
 
       {runs.length > 0 && (
         <Card title="Done by staff" className="mt-6">
-          <p className="mb-3 text-sm text-slate-700">Inspections staff did from an item&apos;s QR label. Scanning the label is the proof they were at the item.</p>
+          <p className="mb-3 text-sm text-slate-700">Inspections staff did from an item&apos;s QR label. Opening the label shows which item the inspection was started from. It does not prove the person was physically there, because a label can be photographed; use the review items and supervisor check for that.</p>
           <ul className="divide-y divide-slate-200">
             {runs.map((r) => (
               <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
@@ -224,17 +224,17 @@ export default async function MaintenancePage({ searchParams }: { searchParams: 
 
       <Card title="Recent inspections" className="mt-6">
         {(recordsRes.data ?? []).length === 0 ? <p className="text-slate-700">Nothing recorded yet.</p> : (
-          <div className="overflow-x-auto"><table className="w-full min-w-[24rem] text-left text-sm">
+          <div className="record-table-frame"><table role="table" className="record-table w-full text-left text-sm">
             <caption className="sr-only">Recent inspections</caption>
-            <thead className="bg-slate-100"><tr><th scope="col" className="p-2">When</th><th scope="col" className="p-2">Item</th><th scope="col" className="p-2">Check</th><th scope="col" className="p-2">Result</th><th scope="col" className="p-2">Note</th></tr></thead>
-            <tbody className="divide-y divide-slate-200">
+            <thead role="rowgroup" className="bg-slate-100"><tr role="row"><th role="columnheader" scope="col" className="p-2">When</th><th role="columnheader" scope="col" className="p-2">Item</th><th role="columnheader" scope="col" className="p-2">Check</th><th role="columnheader" scope="col" className="p-2">Result</th><th role="columnheader" scope="col" className="p-2">Note</th></tr></thead>
+            <tbody role="rowgroup" className="divide-y divide-slate-200">
               {(recordsRes.data ?? []).map((r) => (
-                <tr key={r.id as string}>
-                  <td className="p-2 whitespace-nowrap">{formatInTimeZone(String(r.done_at), facility.timezone)}</td>
-                  <td className="p-2">{nameOf.get(r.asset_id as string) ?? "Item"}</td>
-                  <td className="p-2">{titleOf.get(r.plan_id as string) ?? "Inspection"}</td>
-                  <td className="p-2"><Badge tone={r.result === "pass" ? "success" : "danger"}>{r.result === "pass" ? "Passed" : "Failed"}</Badge></td>
-                  <td className="p-2">{r.note ? String(r.note) : "–"}
+                <tr role="row" key={r.id as string}>
+                  <td role="cell" className="p-2 whitespace-nowrap"><span className="record-label" aria-hidden="true">When</span>{formatInTimeZone(String(r.done_at), facility.timezone)}</td>
+                  <td role="cell" className="p-2"><span className="record-label" aria-hidden="true">Item</span>{nameOf.get(r.asset_id as string) ?? "Item"}</td>
+                  <td role="cell" className="p-2"><span className="record-label" aria-hidden="true">Check</span>{titleOf.get(r.plan_id as string) ?? "Inspection"}</td>
+                  <td role="cell" className="p-2"><span className="record-label" aria-hidden="true">Result</span><Badge tone={r.result === "pass" ? "success" : "danger"}>{r.result === "pass" ? "Passed" : "Failed"}</Badge></td>
+                  <td role="cell" className="p-2"><span className="record-label" aria-hidden="true">Note</span>{r.note ? String(r.note) : "–"}
                     {r.note && r.note !== "Note removed for privacy" ? (
                       <form action={redactNoteAction} className="mt-1"><input type="hidden" name="id" value={r.id as string} /><input type="hidden" name="kind" value="inspection" /><input type="hidden" name="return" value="/manage/maintenance" />
                         <button className="font-semibold text-red-800 underline">Remove note<span className="sr-only"> on {nameOf.get(r.asset_id as string) ?? "item"}</span></button></form>) : null}</td>

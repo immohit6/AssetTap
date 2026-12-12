@@ -1,3 +1,4 @@
+import { BrandWordmark } from "@/components/BrandWordmark";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -5,6 +6,7 @@ import { ActivationCard } from "@/components/ActivationCard";
 import { AutoRefresh } from "@/components/AutoRefresh";
 import { Alert } from "@/components/ui";
 import { getAccount } from "@/lib/account";
+import { needsPaymentPage } from "@/lib/billing/ended";
 import { errorMessage, isApiCode } from "@/lib/billing/api";
 import { loadOwner } from "@/lib/billing/checkout";
 import { loadCatalogue } from "@/lib/billing/catalogue";
@@ -24,28 +26,39 @@ export default async function PaymentPage({ searchParams }: { searchParams: Prom
   const { supabase, user, state } = await getAccount();
   if (!user) redirect("/login");
   if (!state?.has_org) redirect(state?.platform_staff_listed ? "/platform" : "/onboarding");
-  if (state.operational) redirect("/manage");
+  if (!needsPaymentPage(state)) redirect("/manage");
   const problem = isApiCode(q.problem) ? errorMessage(q.problem) : null;
 
   const shell = (body: React.ReactNode) => (
-    <main id="main" className="mx-auto max-w-3xl px-4 py-10">
-      <p className="mb-6"><Link href="/" className="text-xl font-bold text-brand-700">AssetTap</Link></p>
-      <h1 className="mb-2 text-2xl font-bold">Complete your payment</h1>
-      <Alert tone="warning" className="mb-4">Your AssetTap subscription is not active. Please complete your payment to access your account.</Alert>
-      {body}
-      <p className="mt-6 text-sm text-slate-700">Questions about payment? Email <a className="underline" href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>.</p>
-      <form action={logoutAction} className="mt-4"><button className="underline text-sm text-slate-700">Log out</button></form>
-    </main>
+    <div className="public-account min-h-screen">
+      <header className="brand-masthead">
+        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-x-4 px-5 py-2 sm:px-8">
+          <BrandWordmark href="/" />
+          <form action={logoutAction}><button className="min-h-11 text-sm font-semibold underline underline-offset-4">Log out</button></form>
+        </div>
+      </header>
+      <main id="main" className="reading-page mx-auto max-w-5xl px-4 py-7 sm:px-8 sm:py-11">
+        <div className="mb-6 max-w-2xl">
+          <h1 className="text-3xl font-extrabold tracking-tight text-brand-900 sm:text-5xl">Complete your payment</h1>
+          <p className="mt-2 text-slate-700">Review your subscription before you pay securely through Stripe.</p>
+        </div>
+        {body}
+        <p className="mt-6 text-sm text-slate-700">Questions about payment? Email <a className="font-semibold underline" href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>.</p>
+        <nav aria-label="Legal documents" className="mt-2 flex flex-wrap gap-x-4 text-sm">
+          <Link href="/privacy" className="inline-flex min-h-11 items-center font-semibold underline">Privacy policy (draft)</Link>
+          <Link href="/terms" className="inline-flex min-h-11 items-center font-semibold underline">Terms of service (draft)</Link>
+        </nav>
+      </main>
+    </div>
   );
 
   if (!state.can_bill) {
-    return shell(<p className="text-slate-700">Only your organisation&apos;s account owner can pay. Please ask them to log in and complete the payment; you&apos;ll have access as soon as it is confirmed.</p>);
+    return shell(<Alert tone="info">Your organisation&apos;s account owner can complete payment. Ask them to sign in and review the subscription. Until the subscription is active again, staff cannot collect equipment, and returns stop after the 7 day wind-down.</Alert>);
   }
   const who = await loadOwner(supabase);
   const mode = await currentBillingMode();
   const catalogue = mode === "enquiry" ? null : await loadCatalogue();
   const waiting = q.checkout === "return" || (who.ok && who.owner.status.state === "processing");
-  const setupNote = who.ok && who.owner.status.setup_fee_due && catalogue?.plans.some((p) => (p.setup_fee_cents ?? 0) > 0) ? "The one-time setup fee shown with each plan is added to your first payment." : null;
   return shell(
     <>
       {problem && <Alert tone="danger" className="mb-4">{problem}</Alert>}
@@ -58,7 +71,7 @@ export default async function PaymentPage({ searchParams }: { searchParams: Prom
       )}
       {waiting && <AutoRefresh everyMs={5000} />}
       {who.ok ? (
-        <ActivationCard act={who.owner.status} mode={mode} catalogue={catalogue} justReturned={q.checkout === "return"} setupFeeNote={setupNote} />
+        <ActivationCard act={who.owner.status} mode={mode} catalogue={catalogue} justReturned={q.checkout === "return"} />
       ) : <Alert tone="danger">We couldn&apos;t load your plan. Please refresh the page.</Alert>}
     </>,
   );

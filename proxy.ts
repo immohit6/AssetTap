@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { systemStatus } from "@/lib/system-status";
 
 /** Refreshes the manager's Supabase session cookie and gates /manage and /onboarding. */
 export async function proxy(request: NextRequest) {
@@ -21,6 +22,11 @@ export async function proxy(request: NextRequest) {
   const { data } = await supabase.auth.getUser();
 
   const path = request.nextUrl.pathname;
+  // Maintenance mode (owner emergency switch): managers and sign-up see a calm notice. Staff scanning, kiosks and returns are not behind this proxy, and /platform stays open.
+  if (!path.startsWith("/platform") && (await systemStatus()).maintenance) {
+    const m = request.nextUrl.clone(); m.pathname = "/maintenance"; m.search = "";
+    return NextResponse.rewrite(m, { status: 503 });
+  }
   const isPlatform = path.startsWith("/platform");
   const platformPublic = path === "/platform/login";
   const needsLogin = path.startsWith("/manage") || path.startsWith("/onboarding") || path.startsWith("/account") || (isPlatform && !platformPublic);

@@ -2,7 +2,10 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { getSiteSettings } from "@/lib/site-settings";
 
-export const metadata: Metadata = { title: "Contact us" };
+export const metadata: Metadata = {
+  title: "Contact us",
+  description: "Ask about AssetTap for your hospital or aged care facility, or request a quote for several sites.",
+};
 
 export default async function Page() {
   const { contactEmail } = await getSiteSettings();
@@ -10,7 +13,7 @@ export default async function Page() {
     <section className="wrap story-page" aria-labelledby="contact-title">
       <h1 className="page-title" id="contact-title">Contact us</h1>
       <p className="section-intro">
-        Tell us about your care home and the equipment your team needs to track. We can talk through how
+        Tell us about your healthcare facility and the equipment your team needs to track. We can talk through how
         AssetTap would fit into your shifts and answer questions about getting started.
       </p>
       <div className="steps contact-options">

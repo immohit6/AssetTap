@@ -24,6 +24,10 @@ A third Supabase project ("immohit6's Project", Singapore) exists and is paused;
 | `SUPABASE_SERVICE_ROLE_KEY` | Vercel, **Sensitive** | The project's secret key. Server only. The build fails if client code references it. Holds the value of the Supabase `sb_secret_…` key. |
 | `PIN_PEPPER` | Vercel, **Sensitive** | 16+ chars, ideally 64 random. Server only. **Changing it invalidates every stored staff credential** (see rotation). |
 | `APP_URL` | Vercel | Public base URL, no trailing slash; used for QR labels and kiosk links. Changing it breaks printed labels. |
+| `STAFF_PASSKEYS_ENABLED` | Vercel | Set to `1` to let staff add and use passkeys on their own phones. **Off when empty.** Do not set it in production until the owner approves (decision D-088). |
+| `ALLOW_CUSTOMER_DELETE` | Vercel | Set to `1` to switch on the platform owner's Delete customer action. **Off when empty. Staging only until the owner approves** (decision D-093). The database also needs a fresh authenticator code, the exact name and no live subscription. |
+| `WEBAUTHN_RP_ID` | Vercel (optional) | Host name passkeys belong to (no scheme or port). Defaults to the host of `APP_URL`. Changing it later makes existing passkeys stop working (PIN sign-in still works). |
+| `WEBAUTHN_ORIGINS` | Vercel (optional) | Comma-separated exact origins passkeys may be used from, each `https://...` on the relying-party host. Defaults to the origin of `APP_URL`. |
 
 **Scheduled job.** `vercel.json` schedules `/api/jobs/notifications` once a day (19:00 UTC). Vercel sends `Authorization: Bearer <CRON_SECRET>` automatically when a `CRON_SECRET` variable exists, so set it (32+ random characters, Sensitive) before deploying; without it the route answers 404 to everyone and the job does nothing. The free plan allows daily schedules only; a more frequent one would make the deployment fail on that plan.
 
@@ -181,3 +185,23 @@ Checked afterwards (structure only): all 13 new tables have RLS on; 37 dock/gues
 - Risk: any preview link can talk to real data. Do not use preview links until this is fixed.
 - Fix (owner, in Vercel → Settings → Environment Variables, **Preview only**): `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` set to the staging project, `SUPABASE_SERVICE_ROLE_KEY` set to staging's secret key, a separate `PIN_PEPPER`, `APP_URL` set to the preview URL, Stripe empty or test keys only. Then redeploy the preview. Deferred by the owner ("later").
 - **Update 7 Dec 2026 (partly fixed):** the owner added branch-scoped Preview variables for `dev/new-features` only (staging URL and keys, a separate `PIN_PEPPER`, preview `APP_URL`); the production variables were not touched. Verified from logs: a sign-in on the `dev/new-features` preview reached **staging** (06:44 UTC) and nothing reached production. **Still open:** every other branch's preview still uses the production values ("Production and Preview"); new branches need the same branch-scoped variables, or the general Preview values must be changed later.
+
+
+## Stripe price settings (named after the plans, 10 Dec 2026)
+
+Set these on the site (test-mode ids on staging). They are ids, not secrets. If the prices have been published through the owner portal, the database holds the ids and these are not needed.
+
+| Setting | Plan and billing |
+| --- | --- |
+| `STRIPE_PRICE_ESSENTIAL_MONTHLY` / `STRIPE_PRICE_ESSENTIAL_ANNUAL` | Essential (internal key `starter`) |
+| `STRIPE_PRICE_STANDARD_MONTHLY` / `STRIPE_PRICE_STANDARD_ANNUAL` | Standard (internal key `professional`) |
+| `STRIPE_PRICE_PLUS_MONTHLY` / `STRIPE_PRICE_PLUS_ANNUAL` | Plus (internal key `business`) |
+
+The earlier names (`STRIPE_PRICE_STARTER_*`, `_PROFESSIONAL_*`, `_BUSINESS_*`) still work, and the new name wins when both exist. After renaming rows in Vercel, redeploy. See D-089.
+
+
+## Per-environment switches added by the audit remediation
+
+- **`platform_switches.customer_delete`** (database): customer deletion is refused by the database unless this is `true`. It is `true` on staging only. Never enable it on production without the owner's approval. Enable with `update public.platform_switches set enabled = true where key = 'customer_delete'` (run as the database owner) and also set `ALLOW_CUSTOMER_DELETE=1` on the web project.
+- **Legal versions:** after the lawyer approves the text, publish with `select public.legal_publish_version('terms', '<version>', '<effective date>')` and the same for `'privacy'`. Until then checkout does not ask for acceptance. Versions cannot be edited or removed.
+- **Scheduled jobs:** still once a day on the free plan (finding 21). A faster cadence needs Vercel Pro cron, a GitHub Actions schedule or Supabase pg_cron calling `/api/jobs/notifications` with `CRON_SECRET`.

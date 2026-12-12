@@ -1,5 +1,6 @@
 "use server";
 import QRCode from "qrcode";
+import { PERSONAL_ALERT_KINDS } from "@/lib/notification-kinds";
 import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
@@ -14,14 +15,11 @@ import { assetSchema, badgeSchema, kioskSchema, staffSchema, uuidSchema } from "
 import { serverEnv } from "@/lib/env";
 import { parseChecklistText } from "@/lib/maintenance";
 import { ACTIVE_FACILITY_COOKIE } from "@/lib/facility-select";
+import { safeManageReturn, withQueryParam } from "@/lib/safe-return";
 
-/** Only same-site /manage paths are valid return targets (no open redirects). */
-function safeReturn(value: FormDataEntryValue | null, fallback: string): string {
-  const v = typeof value === "string" ? value : "";
-  return /^\/manage(\/[A-Za-z0-9_\-/]*)?$/.test(v) ? v : fallback;
-}
-function backOk(path: string, code: OkCode): never { redirect(`${path}?ok=${code}`); }
-function backError(path: string, code: ErrorCode): never { redirect(`${path}?error=${code}`); }
+const safeReturn = safeManageReturn;
+function backOk(path: string, code: OkCode): never { redirect(withQueryParam(path, "ok", code)); }
+function backError(path: string, code: ErrorCode): never { redirect(withQueryParam(path, "error", code)); }
 
 // ------------------------------------------------------------------ assets
 
@@ -153,6 +151,22 @@ export async function setStaffActiveAction(formData: FormData) {
   if (error) backError("/manage/staff", errorCodeFromDb(error.message));
   revalidatePath("/manage/staff");
   backOk("/manage/staff", active ? "staff_reactivated" : "staff_deactivated");
+}
+
+/**
+ * Lost phone or someone who has left: switches off a person's passkeys, one (passkeyId) or all of them. A passkey belongs to the person, so this
+ * applies at every facility they work at. Their Employee ID and PIN still work. Audited.
+ */
+export async function revokeStaffPasskeysAction(formData: FormData) {
+  const id = uuidSchema.safeParse(formData.get("staffId"));
+  const rawPasskey = formData.get("passkeyId");
+  const passkey = rawPasskey === null || rawPasskey === "" ? null : uuidSchema.safeParse(rawPasskey);
+  if (!id.success || (passkey !== null && !passkey.success)) backError("/manage/staff", "unknown_person");
+  const { supabase } = await getManagerContext();
+  const { error } = await supabase.rpc("revoke_staff_passkeys", { p_staff_id: id.data!, p_passkey_id: passkey === null ? null : passkey.data! });
+  if (error) backError("/manage/staff", errorCodeFromDb(error.message));
+  revalidatePath("/manage/staff");
+  backOk("/manage/staff", "staff_passkeys_revoked");
 }
 
 // ----------------------------------------------------------------- kiosks
@@ -325,7 +339,7 @@ export async function saveAlertSettingsAction(formData: FormData) {
 
 export async function saveNotificationPrefsAction(formData: FormData) {
   const { supabase } = await getManagerContext();
-  for (const kind of ["overdue", "fault", "maintenance"] as const) {
+  for (const { kind } of PERSONAL_ALERT_KINDS) {
     const { error } = await supabase.rpc("set_notification_pref", { p_kind: kind, p_enabled: formData.get(kind) === "on" });
     if (error) backError("/manage/settings", errorCodeFromDb(error.message));
   }
@@ -334,26 +348,54 @@ export async function saveNotificationPrefsAction(formData: FormData) {
 
 // ----------------------------------------------------------- shifts and due times
 
+/** Same limit as set_facility_rules in the database. */
+const MAX_SHIFT_ROWS = 6;
+
 const rulesSchema = z.object({
   dueRule: z.enum(["hours", "end_of_shift"]),
-  hours: z.coerce.number().int().min(1).max(720),
+  // The number of hours is only needed for the fixed-hours rule. With end-of-shift returns it may be left blank (the saved value is kept).
+  hours: z.preprocess((v) => (v === "" || v == null ? undefined : v), z.coerce.number().int().min(1).max(720).optional()),
   grace: z.coerce.number().int().min(0).max(1440),
-});
+}).refine((v) => v.dueRule === "end_of_shift" || v.hours !== undefined, { path: ["hours"], message: "Enter the number of hours" });
 
 export async function saveRulesAction(formData: FormData) {
   const parsed = rulesSchema.safeParse({ dueRule: formData.get("dueRule"), hours: formData.get("hours"), grace: formData.get("grace") });
   if (!parsed.success) backError("/manage/settings", "rules_invalid");
+  // The database allows up to MAX_SHIFT_ROWS shifts. Never drop a row silently: anything filled in beyond that is refused.
   const shifts: { name: string; start: string; end: string }[] = [];
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < MAX_SHIFT_ROWS + 10; i++) {
     const name = String(formData.get(`name${i}`) ?? "").trim();
     const start = String(formData.get(`start${i}`) ?? "").trim();
     const end = String(formData.get(`end${i}`) ?? "").trim();
     if (!name && !start && !end) continue;
+    if (i >= MAX_SHIFT_ROWS) redirect(`/manage/settings?error=rules_invalid&detail=${encodeURIComponent("Use at most 6 shifts")}`);
     shifts.push({ name, start, end });
   }
   const { supabase, facility } = await getManagerContext();
   const { error } = await supabase.rpc("set_facility_rules", {
-    p_facility_id: facility.id, p_due_rule: parsed.data!.dueRule, p_hours: parsed.data!.hours, p_grace_minutes: parsed.data!.grace, p_shifts: shifts,
+    p_facility_id: facility.id, p_due_rule: parsed.data!.dueRule, p_hours: parsed.data!.hours ?? null, p_grace_minutes: parsed.data!.grace, p_shifts: shifts,
+  });
+  if (error) {
+    const friendly = ruleMessage(error.message);
+    if (friendly) redirect(`/manage/settings?error=rules_invalid&detail=${encodeURIComponent(friendly)}`);
+    backError("/manage/settings", errorCodeFromDb(error.message));
+  }
+  revalidatePath("/manage", "layout");
+  backOk("/manage/settings", "rules_saved");
+}
+
+const policySchema = z.object({
+  early: z.coerce.number().int().min(0).max(60),
+  outOfShift: z.enum(["block", "fixed_hours"]),
+});
+
+/** Early-collection allowance and what happens when nobody's shift is running. Manager-only, audited by the database function. */
+export async function saveShiftPolicyAction(formData: FormData) {
+  const parsed = policySchema.safeParse({ early: formData.get("early"), outOfShift: formData.get("outOfShift") });
+  if (!parsed.success) backError("/manage/settings", "rules_invalid");
+  const { supabase, facility } = await getManagerContext();
+  const { error } = await supabase.rpc("set_facility_shift_policy", {
+    p_facility_id: facility.id, p_early_minutes: parsed.data!.early, p_out_of_shift_policy: parsed.data!.outOfShift,
   });
   if (error) {
     const friendly = ruleMessage(error.message);
@@ -369,7 +411,7 @@ function ruleMessage(message: string): string | null {
   const known = [
     "Shifts must not overlap", "At most two shifts can overlap at the same time", "Two shifts can overlap by at most 2 hours (a handover)", "Shift names cannot contain |", "Shift times must look like 07:00", "A shift must start and end at different times", "Shift names must be different",
     "Each shift needs a name of up to 40 characters", "Add at least one shift to use end-of-shift due times", "Hours must be between 1 and 720",
-    "Grace must be between 0 and 1440 minutes", "Use at most 6 shifts",
+    "Grace must be between 0 and 1440 minutes", "Use at most 6 shifts", "Early collection must be between 0 and 60 minutes", "Unknown out-of-shift rule",
   ];
   return known.find((k) => message.includes(k)) ?? null;
 }

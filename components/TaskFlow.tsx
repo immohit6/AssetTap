@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { FieldInput, type Answers } from "@/components/InspectionFlow";
+import { StaffError, staffPrimary, staffSecondary } from "@/components/StaffPresentation";
 import { visibleFields, type Definition } from "@/lib/forms";
 import type { TaskActResult, TaskInfo } from "@/lib/staff-api";
 
@@ -23,12 +24,24 @@ export function TaskFlow({ initial, timezone, act, reload }: { initial: TaskInfo
     setBusy(true); setError(null); setMessage(null);
     const payload: Answers = {};
     if (action === "complete") for (const f of shown) { const v = answers[f.key]; if (v !== undefined && v !== "" && !(Array.isArray(v) && v.length === 0)) payload[f.key] = v; }
-    const r = await act({ employeeRef: ref, pin, occurrenceId: task.id, action, answers: action === "complete" ? payload : undefined, note: action === "complete" ? note.trim() || undefined : undefined });
-    setBusy(false); setPin("");
-    if (!r.ok) { setError(r.message ?? "Something went wrong. Please try again."); if (r.code === "task_claimed" || r.code === "task_closed") setTasks(await reload()); return; }
-    setMessage(r.completed || r.already ? (r.late ? "Done. Recorded as late. Thank you." : "Done. Thank you.") : r.claimed ? "You have this task. Finish it within 2 hours." : "Released.");
-    setTasks(await reload());
-    if (action !== "claim") { setOpen(null); setAnswers({}); setNote(""); }
+    setPin("");
+    try {
+      const r = await act({ employeeRef: ref, pin, occurrenceId: task.id, action, answers: action === "complete" ? payload : undefined, note: action === "complete" ? note.trim() || undefined : undefined });
+      if (!r.ok) {
+        setError(r.message ?? "Something went wrong. Please try again.");
+        if (r.code === "task_claimed" || r.code === "task_closed") setTasks(await reload().catch(() => tasks));
+        return;
+      }
+      setMessage(r.completed || r.already ? (r.late ? "Done. Recorded as late. Thank you." : "Done. Thank you.") : r.claimed ? "You have this task. Finish it within 2 hours." : "Released.");
+      if (action !== "claim") { setOpen(null); setRef(""); setAnswers({}); setNote(""); }
+      const updated = await reload().catch(() => null);
+      if (updated) setTasks(updated);
+      else setMessage((confirmed) => `${confirmed} Refresh the page to see the latest tasks.`);
+    } catch {
+      setError("We couldn't confirm the update. Check your connection, enter your PIN and try again.");
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
@@ -37,8 +50,9 @@ export function TaskFlow({ initial, timezone, act, reload }: { initial: TaskInfo
       {tasks.length === 0 && <p className="rounded-lg border border-slate-300 p-5 text-center">No tasks to do right now.</p>}
       <ul className="space-y-3">
         {tasks.map((t) => (
-          <li key={t.id} className="rounded-lg border border-slate-300 p-4">
-            <button type="button" onClick={() => { setOpen(open === t.id ? null : t.id); setError(null); setMessage(null); setAnswers({}); }} aria-expanded={open === t.id} className="w-full text-left">
+          <li key={t.id} className="rounded-2xl border border-slate-300 bg-white p-4">
+            <button type="button" onClick={() => { setOpen(open === t.id ? null : t.id); setError(null); setMessage(null); setAnswers({}); setRef(""); setPin(""); setNote(""); }}
+              disabled={busy} aria-expanded={open === t.id} className="min-h-11 w-full rounded-md text-left">
               <span className="block text-lg font-semibold">{t.title}</span>
               <span className="block text-sm text-slate-700">Due {time(t.due_at, timezone)}{t.overdue ? " (overdue)" : ""}{t.claimed ? " · someone is doing this" : ""}</span>
             </button>
@@ -48,11 +62,13 @@ export function TaskFlow({ initial, timezone, act, reload }: { initial: TaskInfo
                 <div><label htmlFor={`note-${t.id}`} className="label">Note (optional)</label><input id={`note-${t.id}`} value={note} onChange={(e) => setNote(e.target.value)} maxLength={200} className="field" /></div>
                 <div><label htmlFor={`ref-${t.id}`} className="label">Employee ID</label><input id={`ref-${t.id}`} value={ref} onChange={(e) => setRef(e.target.value)} autoComplete="off" autoCapitalize="none" className="field" /></div>
                 <div><label htmlFor={`pin-${t.id}`} className="label">PIN</label><input id={`pin-${t.id}`} value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 6))} inputMode="numeric" type="password" autoComplete="off" className="field" /></div>
-                {error && <p role="alert" className="font-semibold text-red-700">{error}</p>}
-                <div className="flex flex-wrap gap-2">
-                  <button type="submit" disabled={busy} className="btn btn-primary">{busy ? "Saving…" : "Mark done"}</button>
-                  <button type="button" disabled={busy} onClick={() => void run("claim")} className="btn btn-secondary">I&apos;m doing this</button>
-                  <button type="button" disabled={busy} onClick={() => void run("release")} className="btn btn-secondary">Release</button>
+                <StaffError message={error} />
+                <div className="grid gap-2">
+                  <button type="submit" disabled={busy} className={staffPrimary}>{busy ? "Saving…" : "Mark done"}</button>
+                  <div className="grid gap-2 min-[340px]:grid-cols-2">
+                    <button type="button" disabled={busy} onClick={() => void run("claim")} className={staffSecondary}>I&apos;m doing this</button>
+                    <button type="button" disabled={busy} onClick={() => void run("release")} className={staffSecondary}>Release</button>
+                  </div>
                 </div>
               </form>
             )}

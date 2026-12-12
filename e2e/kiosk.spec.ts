@@ -42,6 +42,26 @@ test.describe("shared tablet", () => {
     await expect(page.getByText("Alice")).toHaveCount(0);
   });
 
+  test("the optional PIN keypad clears masked entry for the next person", async ({ page }) => {
+    const person = fixture().staff.alice;
+    await page.goto("/kiosk");
+    await idBox(page).fill(person.ref);
+    await page.getByRole("button", { name: "Next" }).click();
+    const pin = pinBox(page);
+    await expect(pin).toHaveAttribute("type", "password");
+    await page.getByRole("button", { name: "Use on-screen keypad" }).click();
+    const keypad = page.getByRole("group", { name: "Numeric PIN keypad" });
+    await keypad.getByRole("button", { name: "0", exact: true }).click();
+    await keypad.getByRole("button", { name: "Delete digit" }).click();
+    for (const digit of person.pin) await keypad.getByRole("button", { name: digit, exact: true }).click();
+    await expect(pin).toHaveValue(person.pin);
+    await page.getByRole("button", { name: "Continue" }).click();
+    await expect(page.getByRole("heading", { name: /Hi Alice/ })).toBeVisible();
+    await page.getByRole("button", { name: "Finish", exact: true }).first().click();
+    await expect(idBox(page)).toHaveValue("");
+    await expect(keypad).toHaveCount(0);
+  });
+
   test("a typo-prone colleague is limited on their own, and the next person still signs in (S-2)", async ({ page }) => {
     const typist = { ref: (await newPerson("Terry Typo", "ABCD2345", "482915")).ref, pin: "482915" };   // a fresh person, so runs never share counters
     await page.goto("/kiosk");

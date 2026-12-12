@@ -19,7 +19,7 @@ export async function platformLoginAction(_prev: FormState, formData: FormData):
   if (!(await withinLimits([
     { kind: "platform-login-ip", value: ip, windowSeconds: 900, max: 10 },
     { kind: "platform-login-email", value: parsed.data.email, windowSeconds: 900, max: 5 },
-  ]))) return { error: "Too many attempts. Please wait a few minutes and try again." };
+  ], { failClosed: true }))) return { error: "Too many attempts. Please wait a few minutes and try again." };
   const supabase = await createClient();
   const { error } = await supabase.auth.signInWithPassword(parsed.data);
   if (error) return { error: GENERIC };

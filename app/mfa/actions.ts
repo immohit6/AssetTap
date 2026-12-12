@@ -1,4 +1,5 @@
 "use server";
+import { safeNext } from "@/lib/safe-next";
 import { redirect } from "next/navigation";
 import { CODE_PATTERN, normaliseCode } from "@/lib/mfa";
 import { createClient } from "@/lib/supabase/server";
@@ -14,8 +15,7 @@ export interface MfaState {
 
 const WRONG = "That code didn't work. Check the code in your app and that your phone's clock is correct, then try again.";
 /** Where a finished second step may send someone. Anything else goes to the manager area (no open redirect). */
-const NEXT = /^\/(manage|platform)(\/[a-z0-9-]+){0,3}$/;
-const nextOf = (formData: FormData) => { const n = String(formData.get("next") ?? ""); return NEXT.test(n) ? n : "/manage"; };
+const nextOf = (formData: FormData) => safeNext(formData.get("next"), "/manage");
 
 /** Starts (or restarts) setting up an authenticator app. Any earlier unconfirmed attempt is discarded. */
 export async function startEnrolAction(): Promise<MfaState> {

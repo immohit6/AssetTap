@@ -21,6 +21,10 @@ export const OK_MESSAGES = {
   item_moved: "Item moved to the chosen person. Any waiting hand-over was cancelled.",
   badge_saved: "Badge saved. They can now tap it, then enter their PIN.",
   badge_removed: "Badge switched off. It no longer signs anyone in.",
+  staff_passkeys_revoked: "Passkeys switched off. They can still sign in with their Employee ID and PIN.",
+  upgrade_requested: "Thanks. We have recorded your request. The people who manage your plan can see it.",
+  upgrade_already_requested: "You have already asked about this. Your request is with the people who manage your plan.",
+  upgrade_can_do_yourself: "You can change the plan yourself. Choose a plan below.",
   badge_signin_on: "Badge sign-in is on for this facility. Staff with a registered badge can tap it, then enter their PIN.",
   badge_signin_off: "Badge sign-in is off for this facility. Everyone signs in with their Employee ID and PIN.",
   client_created: "Client set up. Their administrator can now sign in and will see the organisation. You are its owner.",
@@ -59,6 +63,8 @@ export const OK_MESSAGES = {
 } as const;
 
 export const ERROR_MESSAGES = {
+  upgrade_request_failed: "We could not record your request. Please try again.",
+  upgrade_rate_limited: "You have sent several requests today. Please try again tomorrow.",
   unknown_item: "Unknown item.",
   extend_invalid: "Choose how much longer (up to 7 days from now) and give a short reason.",
   handover_none: "There is no shift handover at the moment. A handover can be confirmed from an hour before the change until four hours after it.",

@@ -1,31 +1,68 @@
 @import "tailwindcss";
 
-@theme {
-  --color-brand-50: #effaf8;
-  --color-brand-100: #d3f3ee;
-  --color-brand-600: #0f766e;
-  --color-brand-700: #0b5f58;
-  --color-brand-900: #0a3d39;
-  --color-focus: #0f766e;
+/* Fontsource Instrument Sans 5.3.1, licensed under the SIL Open Font Licence. */
+@font-face {
+  font-family: "Instrument Sans Wordmark";
+  src: url("./fonts/instrument-sans-latin.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+}
+
+@theme static {
+  --color-brand-paper: #f8fbfc;
+  --color-brand-50: #e5f4f2;
+  --color-brand-100: #ddf4ef;
+  --color-brand-200: #b9dad6;
+  --color-brand-600: #007a70;
+  --color-brand-700: #00655d;
+  --color-brand-900: #122b45;
+  --color-brand-muted: #425a6c;
+  --color-brand-line: #d4e3e9;
+  --color-brand-outline: #9fbdbf;
+  --color-focus: var(--color-brand-600);
+  --color-slate-50: var(--color-brand-paper);
+  --color-slate-900: var(--color-brand-900);
   --radius-card: 0.75rem;
   --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 }
 
 html { -webkit-text-size-adjust: 100%; }
-body { @apply bg-slate-50 text-slate-900 antialiased; }
+body { @apply bg-brand-paper text-brand-900 antialiased; }
+
+/* Public pages and customer entry use ink blue with slate-blue controls. */
+.marketing, .public-account {
+  --color-brand-50: #edf3f8;
+  --color-brand-100: #dce8f5;
+  --color-brand-600: #23548a;
+  --color-brand-700: #193e68;
+  --color-brand-outline: #6c819b;
+  --color-focus: var(--color-brand-600);
+  accent-color: var(--color-brand-600);
+}
 
 :where(a, button, input, select, textarea, summary):focus-visible {
   outline: 3px solid var(--color-focus);
   outline-offset: 2px;
 }
 
-.btn { @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 py-2 text-base font-semibold transition disabled:cursor-not-allowed disabled:opacity-50; }
+.btn { @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 py-2 text-base font-semibold transition disabled:cursor-not-allowed disabled:opacity-50; }
 .btn-primary { @apply bg-brand-600 text-white hover:bg-brand-700; }
 .btn-secondary { @apply border border-slate-300 bg-white text-slate-900 hover:bg-slate-100; }
 .btn-danger { @apply bg-red-700 text-white hover:bg-red-800; }
-.field { @apply block min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base text-slate-900; }
-.label { @apply mb-1 block text-sm font-medium text-slate-700; }
-.card { @apply rounded-xl border border-slate-200 bg-white p-4 shadow-sm; }
+.field { @apply block min-h-11 w-full min-w-0 max-w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-base text-slate-900 transition-colors hover:border-brand-600 focus:border-brand-700; }
+.label { @apply mb-1 block text-sm font-semibold text-slate-700; }
+@layer components {
+  .card { @apply min-w-0 rounded-2xl border border-brand-line bg-white p-4 shadow-[0_7px_24px_-21px_#122b4570]; }
+}
+
+.platform-console form .field {
+  @apply min-w-0 max-w-full rounded-xl border-slate-300 bg-slate-50 transition-colors hover:border-brand-600 focus:bg-white disabled:opacity-60;
+}
+.platform-console form .label { @apply font-semibold text-brand-900; }
+.platform-console form :is(input[type="checkbox"], input[type="radio"]) { @apply size-4 shrink-0 accent-brand-700; }
+.platform-console form .btn { @apply max-w-full rounded-xl text-sm; }
+.platform-console details form:has(.field) { @apply min-w-0 rounded-2xl border border-slate-200 bg-white p-4; }
 
 /* People who ask their device for less motion get none. */
 @media (prefers-reduced-motion: reduce) {
@@ -36,9 +73,91 @@ body { @apply bg-slate-50 text-slate-900 antialiased; }
 .label-sheet { display: grid; grid-template-columns: repeat(3, 70mm); grid-auto-rows: 42mm; justify-content: center; }
 .label-cell { @apply flex items-center gap-2 overflow-hidden border border-dashed border-slate-300 p-2; break-inside: avoid; }
 .label-cell svg { width: 30mm; height: 30mm; flex: none; }
+@media screen {
+  .label-sheet { grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); grid-auto-rows: auto; gap: 0.75rem; }
+  .label-cell { min-width: 0; min-height: 7.5rem; overflow-wrap: anywhere; }
+  .label-cell svg { width: 5rem; height: 5rem; }
+}
 @media print {
   @page { size: A4; margin: 8mm; }
   body { background: white; }
   .no-print { display: none !important; }
   .label-cell { border-color: #ddd; }
+}
+
+/* The same surfaces and interaction detail carry through every workspace tab. */
+.brand-masthead { background: var(--color-brand-900); color: var(--color-white); }
+.site-wordmark {
+  font-family: "Instrument Sans Wordmark", var(--font-sans);
+  font-weight: 600;
+  letter-spacing: -.023em;
+}
+.brand-masthead .site-wordmark { color: var(--color-white); }
+.brand-masthead .site-wordmark > span { background: var(--color-brand-100); color: var(--color-brand-900); }
+.brand-masthead :focus-visible { outline-color: var(--color-brand-100); }
+
+.workspace-mobile-nav {
+  background: var(--color-brand-50);
+  border-bottom: 1px solid var(--color-brand-line);
+}
+.workspace-rail {
+  padding: .7rem;
+  border: 1px solid var(--color-brand-line);
+  border-radius: 1rem;
+  background: var(--color-white);
+  box-shadow: 0 8px 24px -20px #122b4555;
+}
+.workspace-nav-group { padding-block: .45rem; }
+.workspace-nav-group + .workspace-nav-group { border-top: 1px solid var(--color-brand-line); }
+.workspace-main { overflow-wrap: anywhere; }
+.workspace-main > h1 { color: var(--color-brand-900); font-size: clamp(1.65rem, 3.2vw, 2.25rem); line-height: 1.12; }
+.workspace-main h1 { letter-spacing: -.035em; }
+.workspace-main :is(.btn, .field) { max-width: 100%; }
+.workspace-main :is(form, fieldset, details) { min-width: 0; }
+.workspace-main .field:where(input, select, textarea) { min-width: 0; }
+.workspace-main :is(input[type="checkbox"], input[type="radio"]) { accent-color: var(--color-brand-700); }
+.workspace-main table { overflow-wrap: anywhere; }
+.workspace-main table th[scope="col"] { color: var(--color-brand-900); }
+body:has(dialog[data-upgrade-dialog][open]) { overflow: hidden; }
+
+.record-table-frame { min-width: 0; }
+.record-table { table-layout: fixed; }
+.record-table :is(th, td) { padding: .75rem; vertical-align: top; white-space: normal; overflow-wrap: anywhere; }
+.record-table thead { background: var(--color-brand-50); }
+.record-label { display: none; }
+
+@media (max-width: 79.999rem) {
+  .record-table,
+  .record-table tbody { display: block; }
+  .record-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .record-table tbody { display: grid; gap: .65rem; }
+  .record-table tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .6rem .85rem;
+    padding: .85rem;
+    border: 1px solid var(--color-brand-line);
+    border-radius: .8rem;
+    background: white;
+  }
+  .record-table tbody :is(th, td) { min-width: 0; padding: 0; }
+  .record-table tbody th { grid-column: 1 / -1; order: -1; color: var(--color-brand-900); }
+  .record-label { display: block; margin-bottom: .18rem; color: var(--color-brand-muted); font-size: .75rem; font-weight: 700; }
+}
+
+.reading-page { overflow-wrap: anywhere; }
+.reading-page h1 {
+  color: var(--color-brand-900);
+  font-size: clamp(1.8rem, 5vw, 2.7rem);
+  line-height: 1.1;
+  letter-spacing: -.035em;
 }

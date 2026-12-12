@@ -3,9 +3,9 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: { default: "AssetTap: Scan. Collect. Return.", template: "%s | AssetTap" },
-  description: "Know who has the phone, radio or key, on every shift. Built for Australian aged care.",
+  description: "Track shared phones, radios and keys across shifts in Australian hospitals and aged care.",
 };
-export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#0f766e" };
+export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#122b45" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

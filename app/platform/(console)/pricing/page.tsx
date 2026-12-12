@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { SubmitButton } from "@/components/SubmitButton";
-import { Alert, Badge, Card, PageHeader } from "@/components/ui";
+import { Alert, Badge, Card, EmptyState, LinkButton, PageHeader } from "@/components/ui";
 import { centsToDollars } from "@/lib/billing/money";
 import { platformWhen, requirePlatform } from "@/lib/platform";
 import { Notice } from "../Notice";
+import { PlanEditForm } from "../PlanEditForm";
 import { createPromotionAction, createStripePricesAction, disablePromotionAction, discardPlanVersionAction, publishPlanVersionAction, migratePlanVersionAction, savePlanVersionAction, sendPromotionToStripeAction, waiveSetupFeeAction } from "./actions";
 
 export const metadata: Metadata = { title: "Billing and pricing", robots: { index: false, follow: false } };
@@ -21,6 +23,75 @@ interface Promo {
 interface PlanRow { key: string; current_version: number; versions: Version[] }
 const TONE = { draft: "neutral", scheduled: "info", published: "success", retired: "neutral" } as const;
 const cents = (c: number) => (c / 100).toFixed(2);
+const money = centsToDollars;
+const items = (limit: number | null) => limit === null ? "Unlimited" : limit.toLocaleString("en-AU");
+const statusLabel = { draft: "Saved draft", scheduled: "Scheduled", published: "Published", retired: "Retired" } as const;
+
+function stripePriceStatus(version: Version) {
+  const test = version.prices.filter((price) => !price.livemode);
+  const recurring = (interval: string) => test.some((price) => price.kind === "recurring" && price.interval === interval);
+  return recurring("monthly") && recurring("annual") && (version.setup_fee_cents === 0 || test.some((price) => price.kind === "setup" && price.interval === "once"));
+}
+
+function VersionReview({ published, proposed }: { published?: Version; proposed: Version }) {
+  const labels = [
+    ["Plan name", published?.display_name, proposed.display_name],
+    ["Monthly price", published && money(published.monthly_cents), money(proposed.monthly_cents)],
+    ["Annual price", published && money(published.annual_cents), money(proposed.annual_cents)],
+    ["One-time setup fee", published && money(published.setup_fee_cents), money(proposed.setup_fee_cents)],
+    ["Items per facility", published && items(published.max_assets), items(proposed.max_assets)],
+  ];
+  return (
+    <div className="my-3 overflow-hidden rounded-xl border border-slate-200">
+      <table className="w-full table-fixed text-left text-sm">
+        <caption className="bg-slate-50 px-3 py-2 text-left font-semibold text-slate-900">Changes from the published version</caption>
+        <thead className="bg-slate-50"><tr>
+          <th scope="col" className="px-2 py-2 sm:px-3">Detail</th>
+          <th scope="col" className="px-2 py-2 sm:px-3">{published ? `Published v${published.version}` : "Published"}</th>
+          <th scope="col" className="px-2 py-2 sm:px-3">{statusLabel[proposed.status]} v{proposed.version}</th>
+        </tr></thead>
+        <tbody className="divide-y divide-slate-200">
+          {labels.map(([label, before, after]) => <tr key={label}>
+            <th scope="row" className="px-2 py-2 font-medium text-slate-800 sm:px-3">{label}</th>
+            <td className="px-2 py-2 text-slate-700 sm:px-3">{before ?? "—"}</td>
+            <td className={`px-2 py-2 sm:px-3 ${before !== after ? "bg-brand-50 font-semibold text-brand-900" : ""}`}>{after}</td>
+          </tr>)}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function PublishedPricing({ plans }: { plans: PlanRow[] }) {
+  if (plans.length === 0) return <EmptyState title="No published plan versions to compare" />;
+  return (
+    <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" role="list">
+      {plans.map((plan) => {
+        const published = plan.versions.find((version) => version.status === "published");
+        const open = plan.versions.find((version) => version.status === "draft" || version.status === "scheduled");
+        return (
+          <li key={plan.key} className="flex min-w-0 flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4">
+            <h3 className="text-lg font-bold text-slate-900">{published?.display_name ?? open?.display_name ?? plan.key}</h3>
+            <p className="flex flex-wrap gap-1.5">
+              {published ? <Badge tone="success">Published v{published.version}</Badge> : <Badge>No published version</Badge>}
+              {open && <Badge tone={TONE[open.status]}>{statusLabel[open.status]} v{open.version}</Badge>}
+            </p>
+            {published && <dl className="grid grid-cols-2 gap-2 text-sm tabular-nums">
+              <div><dt className="text-slate-700">Monthly</dt><dd className="font-semibold">{money(published.monthly_cents)}</dd></div>
+              <div><dt className="text-slate-700">Annual</dt><dd className="font-semibold">{money(published.annual_cents)}</dd></div>
+              <div><dt className="text-slate-700">One-time setup fee</dt><dd className="font-semibold">{money(published.setup_fee_cents)}</dd></div>
+              <div><dt className="text-slate-700">Items per facility</dt><dd className="font-semibold">{items(published.max_assets)}</dd></div>
+            </dl>}
+            <Link href={`#version-${plan.key}`} className="mt-auto inline-flex min-h-11 items-center text-sm font-semibold text-brand-900 underline underline-offset-4">
+              Manage versions<span className="sr-only"> of {published?.display_name ?? open?.display_name ?? plan.key}</span>
+            </Link>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 
 /** Prices, setup fees and what is published. Platform owners only. Customers who already subscribed keep the price they signed up on. */
 export default async function PricingPage({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string }> }) {
@@ -35,25 +106,46 @@ export default async function PricingPage({ searchParams }: { searchParams: Prom
   const promos = ((promoRes.data ?? []) as Promo[]);
   const orgs = (orgRes.data ?? []) as { id: string; name: string }[];
   const movable = (migRes.data ?? []) as { org_id: string; org_name: string; plan_key: string; interval: string; from_version: number; to_version: number; from_cents: number; to_cents: number }[];
-  const money = (c: number) => `$${(c / 100).toFixed(2)}`;
   const waivable =(candidates.data ?? []) as { org_id: string; org_name: string; plan_key: string }[];
   return (
     <>
-      <PageHeader title="Billing and pricing" intro="Prices are AUD and exclude GST (shown to customers as + GST). A new version never changes what an existing customer pays: they stay on the version they signed up on. Every change needs a fresh authenticator code and is logged. Stripe prices are created in test mode only." />
+      <PageHeader
+        title="Pricing versions and promotions"
+        intro="Review the prices customers see, prepare the next version and manage discounts. All amounts are in AUD, excluding GST."
+        actions={<LinkButton href="/pricing">View public pricing</LinkButton>}
+      />
       <Notice ok={sp.ok} error={sp.error} />
+      <nav aria-label="Pricing management sections" className="mb-6 flex flex-wrap gap-2">
+        <LinkButton href="/platform/plans">Compare plans and features</LinkButton>
+        <LinkButton href="#promotion-management">Promotions</LinkButton>
+        <LinkButton href="#customer-pricing">Customer pricing</LinkButton>
+      </nav>
+      <section aria-labelledby="published-pricing" className="mb-6">
+        <h2 id="published-pricing" className="mb-2 text-xl font-bold text-slate-900">Published pricing</h2>
+        <p className="mb-4 text-sm text-slate-700">Existing subscribers keep their version. A saved draft becomes public after it is published or its scheduled start takes effect.</p>
+        <PublishedPricing plans={plans} />
+      </section>
       <div className="grid gap-4">
         {plans.map((plan) => {
           const open = plan.versions.find((v) => v.status === "draft" || v.status === "scheduled");
           const live = plan.versions.find((v) => v.status === "published");
-          const hasPrices = (v: Version) => v.prices.filter((p) => !p.livemode).length >= (v.setup_fee_cents > 0 ? 3 : 2);
+          const name = live?.display_name ?? open?.display_name ?? plan.key;
           return (
-            <Card key={plan.key} title={`${live?.display_name ?? plan.key} (${plan.key})`}>
-              <p className="text-sm text-slate-700">{live ? `Live: ${centsToDollars(live.monthly_cents)} a month + GST, ${centsToDollars(live.annual_cents)} a year, setup ${centsToDollars(live.setup_fee_cents)}, ${live.max_assets ?? "unlimited"} items. ${live.subscribers} paying customer${live.subscribers === 1 ? "" : "s"} on this version.` : "Nothing published."}</p>
-              <h3 className="mt-4 font-semibold">{open ? `Version ${open.version} (${open.status})` : "Start a new version"}</h3>
+            <section key={plan.key} id={`version-${plan.key}`} aria-labelledby={`heading-${plan.key}`} className="card scroll-mt-5">
+              <header className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                <h2 id={`heading-${plan.key}`} className="text-lg font-bold text-slate-900">{name} pricing versions</h2>
+                {open && <Badge tone={TONE[open.status]}>{statusLabel[open.status]} v{open.version}</Badge>}
+              </header>
+              <p className="text-sm text-slate-700">{live ? `${live.subscribers} ${live.subscribers === 1 ? "subscriber uses" : "subscribers use"} published version ${live.version}. Existing subscription prices are kept on publication.` : "No version of this plan is published."}</p>
               {open?.status === "scheduled" ? (
-                <p className="text-sm text-slate-700">Takes effect {platformWhen(open.effective_from)}. {centsToDollars(open.monthly_cents)} a month, setup {centsToDollars(open.setup_fee_cents)}.</p>
+                <>
+                  <p className="mt-3 text-sm font-semibold text-slate-900">Scheduled to take effect {platformWhen(open.effective_from)}.</p>
+                  <VersionReview published={live} proposed={open} />
+                </>
               ) : (
-                <form action={savePlanVersionAction} className="mt-2 grid max-w-2xl gap-3 sm:grid-cols-2">
+                <details className="mt-3" open={open?.status === "draft" ? true : undefined}>
+                  <summary className="min-h-11 cursor-pointer py-2 font-semibold text-slate-900">{open ? "Edit draft pricing" : "Start a new version"}</summary>
+                <PlanEditForm action={savePlanVersionAction} className="mt-2 grid max-w-2xl gap-3 sm:grid-cols-2">
                   <input type="hidden" name="plan" value={plan.key} />
                   <div><label className="label" htmlFor={`n-${plan.key}`}>Display name</label><input id={`n-${plan.key}`} name="display_name" required minLength={2} maxLength={40} defaultValue={open?.display_name ?? live?.display_name ?? ""} className="field" /></div>
                   <div><label className="label" htmlFor={`l-${plan.key}`}>Active items per facility (blank = unlimited)</label><input id={`l-${plan.key}`} name="max_assets" inputMode="numeric" pattern="\d{0,6}" defaultValue={open ? open.max_assets ?? "" : live?.max_assets ?? ""} className="field" /></div>
@@ -62,7 +154,8 @@ export default async function PricingPage({ searchParams }: { searchParams: Prom
                   <div><label className="label" htmlFor={`s-${plan.key}`}>One-time setup fee, $ ex GST</label><input id={`s-${plan.key}`} name="setup" required inputMode="decimal" defaultValue={cents((open ?? live)?.setup_fee_cents ?? 0)} className="field" /></div>
                   <div><label className="label" htmlFor={`t-${plan.key}`}>Note (optional)</label><input id={`t-${plan.key}`} name="note" maxLength={300} defaultValue={open?.note ?? ""} className="field" /></div>
                   <div className="sm:col-span-2"><SubmitButton pendingText="Saving…" className="btn btn-secondary">Save draft</SubmitButton></div>
-                </form>
+                </PlanEditForm>
+                </details>
               )}
               {open && (
                 <div className="mt-4 grid gap-3 border-t border-slate-200 pt-3">
@@ -70,16 +163,21 @@ export default async function PricingPage({ searchParams }: { searchParams: Prom
                     <form action={createStripePricesAction} className="flex flex-wrap items-center gap-3">
                       <input type="hidden" name="plan" value={plan.key} /><input type="hidden" name="version" value={open.version} />
                       <SubmitButton pendingText="Creating in Stripe…" className="btn btn-secondary">Create Stripe test prices</SubmitButton>
-                      {hasPrices(open) ? <Badge tone="success">Test prices ready</Badge> : <Badge tone="warning">No Stripe prices yet</Badge>}
+                      {stripePriceStatus(open) ? <Badge tone="success">Stripe test prices recorded</Badge> : <Badge tone="warning">Stripe test prices incomplete</Badge>}
                     </form>
                   )}
                   {open.status === "draft" && (
-                    <form action={publishPlanVersionAction} className="grid max-w-2xl gap-3 sm:grid-cols-2">
-                      <input type="hidden" name="plan" value={plan.key} /><input type="hidden" name="version" value={open.version} />
-                      <div><label className="label" htmlFor={`w-${plan.key}`}>Start date (blank = now)</label><input id={`w-${plan.key}`} name="when" type="date" className="field" /></div>
-                      <div><label className="label" htmlFor={`r-${plan.key}`}>Reason</label><input id={`r-${plan.key}`} name="reason" required minLength={5} maxLength={300} className="field" /></div>
-                      <div className="sm:col-span-2"><SubmitButton pendingText="Publishing…">Publish or schedule version {open.version}</SubmitButton></div>
-                    </form>
+                    <details>
+                      <summary className="min-h-11 cursor-pointer py-2 font-semibold text-slate-900">Review the saved draft and publish</summary>
+                      <VersionReview published={live} proposed={open} />
+                      <p className="mb-3 text-sm text-slate-700">Review the saved values above. Save any edits before publishing. Existing subscribers keep their current price, and item-limit changes may be blocked while they use an older version.</p>
+                      <form action={publishPlanVersionAction} className="grid max-w-2xl gap-3 sm:grid-cols-2">
+                        <input type="hidden" name="plan" value={plan.key} /><input type="hidden" name="version" value={open.version} />
+                        <div><label className="label" htmlFor={`w-${plan.key}`}>Schedule start (leave blank to publish now)</label><input id={`w-${plan.key}`} name="when" type="date" className="field" /></div>
+                        <div><label className="label" htmlFor={`r-${plan.key}`}>Reason</label><input id={`r-${plan.key}`} name="reason" required minLength={5} maxLength={300} className="field" /></div>
+                        <div className="sm:col-span-2"><SubmitButton pendingText="Submitting…">Publish or schedule version {open.version}</SubmitButton></div>
+                      </form>
+                    </details>
                   )}
                   <form action={discardPlanVersionAction} className="flex flex-wrap items-end gap-2">
                     <input type="hidden" name="plan" value={plan.key} /><input type="hidden" name="version" value={open.version} />
@@ -89,19 +187,20 @@ export default async function PricingPage({ searchParams }: { searchParams: Prom
                   </form>
                 </div>
               )}
-              <details className="mt-4"><summary className="cursor-pointer text-sm font-medium">Version history</summary>
+              <details className="mt-4"><summary className="min-h-11 cursor-pointer py-2 text-sm font-semibold text-slate-900">Version history</summary>
                 <ul className="mt-2 divide-y divide-slate-200 text-sm">
                   {plan.versions.map((v) => (
-                    <li key={v.version} className="py-2">v{v.version} <Badge tone={TONE[v.status]}>{v.status}</Badge> {v.display_name}: {centsToDollars(v.monthly_cents)} a month, {centsToDollars(v.annual_cents)} a year, setup {centsToDollars(v.setup_fee_cents)}, {v.max_assets ?? "unlimited"} items · {v.subscribers} paying · {v.published_at ? `published ${platformWhen(v.published_at)}` : "never published"}{v.note ? ` · ${v.note}` : ""}</li>
+                    <li key={v.version} className="py-2">v{v.version} <Badge tone={TONE[v.status]}>{statusLabel[v.status]}</Badge> {v.display_name} · {money(v.monthly_cents)} monthly · {money(v.annual_cents)} annually · {money(v.setup_fee_cents)} setup · {items(v.max_assets)} items per facility · {v.subscribers} subscribers · {v.published_at ? `Published ${platformWhen(v.published_at)}` : "Never published"}{v.note ? ` · ${v.note}` : ""}</li>
                   ))}
                 </ul>
               </details>
-            </Card>
+            </section>
           );
         })}
-        <Card title="Promotions and codes">
+        <section id="promotion-management" aria-labelledby="promotion-heading" className="card scroll-mt-5">
+          <h2 id="promotion-heading" className="mb-2 text-lg font-bold text-slate-900">Promotions and codes</h2>
           <p className="text-sm text-slate-700">Discounts customers can use when they pay. A code is checked here first, then applied by Stripe (test mode). Rules cannot be edited after creation: disable it and make a new one.</p>
-          {promos.length === 0 ? <p className="mt-3 text-sm">No promotions yet.</p> : (
+          {promoRes.error ? <Alert tone="warning" className="mt-3">Promotions are unavailable. Refresh the page to try again.</Alert> : promos.length === 0 ? <p className="mt-3 text-sm">No promotions yet.</p> : (
             <ul className="mt-3 divide-y divide-slate-200 text-sm">
               {promos.map((m) => (
                 <li key={m.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-3">
@@ -122,7 +221,8 @@ export default async function PricingPage({ searchParams }: { searchParams: Prom
               ))}
             </ul>
           )}
-          <h3 className="mt-5 font-semibold">New promotion</h3>
+          <details className="mt-4">
+          <summary className="min-h-11 cursor-pointer py-2 font-semibold text-slate-900">Create a promotion</summary>
           <form action={createPromotionAction} className="mt-2 grid max-w-2xl gap-3 sm:grid-cols-2">
             <div><label className="label" htmlFor="pc-code">Code</label><input id="pc-code" name="code" required minLength={3} maxLength={30} className="field" /></div>
             <div><label className="label" htmlFor="pc-name">Name</label><input id="pc-name" name="name" required minLength={3} maxLength={80} className="field" /></div>
@@ -134,15 +234,22 @@ export default async function PricingPage({ searchParams }: { searchParams: Prom
             <div><label className="label" htmlFor="pc-max">Total uses allowed (blank = no limit)</label><input id="pc-max" name="max" inputMode="numeric" className="field" /></div>
             <div><label className="label" htmlFor="pc-expires">Last day it can be used (blank = none)</label><input id="pc-expires" name="expires" type="date" className="field" /></div>
             <fieldset className="sm:col-span-1"><legend className="label">Only these plans (none ticked = all)</legend>
-              {["starter", "professional", "business"].map((k) => <label key={k} className="mr-3 inline-flex items-center gap-1 text-sm"><input type="checkbox" name="plans" value={k} />{k}</label>)}</fieldset>
+              {["starter", "professional", "business"].map((key) => {
+                const name = plans.find((plan) => plan.key === key)?.versions.find((version) => version.status === "published")?.display_name ?? key;
+                return <label key={key} className="mr-3 inline-flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" name="plans" value={key} />{name}</label>;
+              })}</fieldset>
             <div className="sm:col-span-2"><label className="label" htmlFor="pc-org">Private offer for one customer (optional)</label>
-              <select id="pc-org" name="org" className="field" defaultValue=""><option value="">Everyone</option>{orgs.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select></div>
+              <select id="pc-org" name="org" className="field" defaultValue=""><option value="">Everyone</option>{orgs.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select>
+              {orgRes.error && <p className="mt-1 text-sm text-slate-700">Customer choices are unavailable. Refresh before creating a private promotion.</p>}</div>
             <div className="sm:col-span-2"><label className="label" htmlFor="pc-reason">Reason</label><input id="pc-reason" name="reason" required minLength={5} maxLength={300} className="field" /></div>
             <div className="sm:col-span-2"><SubmitButton pendingText="Creating…">Create promotion</SubmitButton></div>
           </form>
-        </Card>
+          </details>
+        </section>
+        <section id="customer-pricing" aria-labelledby="customer-pricing-heading" className="grid scroll-mt-5 gap-4">
+          <h2 id="customer-pricing-heading" className="text-xl font-bold text-slate-900">Customer pricing</h2>
         <Card title="Move a customer to the newest price">
-          {movable.length === 0 ? <p className="text-sm text-slate-700">Every paying customer is on the newest price for their plan.</p> : (
+          {migRes.error ? <Alert tone="warning">Could not load customers eligible for a price change.</Alert> : movable.length === 0 ? <p className="text-sm text-slate-700">No customers are eligible to move to a newer price.</p> : (
             <form action={migratePlanVersionAction} className="grid max-w-xl gap-3">
               <p className="text-sm text-slate-700">This changes what the customer pays. Stripe charges or credits the difference for the rest of the current period. Tell the customer first.</p>
               <div><label className="label" htmlFor="mig-org">Customer</label>
@@ -156,7 +263,7 @@ export default async function PricingPage({ searchParams }: { searchParams: Prom
           )}
         </Card>
         <Card title="Waive a setup fee">
-          {waivable.length === 0 ? <p className="text-sm text-slate-700">No customer is waiting to pay a setup fee.</p> : (
+          {candidates.error ? <Alert tone="warning">Could not load customers waiting to pay a setup fee.</Alert> : waivable.length === 0 ? <p className="text-sm text-slate-700">No customer is waiting to pay a setup fee.</p> : (
             <form action={waiveSetupFeeAction} className="grid max-w-xl gap-3">
               <div><label className="label" htmlFor="waive-org">Customer</label>
                 <select id="waive-org" name="org" required className="field" defaultValue="">
@@ -168,6 +275,7 @@ export default async function PricingPage({ searchParams }: { searchParams: Prom
             </form>
           )}
         </Card>
+        </section>
       </div>
     </>
   );

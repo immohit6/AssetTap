@@ -15,7 +15,7 @@ export function OnboardingForm() {
         <input id="orgName" name="orgName" required maxLength={120} className="field" placeholder="e.g. Demo Care Group" />
       </div>
       <div>
-        <label htmlFor="facilityName" className="label">First facility (care home) name</label>
+        <label htmlFor="facilityName" className="label">First facility name</label>
         <input id="facilityName" name="facilityName" required maxLength={120} className="field" placeholder="e.g. Wattle House" />
       </div>
       <div>

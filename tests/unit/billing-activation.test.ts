@@ -10,7 +10,7 @@ const userState = { user: { id: "u-1" } as { id: string } | null, membership: { 
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/env", () => ({ serverEnv: () => env }));
 vi.mock("@/lib/log", () => ({ logServerError: vi.fn() }));
-vi.mock("@/lib/supabase/admin", () => ({ adminClient: () => ({ rpc: adminRpc }) }));
+vi.mock("@/lib/supabase/admin", () => ({ adminClient: () => ({ rpc: (fn: string, ...a: unknown[]) => (fn === "stripe_price_ids" ? Promise.resolve({ data: null, error: null }) : fn === "billing_lock_acquire" ? Promise.resolve({ data: "11111111-0000-4000-8000-000000000001", error: null }) : fn === "billing_lock_release" ? Promise.resolve({ data: null, error: null }) : adminRpc(fn, ...a)) }) }));
 vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({
     auth: { getUser: async () => ({ data: { user: userState.user } }) },

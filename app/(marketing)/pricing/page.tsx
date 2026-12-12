@@ -1,49 +1,51 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { getSiteSettings } from "@/lib/site-settings";
+import { buildPublicCataloguePayload } from "@/lib/billing/public-catalogue-server";
+import { parsePublicCatalogue } from "@/lib/billing/public-catalogue";
 import PlanComparison from "./PlanComparison";
+import styles from "./pricing.module.css";
 
 export const metadata: Metadata = {
   title: "Pricing",
-  description: "Compare affordable AssetTap plans for shared equipment in Australian aged care.",
+  description: "Compare AssetTap plans for tracking shared equipment in Australian hospitals and aged care.",
 };
 
+// The plans are built on the server and arrive in the page, so prices show straight away. The page is rebuilt at most every 10 seconds,
+// and the browser also checks quietly after it loads, so a newly published price still reaches visitors within about ten seconds.
+export const revalidate = 10;
+
 const faqs = [
-  ["What happens if we reach our asset limit?", "The proposed paid plans will allow existing equipment workflows to continue. New asset registration will require an upgrade or the retirement of an unused asset. Historical records will be preserved."],
-  ["How do we subscribe?", "Choose your plan, create and verify your manager account, set up your facility, then complete payment. Your account opens as soon as the payment is confirmed. Contact us if signup or payment is unavailable."],
-  ["Is there a free trial?", "No. AssetTap does not offer free trials. Contact us if you would like a demonstration before subscribing."],
-  ["Will subscriptions renew automatically?", "Automatic monthly and annual renewal is planned, subject to the customer's agreement and the final subscription terms. Authorised billing contacts will be able to manage renewal and cancellation once billing is released."],
-  ["What happens if a renewal payment fails?", "The planned system will notify the authorised billing contact and allow a grace period. Growth and premium access may be restricted while essential staff equipment operations continue under the proposed aged-care safety policy."],
-  ["Do staff need their own paid account?", "No per-staff charge is proposed. Staff use the equipment QR workflow or shared kiosk with the facility's supported credentials."],
-  ["Can we manage several facilities?", "Contact us for an organisation-wide quote. Multi-site billing and per-facility entitlements must be validated before commercial release."],
-  ["Are labels and NFC hardware included?", "Physical labels, readers and other hardware would be quoted separately. Premium features marked planned are not included until released."],
+  ["What happens if we reach our equipment limit?", "You can keep using the equipment you’ve already added. To add more, move to a plan with a higher limit or retire an item you no longer use."],
+  ["How do we subscribe?", "When online subscriptions are available, choose a plan, verify your manager account and set up your facility. You’ll see your payment details before you confirm."],
+  ["Can we see it before subscribing?", "AssetTap does not offer free trials. Contact us to ask about a demonstration or pilot for your facility."],
+  ["Do staff need a paid account?", "Staff use the QR label or shared tablet to sign in with their staff details. Billing is managed by your organisation."],
+  ["Can we manage several facilities?", "Contact us for an organisation-wide quote."],
+  ["What do we need for QR labels?", "Print the QR labels from AssetTap on your own printer and attach them to your shared equipment. AssetTap does not sell hardware."],
 ] as const;
 
 export default async function Page() {
-  const { contactEmail } = await getSiteSettings();
+  const [{ contactEmail }, payload] = await Promise.all([getSiteSettings(), buildPublicCataloguePayload().catch(() => null)]);
+  // Same validation the browser applies to /api/plans. If it fails, the page falls back to loading the plans in the browser as before.
+  const initialCatalogue = payload ? parsePublicCatalogue(JSON.parse(JSON.stringify(payload))) : null;
   return (
     <section className="pricing landing-detail" aria-labelledby="pricing-title">
       <div className="wrap">
         <p className="kicker">Subscription plans</p>
-        <h1 className="page-title" id="pricing-title">Track more. Spend less.</h1>
+        <h1 className="page-title" id="pricing-title">Plans for your facility</h1>
         <p className="section-intro">
-          Compare plans for Australian care homes, sized around the shared equipment your team uses.
+          Compare plans for hospitals and aged care, sized around the shared equipment your team uses.
         </p>
-        <PlanComparison contactEmail={contactEmail} />
-        <div className="pricing-notes">
-          <p>Final contract terms and tax treatment are subject to approval. Confirm the terms before subscribing.</p>
-          <p>Hardware and optional onboarding quoted separately.</p>
-        </div>
+        <PlanComparison contactEmail={contactEmail} initialCatalogue={initialCatalogue} />
         <div className="route-actions">
-          <Link className="button" href="/contact">Ask about the pilot</Link>
           <Link className="text-link" href="/contact#multi-site">Request a multi-site quote</Link>
         </div>
-        <section aria-labelledby="pricing-faq" style={{ marginTop: 48, maxWidth: 780 }}>
+        <section className={styles.faq} aria-labelledby="pricing-faq">
           <h2 id="pricing-faq">Pricing questions</h2>
           {faqs.map(([question, answer]) => (
-            <details key={question} style={{ paddingBlock: 14, borderBottom: "1px solid var(--line)" }}>
-              <summary style={{ cursor: "pointer", fontWeight: 650 }}>{question}</summary>
-              <p style={{ marginTop: 10 }}>{answer}</p>
+            <details key={question}>
+              <summary>{question}</summary>
+              <p>{answer}</p>
             </details>
           ))}
         </section>

@@ -12,11 +12,14 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Recurring tasks" };
 
 const DAYS = [[1, "Mon"], [2, "Tue"], [3, "Wed"], [4, "Thu"], [5, "Fri"], [6, "Sat"], [7, "Sun"]] as const;
+const HISTORY_LIMIT = 200;
+/** Start of the period shown (a plain number of days back; the page is rendered fresh for every request). */
+function periodStart(days: number) { return new Date(Date.now() - days * 86_400_000).toISOString(); }
 const TONE: Record<string, Tone> = { open: "info", done: "success", skipped: "neutral", missed: "danger" };
 const LABEL: Record<string, string> = { open: "Open", done: "Done", skipped: "Skipped", missed: "Missed" };
 
 type Schedule = { id: string; title: string; mode: string; shift_name: string | null; start_time: string | null; due_time: string | null; days_of_week: number[]; active: boolean; template_id: string | null; remind_minutes: number | null; alert_missed: boolean };
-type Completion = { occurrence_id: string; staff_id: string; late: boolean; completed_at: string };
+type Completion = { occurrence_id: string; staff_id: string; late: boolean; completed_at: string; answered: boolean };
 type Occurrence = { id: string; schedule_id: string; starts_at: string; due_at: string; status: string };
 
 function when(s: Schedule) {
@@ -24,27 +27,41 @@ function when(s: Schedule) {
   return s.mode === "shift" ? `Every ${s.shift_name} shift, ${days}` : `${(s.start_time ?? "").slice(0, 5)} to ${(s.due_time ?? "").slice(0, 5)}, ${days}`;
 }
 
-export default async function TasksPage({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string }> }) {
+export default async function TasksPage({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string; status?: string; schedule?: string; days?: string }> }) {
   const sp = await searchParams;
+  const fStatus = (["open", "done", "missed", "skipped"] as const).find((x) => x === sp.status) ?? "";
+  const fDays = ["7", "30", "90"].includes(sp.days ?? "") ? Number(sp.days) : 30;
+  const fSchedule = /^[0-9a-f-]{36}$/.test(sp.schedule ?? "") ? sp.schedule! : "";
+  const since = periodStart(fDays);
   const { supabase, facility, can } = await getJobsContext();
   if (!can("view") && !can("manage_jobs")) redirect("/manage/jobs");
   const canEdit = can("manage_assets") || can("manage_jobs");
   const { recurring_tasks: hasTasks } = await featureAccess(supabase, facility.id, ["recurring_tasks"]);
-  if (!hasTasks) return (<><PageHeader title="Recurring tasks" /><UpgradeNotice feature="Recurring tasks" what="Recurring tasks are cleaning and checking jobs that repeat on a schedule, done on the shared tablet or from a QR label." canUpgrade={can("manage_billing")} /></>);
+  if (!hasTasks) return (<><PageHeader title="Recurring tasks" /><UpgradeNotice featureKey="recurring_tasks" returnTo="/manage/tasks" flash={sp} feature="Recurring tasks" what="Recurring tasks are cleaning and checking jobs that repeat on a schedule, done on the shared tablet or from a QR label." canUpgrade={can("manage_billing")} /></>);
   const [schedRes, occRes, shiftRes, tplRes, compRes, staffRes] = await Promise.all([
     supabase.from("task_schedules").select("id, title, mode, shift_name, start_time, due_time, days_of_week, active, template_id, remind_minutes, alert_missed").eq("facility_id", facility.id).order("title").limit(100),
-    supabase.from("task_occurrences").select("id, schedule_id, starts_at, due_at, status").eq("facility_id", facility.id).order("due_at", { ascending: false }).limit(60),
+    (() => {
+      let q = supabase.from("task_occurrences").select("id, schedule_id, starts_at, due_at, status").eq("facility_id", facility.id).gte("due_at", since).order("due_at", { ascending: false }).limit(HISTORY_LIMIT);
+      if (fStatus) q = q.eq("status", fStatus);
+      if (fSchedule) q = q.eq("schedule_id", fSchedule);
+      return q;
+    })(),
     supabase.from("shifts").select("name").eq("facility_id", facility.id).order("starts_at"),
     supabase.rpc("form_templates_list", { p_facility: facility.id }),
-    supabase.from("task_completions").select("occurrence_id, staff_id, late, completed_at").eq("facility_id", facility.id).order("completed_at", { ascending: false }).limit(60),
+    supabase.from("task_completions").select("occurrence_id, staff_id, late, completed_at, template_version_id").eq("facility_id", facility.id).gte("completed_at", since).order("completed_at", { ascending: false }).limit(HISTORY_LIMIT),
     supabase.from("staff").select("id, display_name").eq("facility_id", facility.id).limit(1000),
   ]);
-  const doneBy = new Map(((compRes.data ?? []) as Completion[]).map((c) => [c.occurrence_id, c]));
+  const doneBy = new Map(((compRes.data ?? []) as (Omit<Completion, "answered"> & { template_version_id: string | null })[]).map((c) => [c.occurrence_id, { ...c, answered: c.template_version_id !== null }]));
   const names = new Map(((staffRes.data ?? []) as { id: string; display_name: string }[]).map((x) => [x.id, x.display_name]));
   const schedules = (schedRes.data ?? []) as Schedule[];
   const occurrences = (occRes.data ?? []) as Occurrence[];
   const shifts = ((shiftRes.data ?? []) as { name: string }[]).map((s) => s.name);
   const templates = ((tplRes.data ?? []) as { id: string; name: string; kind: string; published_version?: unknown; status?: string }[]).filter((t) => t.kind === "task");
+  const counts = { done: 0, missed: 0, skipped: 0, open: 0, late: 0 };
+  for (const o of occurrences) {
+    if (o.status === "done" || o.status === "missed" || o.status === "skipped" || o.status === "open") counts[o.status] += 1;
+    if (o.status === "done" && doneBy.get(o.id)?.late) counts.late += 1;
+  }
   const titleOf = new Map(schedules.map((s) => [s.id, s.title]));
   const tz = facility.timezone;
   return (
@@ -114,14 +131,29 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
         </div>
       )}
 
-      <h2 className="mt-8 text-lg font-semibold">Recent and upcoming tasks</h2>
-      {occurrences.length === 0 ? <p className="mt-2 text-slate-600">Nothing has been created yet. Tasks appear up to 12 hours before they start.</p> : (
+      <h2 className="mt-8 text-lg font-semibold">Task history</h2>
+      <form method="get" className="mt-3 flex flex-wrap items-end gap-3" aria-label="Filter the task history">
+        <div><label htmlFor="f-days" className="label">Period</label>
+          <select id="f-days" name="days" className="field" defaultValue={String(fDays)}><option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option></select></div>
+        <div><label htmlFor="f-status" className="label">Status</label>
+          <select id="f-status" name="status" className="field" defaultValue={fStatus}><option value="">All</option><option value="open">Open</option><option value="done">Done</option><option value="missed">Missed</option><option value="skipped">Skipped</option></select></div>
+        <div><label htmlFor="f-schedule" className="label">Task</label>
+          <select id="f-schedule" name="schedule" className="field" defaultValue={fSchedule}><option value="">All tasks</option>{schedules.map((s) => <option key={s.id} value={s.id}>{s.title}</option>)}</select></div>
+        <button type="submit" className="btn btn-secondary">Show</button>
+        {(fStatus || fSchedule || fDays !== 30) && <a href="/manage/tasks" className="text-sm underline">Clear filters</a>}
+      </form>
+      <p className="mt-3 text-sm text-slate-700" aria-live="polite">
+        {occurrences.length} {occurrences.length === 1 ? "task" : "tasks"} shown
+        {counts.done + counts.missed + counts.skipped + counts.open > 0 && <>: {counts.done} done ({counts.late} late), {counts.missed} missed, {counts.skipped} skipped, {counts.open} open</>}.
+        {occurrences.length >= HISTORY_LIMIT && " Showing the latest 200; narrow the period or pick one task to see the rest."}
+      </p>
+      {occurrences.length === 0 ? <p className="mt-2 text-slate-600">{fStatus || fSchedule ? "No tasks match these filters." : "No tasks in this period yet. Tasks appear up to 12 hours before they start."}</p> : (
         <ul className="mt-3 divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white">
           {occurrences.map((o) => (
             <li key={o.id} className="flex flex-wrap items-center justify-between gap-3 p-3">
               <div><p className="font-medium">{titleOf.get(o.schedule_id) ?? "Task"}</p>
                 <p className="text-sm text-slate-600">{formatInTimeZone(o.starts_at, tz)} to {formatInTimeZone(o.due_at, tz)}</p>
-                {doneBy.get(o.id) && <p className="text-sm text-slate-600">Done by {names.get(doneBy.get(o.id)!.staff_id) ?? "a staff member"} at {formatInTimeZone(doneBy.get(o.id)!.completed_at, tz)}{doneBy.get(o.id)!.late ? " (late)" : ""}</p>}</div>
+                {doneBy.get(o.id) && <p className="text-sm text-slate-600">Done by {names.get(doneBy.get(o.id)!.staff_id) ?? "a staff member"} at {formatInTimeZone(doneBy.get(o.id)!.completed_at, tz)}{doneBy.get(o.id)!.late ? " (late)" : ""}{doneBy.get(o.id)!.answered ? ", form completed" : ""}</p>}</div>
               <div className="flex items-center gap-3">
                 <Badge tone={TONE[o.status] ?? "neutral"}>{LABEL[o.status] ?? o.status}</Badge>
                 {canEdit && o.status === "open" && (

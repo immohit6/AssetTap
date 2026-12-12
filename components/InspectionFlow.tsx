@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { finishInspectionAction, startInspectionAction } from "@/app/a/[token]/inspect/actions";
+import { StaffError, staffPrimary } from "@/components/StaffPresentation";
 import { visibleFields, type Definition, type Field } from "@/lib/forms";
 import { preparePhoto } from "@/lib/photo-client";
 
@@ -20,10 +21,17 @@ export function InspectionFlow({ token, assetName, plans }: { token: string; ass
   async function start(e: React.FormEvent) {
     e.preventDefault(); if (!plan || busy) return;
     setBusy(true); setError(null);
-    const r = await startInspectionAction({ token, employeeRef: ref, pin, planId: plan.plan_id });
-    setBusy(false); setPin("");
-    if (!r.ok || !r.run_token) { setError(r.message ?? "Something went wrong. Please try again."); return; }
-    setRun({ token: r.run_token, def: r.definition as Definition, who: r.staff_name ?? "", title: r.plan_title ?? plan.title, photoRequired: r.evidence_required === true });
+    setPin("");
+    try {
+      const r = await startInspectionAction({ token, employeeRef: ref, pin, planId: plan.plan_id });
+      if (!r.ok || !r.run_token) { setError(r.message ?? "Something went wrong. Please try again."); return; }
+      setRun({ token: r.run_token, def: r.definition as Definition, who: r.staff_name ?? "", title: r.plan_title ?? plan.title, photoRequired: r.evidence_required === true });
+      setRef("");
+    } catch {
+      setError("We couldn't start the inspection. Check your connection, enter your PIN and try again.");
+    } finally {
+      setBusy(false);
+    }
   }
   const shown = run ? visibleFields(run.def, answers) : [];
   const failed = shown.some((f) => f.type === "pass_fail" && answers[f.key] === "fail");
@@ -33,25 +41,30 @@ export function InspectionFlow({ token, assetName, plans }: { token: string; ass
     const payload: Record<string, unknown> = {};
     for (const f of shown) { const v = answers[f.key]; if (v !== undefined && v !== "" && !(Array.isArray(v) && v.length === 0)) payload[f.key] = v; }
     const outcome = failed ? "fail" : "pass";
-    const r = await finishInspectionAction({ runToken: run.token, answers: payload, outcome, note: note.trim() || undefined });
-    setBusy(false);
-    if (!r.ok) { setError(r.message ?? "Something went wrong. Please try again."); return; }
-    setDone(r.outcome ?? outcome);
+    try {
+      const r = await finishInspectionAction({ runToken: run.token, answers: payload, outcome, note: note.trim() || undefined });
+      if (!r.ok) { setError(r.message ?? "Something went wrong. Please try again."); return; }
+      setDone(r.outcome ?? outcome);
+    } catch {
+      setError("We couldn't confirm the inspection. Check your connection and try again.");
+    } finally {
+      setBusy(false);
+    }
   }
   async function addPhoto(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]; e.target.value = "";
     if (!file || !run || photoBusy) return;
     setPhotoBusy(true); setError(null);
-    const prepared = await preparePhoto(file);
-    if (!prepared) { setPhotoBusy(false); setError("That photo could not be used. Please take it again."); return; }
-    const body = new FormData();
-    body.set("runToken", run.token); body.set("dhash", prepared.dhash); body.set("photo", prepared.blob, "photo.jpg");
     try {
+      const prepared = await preparePhoto(file);
+      if (!prepared) { setError("That photo could not be used. Please take it again."); return; }
+      const body = new FormData();
+      body.set("runToken", run.token); body.set("dhash", prepared.dhash); body.set("photo", prepared.blob, "photo.jpg");
       const res = await fetch("/api/inspection-photo", { method: "POST", body });
       const r = (await res.json()) as { ok: boolean; message?: string };
       if (r.ok) setPhotos((n) => n + 1); else setError(r.message ?? "Something went wrong. Please try again.");
-    } catch { setError("Something went wrong. Please try again."); }
-    setPhotoBusy(false);
+    } catch { setError("The photo could not be added. Check your connection and try again."); }
+    finally { setPhotoBusy(false); }
   }
   const set = (k: string, v: string | boolean | number | string[]) => setAnswers((a) => ({ ...a, [k]: v }));
 
@@ -69,7 +82,7 @@ export function InspectionFlow({ token, assetName, plans }: { token: string; ass
         {plans.length === 0 && <p className="text-slate-700">There is no inspection set up for {assetName} that staff can do here.</p>}
         {plans.length > 1 && (
           <fieldset><legend className="label">Which inspection?</legend>
-            {plans.map((p) => <label key={p.plan_id} className="mb-2 flex items-center gap-2"><input type="radio" name="plan" checked={plan?.plan_id === p.plan_id} onChange={() => setPlan(p)} /> {p.title}{p.overdue ? " (due now)" : ""}</label>)}
+            {plans.map((p) => <label key={p.plan_id} className="mb-2 flex min-h-11 items-center gap-2"><input type="radio" name="plan" checked={plan?.plan_id === p.plan_id} onChange={() => setPlan(p)} /> {p.title}{p.overdue ? " (due now)" : ""}</label>)}
           </fieldset>
         )}
         {plans.length === 1 && <p className="text-slate-700">{plans[0]!.title}{plans[0]!.overdue ? " (due now)" : ""}</p>}
@@ -77,8 +90,8 @@ export function InspectionFlow({ token, assetName, plans }: { token: string; ass
           <>
             <div><label className="label" htmlFor="ins-ref">Employee ID</label><input id="ins-ref" className="field" autoComplete="off" value={ref} onChange={(e) => setRef(e.target.value)} required maxLength={60} /></div>
             <div><label className="label" htmlFor="ins-pin">PIN</label><input id="ins-pin" className="field" type="password" inputMode="numeric" autoComplete="off" value={pin} onChange={(e) => setPin(e.target.value)} required pattern="[0-9]{6}" maxLength={6} /></div>
-            {error && <p role="alert" className="text-red-700">{error}</p>}
-            <button className="btn" disabled={busy || !plan || !ref || pin.length !== 6}>{busy ? "Starting…" : "Start the inspection"}</button>
+            <StaffError message={error} />
+            <button className={staffPrimary} disabled={busy || !plan || !ref || pin.length !== 6}>{busy ? "Starting…" : "Start the inspection"}</button>
           </>
         )}
       </form>
@@ -96,8 +109,8 @@ export function InspectionFlow({ token, assetName, plans }: { token: string; ass
       </div>
       <div><label className="label" htmlFor="ins-note">Note (optional)</label><input id="ins-note" className="field" maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} /></div>
       {failed && <p className="text-amber-800">An item is marked as failed, so this inspection will be recorded as failed.</p>}
-      {error && <p role="alert" className="text-red-700">{error}</p>}
-      <button className="btn" disabled={busy || photoBusy || (run.photoRequired && photos === 0)}>{busy ? "Saving…" : "Finish the inspection"}</button>
+      <StaffError message={error} />
+      <button className={staffPrimary} disabled={busy || photoBusy || (run.photoRequired && photos === 0)}>{busy ? "Saving…" : "Finish the inspection"}</button>
     </form>
   );
 }
@@ -110,13 +123,13 @@ export function FieldInput({ f, value, onChange }: { f: Field; value: Answers[st
     case "yes_no":
     case "pass_fail": {
       const opts = f.type === "yes_no" ? [["Yes", true], ["No", false]] as const : [["Pass", "pass"], ["Fail", "fail"]] as const;
-      return <fieldset><legend className="label">{f.label}{f.required ? " *" : ""}</legend>{help}<div className="mt-1 flex gap-3">{opts.map(([t, v]) => <label key={t} className="flex items-center gap-2 rounded border border-slate-300 px-4 py-3"><input type="radio" name={id} checked={value === v} onChange={() => onChange(v)} /> {t}</label>)}</div></fieldset>;
+      return <fieldset><legend className="label">{f.label}{f.required ? " *" : ""}</legend>{help}<div className="mt-1 flex flex-wrap gap-3">{opts.map(([t, v]) => <label key={t} className="flex min-h-11 items-center gap-2 rounded-lg border border-slate-300 px-4 py-2"><input type="radio" name={id} checked={value === v} onChange={() => onChange(v)} /> {t}</label>)}</div></fieldset>;
     }
     case "single_choice":
       return <div>{label}{help}<select id={id} className="field" value={(value as string) ?? ""} onChange={(e) => onChange(e.target.value)}><option value="">Choose…</option>{f.options?.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select></div>;
     case "multi_choice": {
       const cur = Array.isArray(value) ? value : [];
-      return <fieldset><legend className="label">{f.label}{f.required ? " *" : ""}</legend>{help}{f.options?.map((o) => <label key={o.value} className="mr-4 block"><input type="checkbox" checked={cur.includes(o.value)} onChange={(e) => onChange(e.target.checked ? [...cur, o.value] : cur.filter((x) => x !== o.value))} /> {o.label}</label>)}</fieldset>;
+      return <fieldset><legend className="label">{f.label}{f.required ? " *" : ""}</legend>{help}{f.options?.map((o) => <label key={o.value} className="flex min-h-11 items-center gap-2"><input type="checkbox" checked={cur.includes(o.value)} onChange={(e) => onChange(e.target.checked ? [...cur, o.value] : cur.filter((x) => x !== o.value))} /> {o.label}</label>)}</fieldset>;
     }
     case "date": return <div>{label}{help}<input id={id} className="field" type="date" value={(value as string) ?? ""} onChange={(e) => onChange(e.target.value)} /></div>;
     case "number":

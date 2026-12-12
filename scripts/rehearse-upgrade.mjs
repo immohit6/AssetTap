@@ -6,7 +6,7 @@
  *
  *   E2E_DATABASE_URL=postgres://postgres@127.0.0.1:54329/postgres node scripts/rehearse-upgrade.mjs
  */
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { readFileSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -58,13 +58,17 @@ try {
     try { await db.query(readFileSync(join(dir, f), "utf8")); check(`apply ${f} (${Date.now() - t0} ms)`, true); }
     catch (e) { check(`apply ${f}`, false, e.message); throw new Error("stopped at " + f); }
   }
-  check(`applied all ${pending.length} pending migrations`, pending.length === 35, `found ${pending.length}`);
+  check(`applied all ${pending.length} pending migrations`, pending.length === files.length - PROD_STATE, `found ${pending.length}`);
 
   // What must survive.
   for (const [k, t] of [["orgs", "organizations"], ["facs", "facilities"], ["assets", "assets"], ["events", "asset_events"], ["audit", "audit_log"], ["staff", "staff"], ["members", "memberships"]])
     check(`rows kept: ${t}`, (await count(t)) === before[k], `${before[k]} -> ${await count(t)}`);
   check("manager keeps the owner role", (await one(`select role from public.memberships where user_id = $1`, [user])).role === "owner");
   check("asset statuses unchanged (5 available, 1 faulty)", JSON.stringify((await db.query(`select status, count(*)::int n from public.assets group by 1 order by 1`)).rows) === JSON.stringify([{ status: "available", n: 5 }, { status: "faulty", n: 1 }]));
+  // Shift policy (20270111000100): an existing facility keeps exactly its behaviour. New defaults apply only to facilities created afterwards.
+  const fac0 = await one(`select due_rule, early_collect_minutes, out_of_shift_policy, overdue_hours from public.facilities where id = $1`, [fac]);
+  check("existing facility keeps fixed-hours returns, no early allowance, explicit fixed-hours policy", fac0.due_rule === "hours" && fac0.early_collect_minutes === 0 && fac0.out_of_shift_policy === "fixed_hours" && fac0.overdue_hours === 12, JSON.stringify(fac0));
+  check("existing facility did not gain any shifts", (await count("shifts")) === 0);
   // Known, intended consequences.
   const person = await one(`select credential_state, pin_hash is null as no_pin from public.people where id = $1`, [staff]);
   check("existing staff member becomes a legacy credential (needs a new setup code)", person?.credential_state === "legacy");
@@ -77,6 +81,51 @@ try {
   check("every security-definer function pins its search_path", unpinned.length === 0, unpinned.map((r) => r.proname).join(","));
   const appWrites = (await db.query(`select table_name, privilege_type from information_schema.role_table_grants where table_schema = 'public' and grantee in ('anon', 'authenticated') and privilege_type in ('INSERT', 'UPDATE', 'DELETE', 'TRUNCATE')`)).rows;
   check("no app role can write to any table directly", appWrites.length === 0, JSON.stringify(appWrites.slice(0, 5)));
+  // Staff passkeys (20270112000100): the whole journey on a real server, as the app roles would run it.
+  const as = async (role, sub, sql, p = []) => {
+    await db.query("begin");
+    try {
+      await db.query(`select set_config('request.jwt.claim.sub', $1, true)`, [sub ?? ""]);
+      await db.query(`select set_config('request.jwt.claims', $1, true)`, [sub ? JSON.stringify({ sub }) : ""]);
+      await db.query(`set local role ${role}`);
+      const r = await db.query(sql, p);
+      await db.query("commit");
+      return r.rows[0]?.r;
+    } catch (e) { await db.query("rollback"); throw e; }
+  };
+  try {
+    const rnd = (n = 32) => randomBytes(n).toString("base64url");
+    const pinHash = randomBytes(32).toString("hex");
+    const smokeStaff = await as("authenticated", user, `select public.create_staff($1, 'Passkey Smoke', 'smoke-1', $2) as r`, [fac, randomBytes(32).toString("hex")]);
+    await db.query(`update public.people set pin_hash = $1, credential_state = 'active', setup_hash = null, setup_expires_at = null where id = (select person_id from public.staff where id = $2)`, [pinHash, smokeStaff]);
+    const qr = (await one(`select qr_token from public.assets where id = $1`, [ids[1]])).qr_token;
+    const reg = await as("service_role", null, `select public.passkey_register_begin($1, 'smoke-1', $2, 'src:smoke', $3, $4) as r`, [qr, pinHash, rnd(), rnd(16)]);
+    check("passkeys: registration starts with Employee ID + PIN", reg?.ok === true, JSON.stringify(reg));
+    const wrongPin = await as("service_role", null, `select public.passkey_register_begin($1, 'smoke-1', $2, 'src:smoke2', $3, $4) as r`, [qr, randomBytes(32).toString("hex"), rnd(), rnd(16)]);
+    check("passkeys: a wrong PIN cannot start registration", wrongPin?.ok === false && wrongPin?.code === "invalid_pin", JSON.stringify(wrongPin));
+    const taken = await as("service_role", null, `select public.passkey_challenge_take($1, 'register', $2, 'src:smoke') as r`, [reg.challenge_id, qr]);
+    const credId = rnd(); const pub = rnd(77);
+    const fin = await as("service_role", null, `select public.passkey_register_finish($1, $2, $3, 0, array['internal'], 'singleDevice', false, E'My\tphone\n') as r`, [reg.challenge_id, credId, pub]);
+    check("passkeys: the public credential is stored and the label is tidied", taken?.ok === true && fin?.ok === true && fin?.passkey?.label === "My phone", JSON.stringify(fin));
+    const si = await as("service_role", null, `select public.passkey_signin_begin($1, 'src:smoke3', $2) as r`, [qr, rnd()]);
+    const cr = await as("service_role", null, `select public.passkey_signin_credential($1, $2, $3, 'src:smoke3') as r`, [si.challenge_id, qr, credId]);
+    const token = rnd();
+    const hash = createHash("sha256").update(token).digest("hex");
+    const sf = await as("service_role", null, `select public.passkey_signin_finish($1, $2, 1, true, $3, 'src:smoke3') as r`, [si.challenge_id, cr.passkey_id, hash]);
+    check("passkeys: sign-in opens a session for the scanned label", si?.ok && cr?.ok && sf?.ok === true, JSON.stringify([si, cr, sf]));
+    const look = await as("service_role", null, `select public.passkey_perform_asset_action($1, $2, 'lookup', 'lookup-no-key', 'src:smoke3') as r`, [hash, qr]);
+    check("passkeys: the session runs the real collect/return rules", look?.ok === true && look?.state === "available", JSON.stringify(look));
+    const other = (await one(`select qr_token from public.assets where id = $1`, [ids[2]])).qr_token;
+    const wrongLabel = await as("service_role", null, `select public.passkey_perform_asset_action($1, $2, 'lookup', 'lookup-no-key', 'src:smoke3') as r`, [hash, other]);
+    check("passkeys: the session does not work at another label", wrongLabel?.ok === false && wrongLabel?.code === "session_expired", JSON.stringify(wrongLabel));
+    const rev = await as("authenticated", user, `select public.revoke_staff_passkeys($1, null) as r`, [smokeStaff]);
+    const after = await as("service_role", null, `select public.passkey_perform_asset_action($1, $2, 'lookup', 'lookup-no-key', 'src:smoke3') as r`, [hash, qr]);
+    check("passkeys: a manager switches them off and the session stops at once", rev?.revoked === 1 && after?.ok === false, JSON.stringify([rev, after]));
+    check("passkeys: the manager's action is in the audit log", (await count(`audit_log where action = 'staff_passkeys_revoked'`)) === 1);
+    let appRead = false;
+    try { await as("service_role", null, `select count(*) as r from public.staff_passkeys`); appRead = true; } catch { /* expected: no direct access */ }
+    check("passkeys: the app role cannot read the table directly", !appRead);
+  } catch (e) { check("passkeys smoke test", false, e.message); }
   const ledgers = ["asset_events", "audit_log", "maintenance_records"];
   for (const t of ledgers) {
     if ((await count(t)) > 0) {

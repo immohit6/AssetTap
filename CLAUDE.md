@@ -20,6 +20,7 @@ B2B SaaS that tracks who has which piece of shared workplace equipment (phones, 
 | Environments, deploy, migrate, backup, recover | `docs/DEPLOYMENT.md` |
 | Security policy and controls summary | `SECURITY.md`, `docs/COMMERCIAL_READINESS.md` |
 | Database | `supabase/migrations/*.sql` (applied in filename order) |
+| Who owns what (design agent vs backend agent), hand-off board | `docs/TEAM_WORKFLOW.md`, `docs/TEAM_HANDOFF.md` |
 
 ## Commands (all must pass before a milestone is committed)
 
@@ -46,7 +47,7 @@ Node >= 22.12. TypeScript is pinned to 5.9.x on purpose (7.x is a rewrite; Depen
 2. **Never** weaken tenant isolation. Every table has RLS; app roles have no direct write access; all writes go through `SECURITY DEFINER` functions that re-check membership. Never trust an `org_id`, `facility_id` or asset state from the browser.
 3. **Append-only history.** `asset_events` and `audit_log` cannot be updated or deleted by any role (privileges + triggers). Any new ledger table follows the same pattern.
 4. **No destructive production migrations.** Migrations are additive and forward-only. Never edit a migration that has been applied anywhere; add a new one. Never run `supabase/seed.sql` against a real project.
-5. Staff action integrity: one transaction, idempotent (key), race-safe (row lock + unique index), rate limited, audited. Returns must always work, even for expired or suspended customers.
+5. Staff action integrity: one transaction, idempotent (key), race-safe (row lock + unique index), rate limited, audited. Returns must always work, with one owner-ordered exception (12 Dec 2026, D-095): once an organisation's subscription has ended (cancelled) or the organisation is suspended, equipment can no longer be collected at once, and can no longer be returned after a 7 day wind-down, until the subscription is active again. A late payment (past due) never stops either.
 6. Do not merge to `main`, deploy to production, enable live Stripe, spend money, or change access controls without the owner's explicit approval in the current conversation. Merging a PR the owner has asked for is approved for that PR only.
 7. Never fabricate test results. Report real command output. If something cannot run (no credentials, network blocked), say so.
 8. Preserve existing working behaviour. Add tests with every feature. Keep TypeScript strict. Avoid new dependencies unless clearly justified (record in `docs/DECISION_LOG.md`).

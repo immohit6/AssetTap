@@ -7,6 +7,8 @@ import { adminClient } from "@/lib/supabase/admin";
 import type { ApiCode } from "@/lib/billing/api";
 import { INTERVALS, SELF_SERVICE_PLANS, type Interval, type PlanKey } from "@/lib/billing/plans";
 import { currentBillingMode, resolvePriceId, resolveSetupPriceId } from "@/lib/billing/pricing";
+import { withBillingLock } from "@/lib/billing/lock";
+import { legalStatus, recordLegalAcceptance } from "@/lib/legal";
 import { createCheckoutSession, createPortalSession, expireCheckoutSession, StripeError } from "@/lib/billing/stripe";
 
 export interface ActivationStatus {
@@ -54,40 +56,57 @@ async function approvePromotion(orgId: string, plan: PlanKey, code: unknown): Pr
   return { ok: true, promotion: { id: r.promotion_id, stripePromotionCodeId: r.stripe_promotion_code_id } };
 }
 
-export async function startCheckout(o: Owner, plan: unknown, interval: unknown, promotionCode?: unknown): Promise<Result<{ url: string }>> {
+export async function startCheckout(o: Owner, plan: unknown, interval: unknown, promotionCode?: unknown, acceptLegal = false): Promise<Result<{ url: string }>> {
   if (!isPlan(plan) || !isInterval(interval)) return { ok: false, code: "invalid_plan" };
   if ((await currentBillingMode()) === "enquiry") return { ok: false, code: "checkout_unavailable" };
   const s = o.status;
   // Paid, approved or suspended organisations change plan in the provider's portal; only never-paid (or ended) ones check out here.
   if (!["payment_required", "processing", "cancelled"].includes(s.state)) return { ok: false, code: "already_subscribed" };
+  // The approved Terms and Privacy Policy versions in force must be accepted before the first payment. Nothing is required until the owner publishes
+  // versions. If the record cannot be read, no payment is taken. The browser only says "accepted"; the server decides which versions that means.
+  const legal = await legalStatus(o.userId);
+  if (!legal.ok) return { ok: false, code: "server_error" };
+  if (legal.required && legal.missing.length > 0 && !(acceptLegal && (await recordLegalAcceptance(o.userId, "checkout")))) return { ok: false, code: "legal_required" };
   const priceId = await resolvePriceId(plan, interval);
   if (!priceId) return { ok: false, code: "checkout_unavailable" };
   // The setup fee is charged once: only while the database says this organisation has never been activated.
-  const setupPriceId = s.setup_fee_due ? await resolveSetupPriceId(plan) : null;
+  let setupPriceId: string | null = null;
+  if (s.setup_fee_due) {
+    try { setupPriceId = await resolveSetupPriceId(plan); }
+    catch (e) { logServerError("setup_fee_unavailable", e); return { ok: false, code: "checkout_unavailable" }; }   // never charge less, or something else, than what is shown
+  }
   const approved = await approvePromotion(o.orgId, plan, promotionCode);
   if (!approved.ok) return approved;
   const base = serverEnv().APP_URL;
-  try {
-    // Resuming: earlier, unfinished checkout links are expired first, so a customer cannot end up with two subscriptions.
-    const { data: openData } = await adminClient().rpc("open_checkout_sessions", { p_org: o.orgId });
-    const open = Array.isArray(openData) ? (openData as string[]) : [];
-    for (const id of open) await expireCheckoutSession(id);
-    const { data: customer } = await adminClient().rpc("billing_customer_id", { p_org: o.orgId });
-    const session = await createCheckoutSession({
-      orgId: o.orgId, planKey: plan, interval, priceId, quantity: Math.max(1, s.facilities.length), customerId: typeof customer === "string" ? customer : null,
-      setupPriceId, promotion: approved.promotion,
-      successUrl: `${base}/manage/billing?checkout=return`, cancelUrl: `${base}/manage/billing?checkout=cancelled`,
-      // Two clicks at the same moment share one session; a later retry (after the old link was expired above) gets a fresh one,
-      // because the expired sessions are part of the key. Reusing a key after expiring its session would hand back the dead link.
-      idempotencyKey: key("checkout", o.orgId, plan, interval, setupPriceId ?? "", approved.promotion?.id ?? "", ...open),
-    });
-    const { error } = await adminClient().rpc("record_billing_checkout", { p_org: o.orgId, p_session: session.id, p_plan: plan, p_interval: interval, p_user: o.userId, p_setup_fee: setupPriceId !== null });
-    if (error) logServerError("record_billing_checkout_failed", error);   // the dashboard just won't say "processing"; activation is unaffected
-    return { ok: true, url: session.url };
-  } catch (e) {
-    logServerError("checkout_failed", e instanceof StripeError ? { code: e.code, message: `stripe ${e.status}` } : e);
-    return { ok: false, code: "provider_error" };
-  }
+  // One checkout per customer at a time, across tabs and devices: the lock is held while the earlier links are expired and the new one is made.
+  const locked = await withBillingLock(o.orgId, async (): Promise<Result<{ url: string }>> => {
+    // The state may have changed since this page loaded (the other tab finished and the confirmation arrived): ask the database again.
+    const { data: fresh, error: freshError } = await o.supabase.rpc("get_activation_status", { p_org: o.orgId });
+    if (freshError) return { ok: false, code: "server_error" };
+    if (!["payment_required", "processing", "cancelled"].includes((fresh as ActivationStatus).state)) return { ok: false, code: "already_subscribed" };
+    try {
+      // Resuming: earlier, unfinished checkout links are expired first, so a customer cannot end up with two subscriptions.
+      const { data: openData } = await adminClient().rpc("open_checkout_sessions", { p_org: o.orgId });
+      const open = Array.isArray(openData) ? (openData as string[]) : [];
+      for (const id of open) await expireCheckoutSession(id);
+      const { data: customer } = await adminClient().rpc("billing_customer_id", { p_org: o.orgId });
+      const session = await createCheckoutSession({
+        orgId: o.orgId, planKey: plan, interval, priceId, quantity: Math.max(1, s.facilities.length), customerId: typeof customer === "string" ? customer : null,
+        setupPriceId, promotion: approved.promotion,
+        successUrl: `${base}/manage/billing?checkout=return`, cancelUrl: `${base}/manage/billing?checkout=cancelled`,
+        // Two clicks at the same moment share one session; a later retry (after the old link was expired above) gets a fresh one,
+        // because the expired sessions are part of the key. Reusing a key after expiring its session would hand back the dead link.
+        idempotencyKey: key("checkout", o.orgId, plan, interval, setupPriceId ?? "", approved.promotion?.id ?? "", ...open),
+      });
+      const { error } = await adminClient().rpc("record_billing_checkout", { p_org: o.orgId, p_session: session.id, p_plan: plan, p_interval: interval, p_user: o.userId, p_setup_fee: setupPriceId !== null });
+      if (error) logServerError("record_billing_checkout_failed", error);   // the dashboard just won't say "processing"; activation is unaffected
+      return { ok: true, url: session.url };
+    } catch (e) {
+      logServerError("checkout_failed", e instanceof StripeError ? { code: e.code, message: `stripe ${e.status}` } : e);
+      return { ok: false, code: "provider_error" };
+    }
+  });
+  return locked.busy ? { ok: false, code: "busy" } : locked.value;
 }
 
 export async function startPortal(o: Owner): Promise<Result<{ url: string }>> {

@@ -2,11 +2,12 @@
 import { useActionState, useState } from "react";
 import Link from "next/link";
 import { SubmitButton } from "@/components/SubmitButton";
+import { CustomerConsent, type CustomerConsentOptions } from "@/components/CustomerConsent";
 import type { FormState } from "@/lib/form-state";
 
 type Mode = "login" | "signup";
 
-export function AuthForm({ mode, action, hidden }: { mode: Mode; action: (s: FormState, f: FormData) => Promise<FormState>; hidden?: Record<string, string> }) {
+export function AuthForm({ mode, action, hidden, consent }: { mode: Mode; action: (s: FormState, f: FormData) => Promise<FormState>; hidden?: Record<string, string>; consent?: CustomerConsentOptions }) {
   const [state, formAction] = useActionState(action, {} as FormState);
   const [mismatch, setMismatch] = useState(false);
   const login = mode === "login";
@@ -59,6 +60,7 @@ export function AuthForm({ mode, action, hidden }: { mode: Mode; action: (s: For
         </div>
       )}
       {state.message && !existing && <p role="status" className="rounded-lg bg-brand-50 p-3 font-medium text-brand-900">{state.message}</p>}
+      {!login && <CustomerConsent {...consent} />}
       <SubmitButton pendingText={login ? "Logging in…" : "Creating…"}>{login ? "Log in" : "Create account"}</SubmitButton>
       <p className="text-center text-sm text-slate-600">
         {login

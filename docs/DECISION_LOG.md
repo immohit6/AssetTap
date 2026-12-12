@@ -393,3 +393,158 @@ The plan-change preview and the recorded change history now price the "from" sid
 - New bar at the top of `/platform/plans`: tick what every public plan gets. It writes the same plan lists the website reads, so website and entitlements cannot disagree. Needs a fresh authenticator code and a reason; unticking is refused while customers are on a plan that has the feature.
 - Existing rule kept: a feature cannot be taken off a plan customers are on, so a customer never loses what they were shown when they subscribed. Features added to a plan do reach existing customers on it.
 - Per-customer changes at setup stay as they were: give the customer a private custom plan, or a time-limited grant on `/platform/grants`.
+
+## D-076 (8 Dec 2026): personal alert preferences for every kind, mandatory safety quarantines, warranty reminders (migration 20270109000100)
+- Personal choices now cover: overdue, missing, fault, handover, task, inspection and maintenance, major quarantine, warranty. They only choose which alerts a person already qualifies for; role, facility grant and the facility's alerts switch still decide who qualifies. A personal choice never widens who is notified.
+- **Safety quarantines ignore personal choices** (mandatory); major ones follow the quarantine switch. Behaviour change worth knowing: automatic "missing" alerts used the "overdue" switch and now have their own, so someone who had switched overdue off will now receive missing alerts until they switch that off too.
+- Warranty reminder: 30 days ahead, fixed (not yet configurable per facility), once per item, date and person, retired items skipped. A warranty ending never changes an item's status.
+- Inspection deadlines and maintenance deadlines share one switch (they are the same plan records).
+
+## D-077 (8 Dec 2026): ten editable alert e-mails with a no-send preview (migration 20270109000200)
+- The platform owner can now also change the wording of the task reminder, missed task, task escalation, quarantine and warranty e-mails. One new approved placeholder: `{task}`. Rules unchanged: no typed links or e-mail addresses, one real link and the footer always added by AssetTap, every change needs a fresh authenticator code and a reason and is recorded.
+- "Preview without saving" renders the wording with invented example facts through the same code that builds real e-mails. It saves nothing and sends nothing. The preview's rules are a TypeScript copy of the database rules and a test keeps the two in step; the database stays the authority.
+
+## D-078 (8 Dec 2026): staff fault severity and mandatory safety-concern alert (migration 20270109000300)
+- Staff choose Minor, Major or Possible safety concern when reporting a fault. The wording is built on the server; a possible safety concern e-mails every eligible manager at once, ignores personal fault-alert choices and cannot be reworded by custom templates.
+- **Decision for the owner (default chosen: no):** should a possible safety concern also quarantine the item automatically? I did not do this, because a mistaken tap would lock equipment and quarantine currently needs a manager. The item is already unavailable once any fault is reported.
+
+## D-079 (8 Dec 2026): Reports PDF is the browser print, job pop-ups capped at two
+Reports get "Print or save as PDF" through the browser print dialog with print CSS instead of a PDF library (no new dependency, no new external service). Job pop-ups on phones are compact and capped at two with a "more waiting" link so they cannot cover the page; the full list stays in Jobs. Consequence: PDF layout depends on the browser; revisit only if a customer needs generated PDFs.
+
+## D-080 (8 Dec 2026): Owner control: order of evaluation, organisation overrides, wider audit
+(1) A disabled or unreleased feature is now off for everyone including the pilot plan (before, pilot organisations kept it: the kill switch had a hole). (2) Organisation-level allow/block overrides sit above plans and facility grants; block beats everything except core features; allow never beats a billing block. (3) The audit action list is now a name pattern instead of a fixed list, because every stage had to edit it; the table is only written by owner-checked functions. (4) Previous and new values are recorded by wrapping four existing change functions. (5) Support notes are append-only and plain text; the page warns against personal details. No impersonation was added.
+
+## D-081 (8 Dec 2026): Notification centre reads the outbox; daily job steps are isolated
+The in-app centre shows each person's own queued alerts rather than a second store, so personal opt-outs, owner wording and the safety rule apply identically to every channel. The daily job no longer stops at the first failure: steps run in order, each with a timeout, and the outcome of every step is recorded. Consequence: an unread alert only exists if the person's preferences queued it, and outbox rows are purged after the retention period, so the centre shows at most 30 days. No SMS provider exists or is planned.
+
+## D-082 (8 Dec 2026): Redirect targets in one helper
+The two copies of the post-sign-in redirect pattern are replaced by `lib/safe-next.ts` so the rule exists once and is tested against crafted values. No behaviour change for valid targets.
+
+## D-083 Emergency controls fail open and never touch returns (8 Dec 2026)
+Three switches live in `system_controls` (maintenance, pause sign-ups, optional features off) plus revoke-manager-sessions. Owner role, fresh authenticator code and reason are required, and each change is audited and kept in an append-only list. The proxy reads the status with the server key, caches it for 10 s, and treats an unreachable database as "normal running" so a database fault cannot lock everyone out. Staff scan, collect and return routes are not behind the proxy matcher and core features ignore the optional-features switch. Monitoring that needs an outside service (uptime, errors, e-mail, backups, Stripe) is shown as "Not configured" rather than guessed. RPO 1 h needs paid point-in-time recovery: left as an owner decision.
+
+## D-084 Grouped manager menu from one tested function (8 Dec 2026)
+The flat 20-link manager bar became seven groups built by `lib/manage-nav.ts`, so permission filtering and "no link lost" are unit-tested. Large screens get a side column, small screens a Menu button (`<details>`, no script). No pixel-snapshot baselines were added because they differ across machines; structural checks at six widths are used instead.
+
+## D-085 Development freeze after Stage 11 (8 Dec 2026)
+No further features. Only verified defects, security issues, failed acceptance criteria or approved launch blockers. Next milestone: production activation and controlled pilot, owner-led per `docs/PRODUCTION_ACTIVATION_PLAYBOOK.md`. Firefox and WebKit are opt-in in the Playwright config because the build sandbox cannot download them.
+
+## D-086 (9 Dec 2026): shift policy is explicit; new facilities default to end-of-shift
+
+Context: with the end-of-shift rule, a collection when no shift was running silently used a fixed number of hours, which contradicted the configured policy; hours were mandatory even for shift rules; early collection had no allowance.
+Decision: two explicit per-facility settings, `early_collect_minutes` (new facilities 15, existing 0) and `out_of_shift_policy` (`block` for new facilities, `fixed_hours` for every existing one so nothing changes). Facilities created by the product start on end-of-shift with AM, PM and Night shifts. Direct database inserts keep the old column defaults so imports and tests are unaffected. A refused collection returns the plain staff message code `no_shift_running`; returns are never blocked.
+Reversal path: set the policy back to `fixed_hours` per facility (audited). The migration is additive.
+
+## D-087 (9 Dec 2026): one public catalogue projection, ten-second freshness
+
+Context: the portal preview, the public API and the website each described a plan slightly differently; scheduled prices waited for the daily job; the website rejected unlimited plans and required exactly three.
+Decision: one database projection feeds the public catalogue and the portal preview; the API applies due versions and caches for at most 10 seconds; the contract (`docs/CATALOGUE_CONTRACT.md`) allows one to three self-service plans and null as unlimited. No new plan types.
+
+## D-088 (10 Dec 2026): staff passkeys on personal phones, as database sessions
+
+Context: staff on their own phones type an Employee ID and a 6-digit PIN on every scan. The owner asked for an optional passkey (fingerprint, face or screen lock) that opens the existing Collect or Return screen, keeping Employee ID and PIN as the fallback and leaving the shared tablet sign-in alone.
+
+Decision (migration `20270112000100_staff_passkeys.sql`, `lib/staff-passkeys.ts`, `app/a/[token]/passkey-actions.ts`, contract in `docs/TEAM_HANDOFF.md`):
+- **Only the public credential is stored** (credential id and public key). The private key and the biometric stay on the phone. The user handle is a random value, not the Employee ID.
+- **Adding a passkey needs Employee ID + PIN, never a passkey session.** Someone holding an unlocked phone with a live passkey session cannot add their own authenticator. At most 5 working passkeys per person.
+- **A passkey sign-in is a short database session, not a copy of the PIN.** A successful sign-in creates a 10-minute session for ONE label. The browser holds a random token; the database stores only its SHA-256. The session runs the real `perform_asset_action` inside the database using the person's stored PIN hash, which never leaves the database. Guest access rules, shifts, due times, idempotency and the ledger therefore behave exactly as for a PIN sign-in, and a deadline or rule change in one place cannot drift from the other.
+- **The library checks the cryptography; the database decides everything else.** `@simplewebauthn/server` 14.2.0 (MIT, Node 22, 0 known vulnerabilities, installed with `--save-exact`; the only new dependency, justified because hand-rolled WebAuthn verification is exactly the kind of code that should not be written here) verifies challenge, origin, relying party, signature and user verification. Challenges are single use, last 2 minutes and are burned BEFORE verification, so a failed attempt cannot be retried. The library's own counter check is skipped on purpose: the database owns the counter policy, rejects a counter that does not advance and switches that credential off (a copied key). The signature is still verified first, so nobody without the private key can trigger that.
+- **Revocation is immediate and automatic.** A person's passkeys end when they stop being active staff anywhere, when their PIN is reset or changed, or when their Employee ID is removed (erasure). A manager with the staff permission can switch off one passkey or all of them (audited as `staff_passkeys_revoked`); staff can remove their own. Revoking also ends any open session. Reactivating a person or setting a new PIN does not bring old passkeys back.
+- **Failures share the PIN rate limiter** (same table, same limits, a separate subject so a flood cannot lock a person out of PIN sign-in from elsewhere). Unknown, revoked, other-facility and departed credentials all return the same message.
+- **Off by default.** `STAFF_PASSKEYS_ENABLED=1` switches it on; the relying-party id and origins come from `APP_URL` (override with `WEBAUTHN_RP_ID`, `WEBAUTHN_ORIGINS`); an address that is not https (localhost excepted) or does not match turns the feature off rather than guessing. Production deployment needs the owner's separate approval.
+
+Residual risks and limits (documented, not hidden):
+1. **A passkey is tied to the site name.** Changing the production host later makes existing passkeys stop working; staff then use Employee ID and PIN and add a passkey again.
+2. **PIN guessing can briefly block passkey use.** The scanned-label sign-in shares the facility's limiter, so an attacker who deliberately fails PINs for a person can temporarily stop passkey sign-in at that facility from the same source. PIN sign-in is subject to the same limit. Nothing is exposed; it is a nuisance. Managers can clear lockouts as today.
+3. **Inspections and tasks still ask for the PIN in this version.** Only collect, return, fault, hand-over and look-up use a passkey session.
+4. **Synced passkeys** (iCloud Keychain, a password manager) are allowed and recorded as such; they follow the person's phone account. A manager can switch them off per person. Whether to forbid synced passkeys is an owner policy choice, not a technical limit.
+5. **Registration challenge is not bound to the network address** (phones change networks mid-prompt). It is protected by being unguessable, single use, label-bound and 2 minutes long.
+6. **Manager revocation is person-wide**, because a passkey belongs to the person, not one facility.
+7. **Verified here:** unit and database tests, real Postgres rehearsal, a virtual phone with real signatures. **Not verified here:** a real phone or browser, and no real staging browser journey (the sandbox cannot reach the staging site). Physical-device testing is listed in the owner register.
+
+Reversal path: set `STAFF_PASSKEYS_ENABLED` empty. Every passkey screen and action refuses, PIN sign-in is untouched, and the tables stay (additive migration).
+
+
+## D-089 (10 Dec 2026): Stripe price settings are named after the plans customers see
+
+**Decision.** The six server settings that hold each plan's Stripe price id are now `STRIPE_PRICE_ESSENTIAL_*`, `STRIPE_PRICE_STANDARD_*` and `STRIPE_PRICE_PLUS_*` (each `_MONTHLY` and `_ANNUAL`), matching the names on the pricing page and in Stripe. The earlier names (`STRIPE_PRICE_STARTER_*`, `_PROFESSIONAL_*`, `_BUSINESS_*`) are still read as a fallback, and the new name wins if both are set. A site configured the old way keeps working with no change, so renaming the rows in Vercel is optional and needs only a redeploy.
+
+**Not changed.** The internal plan keys `starter`, `professional` and `business` stay as they are. They are stored in the database, in plan versions, entitlements and sign-up links (`signup?plan=starter`), and appear in about 44 files; renaming them would be a risky data change with no customer benefit, because customers never see them.
+
+**Mapping.** starter = Essential, professional = Standard, business = Plus.
+
+**Verified.** Unit tests cover the new names, the old-name fallback, new-name precedence, empty values, price-to-plan lookup from either name, and checkout switching on with all new, all old or a mix. No database change.
+
+
+## D-090 (10 Dec 2026): the pricing page is built with its prices, refreshed every ten seconds
+
+**Decision.** The pricing page builds the public plan catalogue on the server and sends it with the page (`revalidate = 10`), instead of showing "Loading" and waiting for the browser to call `/api/plans`. `/api/plans` keeps its contract and its `s-maxage=10`. The browser still re-checks after load, so the "published price visible within about ten seconds" rule from D-087 holds. If the server cannot read the catalogue the page falls back to the old browser load.
+
+**Measured.** From the sandbox the page itself answered in 0.2 to 0.7 s, and a cold `/api/plans` took 1.5 s against 0.15 s warm. These are single measurements from outside Australia, not a load test. The change removes the second round trip from the first view; a real before-and-after from an Australian device is still worth doing.
+
+
+## D-091 (10 Dec 2026): upgrades are charged immediately and refused if the payment fails; gentle upgrade prompts
+
+**Why.** The owner wants more upgrade prompts in the manager portal (a sidebar chip, a small plan tag on features a bigger plan adds, "Upgrade now" straight to payment) and wants an upgrade to charge only the difference for the days left. Stripe already prorates a plan change, but the code asked for the proration to go on the **next invoice** and unlocked the new plan at once. Checked against Stripe test mode with scratch customers (deleted afterwards): with `create_prorations` an upgrade created no invoice, and the credit (-$9.90) and charge (+$19.90) stayed as pending items until the next renewal. On an annual plan that is a year of the bigger plan unpaid.
+
+**Decision.**
+1. An **upgrade** (the new plan ranks higher) now sends `proration_behavior=always_invoice` and `payment_behavior=error_if_incomplete`. Stripe invoices the prorated difference immediately and refuses the change if the card fails; the app then changes nothing (`provider_error`), so nothing is unlocked unpaid. Verified: good card, a $10.00 `subscription_update` invoice paid at once; failing card, `card_declined`, subscription still on the old price, no invoice.
+2. A **downgrade or same-level change** keeps `create_prorations` (credit on the next invoice). The direction comes from the database (`plan_change_preview`), never from the browser; if it cannot be worked out nothing is sent to Stripe.
+3. **"Due today" comes from Stripe's own invoice preview** (`invoices/create_preview`, read-only), never from our arithmetic, so the amount shown is the amount charged. Real example: Standard annual to Plus annual a few hours in showed credit $198.98, charge $398.97, **$199.99 due today**, renewing on the original date.
+4. `upgrade_options(facility)` (migration `20270113000100_upgrade_prompts.sql`) tells the pages what is locked and the cheapest plan that unlocks each feature. Only features that are built and switched on, and that a higher public plan includes, are listed, so nothing unbuilt is advertised and a restricted (unpaid) account is never upsold. Any manager who can see the facility may call it.
+5. A manager who cannot change the plan can **ask**: `upgrade_request_create` records and audits the request (limits: once per thing per person per 7 days, ten a day). Owners read them with `upgrade_requests_list`. **No e-mail is sent yet**; it follows the e-mail provider choice (M-05/M-06). The table is not made append-only by trigger, because a trigger would block deleting an organisation; privileges are revoked from every app role and the audit log keeps the permanent record.
+
+**Known limit (U-01 in the owner register).** A card that needs 3D Secure authentication cannot be authenticated inside this flow, so Stripe refuses the upgrade and the customer sees the "card declined" message; nothing is charged or unlocked. Before live payments, route such upgrades through Stripe Checkout or the billing portal. Test cards used here do not need authentication, so this has not been exercised.
+
+**Not changed.** What each plan includes, prices, who may do what, returns and every safety function. Rejected: leaving proration on the next invoice (free upgrades), our own proration arithmetic (could differ from the charge), and a big pop-up for upgrades (the owner asked for none).
+
+**Verified.** 21 database tests (permissions, locked lists against an independent query, grants, restricted accounts, usage warnings, requests, rate limit, organisation deletion with requests present), 16 new unit tests (Stripe parsing, request shape, the charge-now rule per direction, a declined card, wrappers), real Stripe test-mode runs, the production-upgrade rehearsal (108 of 108), and staging after applying the migration. **Not verified:** the full upgrade through the signed-in app on staging (waits on the change-page copy, Codex item 2), 3D Secure cards, a real e-mail to the owner.
+
+
+## D-092 (10 Dec 2026): new dependency `markdown-to-jsx`; passkey follow-ups from the screens
+
+**Dependency (recorded after the fact; Codex added it for the legal pages).** `markdown-to-jsx` 7.7.17 draws `docs/legal/*.md` on `/terms` and `/privacy`. It is used with `disableParsingRawHTML: true`, reads only our own files (never user input), and runs on the server at render time. Alternatives were a hand-written parser (more code, more risk) or no rendering. Reviewed by the backend: acceptable; revisit if the legal text ever comes from user-editable input.
+
+**Passkey signing methods.** The library's default list adds a post-quantum method (ML-DSA) on some runtimes. A phone that picked it registered a passkey whose sign-in signature is about 3,200 characters, over the 2,048 limit of the sign-in check, so it could never sign in. Registration now offers only ES256 (-7) and RS256 (-257), the methods phones and Windows actually use. Test added. Raising the limit instead was rejected: it widens what the server must parse for no benefit. Passkeys already registered with another method (none on production; staging only) would need removing and re-adding.
+
+**Opaque staff reference.** Successful lookups now carry `staff_ref`: a 32-character HMAC of the organisation and Employee ID under its own domain ("staffref"), identical for PIN and passkey sign-in, so a half-written fault note can be restored for the same person. It is a label that grants nothing, does not reveal the Employee ID, and is computed on the server. For passkey sessions the database hands the server the organisation and Employee ID for the lookup only; the server strips them before the response leaves.
+
+**Manager counts.** `list_staff_passkeys` now includes people who have left (`staff_active: false`; their passkeys are already off) and sorts active staff first. `loadStaffPasskeysResult` returns `{ ok, rows }` so a screen can tell "lookup failed" from "nobody has one". `loadStaffPasskeys` still returns the plain list.
+
+Migration `20270114000100_passkey_followups.sql` (two functions replaced, same signatures and grants).
+
+## D-093 (11 Dec 2026): customer deletion and export made complete
+
+**Defect found while reviewing Codex's Delete customer request.** `delete_organisation` and `export_organisation` were last updated on 30 Dec 2026. About 29 tables added since hold customer data (tasks, inspections, forms, handovers, plan changes, upgrade requests, passkeys, quarantine records, dock controllers, promotions, payments). About 25 had links that blocked the delete, and several protection triggers refused every delete (`entitlement_grants` refused all), so deleting any customer who had used those features failed with a database error. None of the tables were exported, which also undermined the Privacy Act access and deletion promises in the draft policy.
+
+**Fix (migration `20270115000100_org_offboarding_complete.sql`).** Both functions cover every table. The append-only triggers now allow a DELETE only while `assettap.org_delete` names that row's own organisation. That setting is set solely inside `delete_organisation` (service role only), so no app role can use it, and updates, truncates and other organisations' history stay protected. `platform_audit_log` is kept on purpose. The export strips hashes, tokens, key material, storage paths and idempotency keys through `_export_clean`; internal platform notes, owner notices and one-off passkey challenges are not exported (reasons listed in the test).
+
+**Guard test.** `tests/db/org-deletion-complete.test.ts` fails whenever a table with an `org_id` (or a non-cascading dependent) is added without being deleted and exported, or listed with a reason. It also fills every table for two organisations, deletes one, and checks nothing is left, the other is untouched, the exception stays closed and the functions stay service-role only.
+
+**Still to do with the server action:** inspection photos live in Supabase Storage, which the database delete does not remove. The action must remove them (and log failures).
+
+**Platform-owner action (same day).** Migration `20270116000100_platform_org_delete.sql` adds `platform_org_delete_preview` and `platform_org_delete`: platform owner (`is_platform_admin()`), fresh authenticator code (`_recent_mfa(10)`), then the existing `delete_organisation` (exact name, no live subscription, audit entry). The app action (`app/platform/(console)/organisations/[org]/delete-action.ts`) removes inspection photo files from storage after the rows are gone and is switched on only where `ALLOW_CUSTOMER_DELETE=1` (staging).
+
+
+
+## D-094 (11 Dec 2026): audit remediation
+
+- **Billing locks and binding (findings 5 to 10).** One billing action per organisation at a time (`billing_locks`, 90 s lease, fails closed). Plan-version stamping is part of the webhook transaction. Upgrade amounts are re-quoted and bound to what the customer accepted. Unknown Stripe prices are recorded and ignored, never granted.
+- **Customer deletion (1, 2, 20).** The privileged function itself checks `platform_switches.customer_delete` (OFF by default; enabled on staging only; production stays off until the owner decides). File cleanup and sign-in account retirement (30 days, platform staff excluded) are queued in the same transaction and drained with retry.
+- **Shifts (11, 12).** Approved double-shift pairs are data (`double_shift_pairs`); an invalid choice is refused, never silently replaced.
+- **Photos (13).** A photo must be a complete JPEG with sane dimensions and no metadata blocks.
+- **Headers (15), outage behaviour (16, 17).** Token routes get privacy headers by path wildcard. Emergency switches keep the last value and back off for 5 s. Only the operator console sign-in fails closed when the rate counter is down; customer sign-in, sign-up and reset stay fail-open because Supabase Auth has its own limits and nothing safety-related depends on it.
+- **Legal (18).** Server-side append-only acceptance record, enforced at checkout only once the owner publishes approved versions. The record is keyed to the sign-in account id with no cascade so it survives deletion as evidence.
+- **Messages and retries (19, 22).** Truthful email messages; every queued email carries an idempotency key and a failed report no longer stops the batch.
+- **Not changed:** job frequency (21) needs paid infrastructure (owner decision).
+
+
+## D-095 (12 Dec 2026): an ended subscription stops collecting and returning (owner decision, reverses an earlier safety rule)
+
+- **Decision (owner's instruction):** when an organisation's subscription has ended (status cancelled) or the organisation is suspended, nothing works for the client: staff cannot collect or return equipment by QR, kiosk, passkey, dock or manager action. This reverses the earlier rule (CLAUDE.md rule 5, D-0xx) that returns always work.
+- **How it is enforced:** a database trigger on `asset_events` refuses new `collected` and `returned` events for such an organisation (`20270117000600_subscription_ended_stops_equipment.sql`), so no route can bypass it. Staff get a plain message (`subscription_ended`) and nothing is recorded.
+- **What still works:** a late payment (past due, even after the grace period) does not stop collecting or returning. Managers can still sign in to see billing and start a new subscription. The history, audit log and data are kept. Everything resumes when the subscription is active again.
+- **Consequence the owner accepted:** equipment that is out when the subscription ends stays recorded as out (nothing is lost, but nobody can return it in the system until a plan is active again). For an aged-care customer that can mean phones, radios or keys that physically come back but stay "out" on the board. A manager "close out" action was **not** built (it would be a new feature).
+- **Risk to revisit:** a cancellation at the end of a billing period stops the whole facility's equipment at that moment. Consider a short wind-down period (for example 7 days of returns only) before launch.
+
+**D-095 update (12 Dec 2026, owner): 7 day wind-down.** Collecting stops the moment the subscription ends (or the organisation is suspended); returns keep working for 7 days (`org_billing.ended_at`, `_wind_down_days()`), then stop. Staff returns during the wind-down carry a `notice` ("Returns will stop working in N days"). Managers read the state with `billing_wind_down(org)` (`none`, `winding_down`, `stopped`, `days_left`, `returns_until`). Starting a new plan clears the clock. This answers the "items stuck out" consequence above for 7 days only; a manager close-out action is still not built. Win-back e-mails (day 0, day 5, day 8) are specified in `docs/TEAM_HANDOFF.md` but cannot be sent until an e-mail provider is connected (AU-04).

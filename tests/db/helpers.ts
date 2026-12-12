@@ -87,6 +87,10 @@ async function buildOrg(db: PGlite, userId: string, tag: string, pins: string[])
   // Test organisations are explicit approved pilots (unlimited), as the operator would set them; sign-up itself now gives a trial.
   await db.query(`delete from public.facility_entitlements where org_id = $1`, [org.org_id]);
   await db.query(`update public.org_billing set plan_key = 'pilot', status = 'active', interval = null, trial_ends_at = null, pilot_approved_at = now() where org_id = $1`, [org.org_id]);
+  // The product now starts new facilities on end-of-shift returns with AM/PM/Night shifts. The long-standing test fixtures keep the original
+  // fixed-hours behaviour so their expectations stay meaningful; the new defaults have their own suite (shift-policy.test.ts).
+  await db.query(`update public.facilities set due_rule = 'hours', early_collect_minutes = 0, out_of_shift_policy = 'fixed_hours', grace_minutes = 0 where id = $1`, [org.facility_id]);
+  await db.query(`delete from public.shifts where facility_id = $1`, [org.facility_id]);
   const assets: Org["assets"] = [];
   const staff: Org["staff"] = [];
   await withRole(db, "authenticated", userId, async (tx) => {
