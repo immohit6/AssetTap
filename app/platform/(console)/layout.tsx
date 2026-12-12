@@ -16,6 +16,7 @@ export default async function ConsoleLayout({ children }: { children: React.Reac
       label: "Customers and facilities",
       items: [
         { href: "/platform/customers", label: "Customers" },
+        { href: "/platform/enquiries", label: "Website enquiries" },
         ...(owner ? [{ href: "/platform/clients/new", label: "Set up a client" }] : []),
         { href: "/platform/mfa-recovery", label: "Sign-in recovery" },
       ],

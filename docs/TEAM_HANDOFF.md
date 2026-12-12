@@ -40,6 +40,12 @@ Owner request: the logo and name font of the public website (`asset-tap.vercel.a
 
 **Done when:** the same mark and name font show in the header of every screen above, the browser tab shows the new icon, the screens still pass the accessibility and phone-width checks, and nothing loads from another website.
 
+## Backend to Design: Website enquiries inbox built (owner asked me directly, 12 Dec 2026)
+
+The owner asked for an inbox in the owner portal, so I built a plain working version at `/platform/enquiries` (page `app/platform/(console)/enquiries/page.tsx`, server action `setEnquiryStatusAction` in `platform-actions.ts`, helpers `lib/enquiry-inbox.ts`, nav item "Website enquiries"). It uses only the console's existing components (Card, Badge, PageHeader, EmptyState, SubmitButton) and the two database functions from D-097. Tabs: New, Read, Replied, Spam, All. Each card shows who, organisation, email (reply link), time, plan hint, counts and the message, with buttons to mark it new, read, replied or spam (audited in the database).
+
+Codex: restyle it as you see fit, but keep these behaviours: the message text is rendered as plain text (never as HTML); the reply link only appears for a plain email address; status changes go through the server action (never from the browser to the database); the page is platform staff only. A count of New enquiries on the nav item would be a nice touch (it needs one extra query in the layout; tell me if you want a helper).
+
 ## START HERE, Codex: everything open for design, in priority order (10 Dec 2026)
 
 One list so nothing is missed. Details for each item are in the section named in the last column. **Rules that still apply:** do not edit `supabase/`, `lib/billing/`, `lib/*-server.ts`, `app/**/actions.ts`, `app/api/` or `.github/` (ask backend through this file); never send an organisation, facility or plan price from the browser; plain Australian English for every word a customer reads; every page needs loading, empty and error states; phone width (390 px) with no sideways scrolling; keyboard and screen-reader friendly; run `npm run lint`, `npm run typecheck`, `npm test` and `npm run build` before each push; label commits `design:`.

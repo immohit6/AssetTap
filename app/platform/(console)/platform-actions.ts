@@ -20,6 +20,21 @@ function back(path: string, error?: string, ok?: string): never {
   redirect(path + q);
 }
 
+const enquirySchema = z.object({
+  id: z.string().uuid(), status: z.enum(["new", "read", "replied", "spam"]), show: z.enum(["new", "read", "replied", "spam", "all"]).catch("new"),
+});
+
+/** Mark a website enquiry new, read, replied or spam. The database re-checks the platform role and writes the audit entry. */
+export async function setEnquiryStatusAction(formData: FormData) {
+  const parsed = enquirySchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) back("/platform/enquiries", "That change was not understood. Please try again.");
+  const path = `/platform/enquiries?show=${parsed.data.show}`;
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("platform_set_website_enquiry_status", { p_id: parsed.data.id, p_status: parsed.data.status });
+  if (error) { logServerError("platform_enquiry_status_failed", error); redirect(`${path}&error=${encodeURIComponent("Could not update that enquiry. Please try again.")}`); }
+  redirect(`${path}&ok=${encodeURIComponent("Saved.")}`);
+}
+
 const resolveSchema = z.object({
   id: z.string().uuid(), action: z.enum(["reset", "reject"]),
   verification: z.string().trim().max(300), note: z.string().trim().min(5).max(300),
