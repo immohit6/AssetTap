@@ -290,7 +290,7 @@ function FeatureForm({ plan, features }: { plan: PlanRow; features: Feature[] })
           </div>
         </fieldset>
       ))}
-      <p className="text-sm text-slate-600">Turn on required features together. AssetTap checks dependencies and protects existing customer access when you save.</p>
+      <p className="text-sm text-slate-600">Turn on required features together. Asset Tap checks dependencies and protects existing customer access when you save.</p>
       <div><label className="label" htmlFor={`fr-${plan.key}`}>Reason</label><input id={`fr-${plan.key}`} name="reason" required minLength={5} maxLength={300} className="field max-w-xl" /></div>
       <SubmitButton pendingText="Saving features…">Save features for {plan.name}</SubmitButton>
     </PlanEditForm>

@@ -34,7 +34,7 @@ export default function PlanComparison({ contactEmail, initialCatalogue = null }
     <div className={`price-card ${styles.notice}`}>
       <h2>Plans temporarily unavailable</h2>
       <p>Contact us for current pricing and pilot availability.</p>
-      <div className="route-actions"><Link className="button" href="/contact">Enquire about AssetTap</Link></div>
+      <div className="route-actions"><Link className="button" href="/contact">Enquire about Asset Tap</Link></div>
     </div>
   );
 
@@ -73,7 +73,7 @@ export default function PlanComparison({ contactEmail, initialCatalogue = null }
       {enquiry && <p className={styles.mode}>Online subscriptions are unavailable. Enquire about a plan to get started.</p>}
       <div className={styles.grid}>
         {catalogue.plans.map(plan => {
-          const subject = encodeURIComponent(`AssetTap enquiry — ${plan.name} — ${interval}`);
+          const subject = encodeURIComponent(`Asset Tap enquiry — ${plan.name} — ${interval}`);
           const fit = plan.key === smallestFit?.key;
           const amount = annual ? plan.annual_cents : plan.monthly_cents;
           const available = !enquiry && plan.billing_available === true;

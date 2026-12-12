@@ -14,7 +14,7 @@ const KINDS = [
   { kind: "overdue_owner", name: "Still overdue (to owners)", when: "Sent to owners when the first alert was not acted on.", subject: "Still not returned: {asset}", intro: "{asset} at {facility} was due back at {when} and is now {duration} overdue. It has not been returned since the first alert, so this reminder is going to the owners." },
   { kind: "fault", name: "Fault reported", when: "Sent when staff report a fault.", subject: "Fault reported: {asset}", intro: "A fault was reported on {asset} at {facility} ({when})." },
   { kind: "maintenance_due", name: "Inspection due", when: "Sent when an inspection has come due.", subject: "Inspection due: {asset}", intro: "An inspection for {asset} at {facility} was due at {when}." },
-  { kind: "missing_auto", name: "Marked missing", when: "Sent when an item is marked missing automatically.", subject: "Marked missing: {asset}", intro: "{asset} at {facility} was due back at {when} and had still not been returned {duration} later, so AssetTap marked it missing." },
+  { kind: "missing_auto", name: "Marked missing", when: "Sent when an item is marked missing automatically.", subject: "Marked missing: {asset}", intro: "{asset} at {facility} was due back at {when} and had still not been returned {duration} later, so Asset Tap marked it missing." },
   { kind: "task_reminder", name: "Task due soon", when: "Sent to managers when a recurring task is close to due and nobody has started it.", subject: "Task due soon, not started: {task}", intro: "{task} at {facility} is due at {when} and nobody has started it yet." },
   { kind: "task_missed", name: "Task missed", when: "Sent when a recurring task was not done by its due time.", subject: "Task missed: {task}", intro: "{task} at {facility} was due at {when} and has not been done ({duration} ago)." },
   { kind: "task_escalation", name: "Task still not done (to owners)", when: "Sent to owners when a missed task is still not done after the escalation time.", subject: "Task still not done: {task}", intro: "{task} at {facility} was due at {when} and is still not done after {duration}." },
@@ -35,7 +35,7 @@ export default async function EmailWordingPage({ searchParams }: { searchParams:
     : null;
   return (
     <>
-      <PageHeader title="E-mail wording" intro="Change what ten alert e-mails say. You can use {asset}, {facility}, {when}, {duration} and {task}; AssetTap fills them in. Web links cannot be typed in: every e-mail gets the one real link and the usual footer automatically. Every change needs a fresh authenticator code and is logged." />
+      <PageHeader title="E-mail wording" intro="Change what ten alert e-mails say. You can use {asset}, {facility}, {when}, {duration} and {task}; Asset Tap fills them in. Web links cannot be typed in: every e-mail gets the one real link and the usual footer automatically. Every change needs a fresh authenticator code and is logged." />
       <Notice ok={sp.ok} error={sp.error} />
       {preview && (
         <Card title="Preview (example facts, nothing is sent or saved)" className="mt-4">

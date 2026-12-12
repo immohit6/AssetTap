@@ -38,7 +38,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         initialEarly={facility.early_collect_minutes} initialPolicy={facility.out_of_shift_policy} hours={facility.overdue_hours} canEdit={canEdit} />
 
       <Card title="Alerts by email" className="mt-6">
-        <Alert tone="warning" className="mb-3">Alerts are prepared and queued, but <strong>no emails are sent yet</strong>: sending starts once an email service is connected to AssetTap. Turning this on now means alerts are ready the day it is.</Alert>
+        <Alert tone="warning" className="mb-3">Alerts are prepared and queued, but <strong>no emails are sent yet</strong>: sending starts once an email service is connected to Asset Tap. Turning this on now means alerts are ready the day it is.</Alert>
         {!canEdit && <Alert tone="info" className="mb-3">Your role can see these settings but not change them.</Alert>}
         <form action={saveAlertSettingsAction} className="space-y-3">
           <fieldset className="space-y-3" disabled={!canEdit}>

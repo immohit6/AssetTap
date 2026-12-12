@@ -77,7 +77,7 @@ export function AddGuestForm({ categories, assets, tz }: { categories: string[];
       <h2 className="text-xl font-semibold sm:col-span-2">Add guest staff</h2>
       <p className="text-slate-700 sm:col-span-2">Choose when the guest can access equipment and what they can use.</p>
       <div className="rounded-lg border border-brand-100 bg-brand-50 px-4 py-3 text-sm text-brand-900 sm:col-span-2">
-        <p className="font-semibold">AssetTap assigns the Employee ID</p>
+        <p className="font-semibold">Asset Tap assigns the Employee ID</p>
         <p className="mt-1">After you add the guest, we’ll show their ID and a one-time setup code. Give them both so they can choose their PIN.</p>
       </div>
       <div><label className="label" htmlFor="g-name">Full name</label><input id="g-name" name="name" required maxLength={80} className="field" autoComplete="off" /></div>

@@ -17,7 +17,7 @@ const STATE_LINE: Record<ActivationStatus["state"], string> = {
   past_due_grace: "Your last payment didn’t go through. Equipment collection and returns still work while you update your payment details.",
   past_due_restricted: "Your last payment didn’t go through. Staff can still collect and return equipment while you fix the payment.",
   cancelled: "Your subscription has ended. Your records are kept. Staff cannot collect equipment, and returns stop 7 days after it ended. Choose a plan below to start again and everything works straight away.",
-  suspended: "Your account is suspended. Staff cannot collect equipment, and returns stop 7 days after the suspension. Contact AssetTap support for help reopening your account.",
+  suspended: "Your account is suspended. Staff cannot collect equipment, and returns stop 7 days after the suspension. Contact Asset Tap support for help reopening your account.",
   pilot: "Your organisation is on an approved pilot.",
 };
 const date = (value: string) => new Date(value).toLocaleDateString("en-AU", { day: "numeric", month: "long", year: "numeric" });
@@ -44,8 +44,8 @@ export async function ActivationCard({ act, mode, catalogue, justReturned, conse
           {act.facilities.map((facility) => <li key={facility.id}>{facility.name}: {facility.plan_name}, {facility.active_assets} of {facility.asset_limit ?? "unlimited"} active items</li>)}
         </ul>
       )}
-      {checkoutAllowed && mode === "enquiry" && <p className="mt-3 text-slate-700">Online payment is unavailable. <a className="underline" href={`mailto:${SUPPORT_EMAIL}`}>Contact AssetTap</a> to arrange your plan.</p>}
-      {checkoutAllowed && mode !== "enquiry" && !plans.length && <Alert tone="warning" className="mt-4">We couldn’t load the plans you can pay for. Refresh the page or <a className="underline" href={`mailto:${SUPPORT_EMAIL}`}>contact AssetTap</a>.</Alert>}
+      {checkoutAllowed && mode === "enquiry" && <p className="mt-3 text-slate-700">Online payment is unavailable. <a className="underline" href={`mailto:${SUPPORT_EMAIL}`}>Contact Asset Tap</a> to arrange your plan.</p>}
+      {checkoutAllowed && mode !== "enquiry" && !plans.length && <Alert tone="warning" className="mt-4">We couldn’t load the plans you can pay for. Refresh the page or <a className="underline" href={`mailto:${SUPPORT_EMAIL}`}>contact Asset Tap</a>.</Alert>}
       {plans.length > 0 && (
         <>
           {mode === "test" && <Alert tone="info" className="mt-4">Test checkout. Use a Stripe test card. No real payment is taken.</Alert>}
@@ -60,7 +60,7 @@ export async function ActivationCard({ act, mode, catalogue, justReturned, conse
         </form>
       )}
       {(act.state === "suspended" || (paymentProblem && (mode === "enquiry" || !act.has_payment_account))) &&
-        <a className="btn btn-secondary mt-4" href={`mailto:${SUPPORT_EMAIL}`}>Contact AssetTap support</a>}
+        <a className="btn btn-secondary mt-4" href={`mailto:${SUPPORT_EMAIL}`}>Contact Asset Tap support</a>}
     </Card>
   );
 }

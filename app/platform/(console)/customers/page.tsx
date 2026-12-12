@@ -32,7 +32,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
   const followUp = rows.filter((r) => r.billing_status === "no_organisation" || r.billing_status === "incomplete").length;
   return (
     <>
-      <PageHeader title="Customers" intro={`Everyone who has signed up, with the contact details they gave, newest first. ${followUp} may need a follow-up call (no organisation yet, or not paid). Each view of this page is logged. Use these details only to help the customer with AssetTap.`} />
+      <PageHeader title="Customers" intro={`Everyone who has signed up, with the contact details they gave, newest first. ${followUp} may need a follow-up call (no organisation yet, or not paid). Each view of this page is logged. Use these details only to help the customer with Asset Tap.`} />
       {notice}
       {rows.length === 0 ? <EmptyState title="No customer sign-ups yet" /> : (
         <Card>

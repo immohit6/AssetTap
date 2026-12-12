@@ -1,11 +1,11 @@
 @import "tailwindcss";
 
-/* Fontsource Instrument Sans 5.3.1, licensed under the SIL Open Font Licence. */
+/* Fontsource Bricolage Grotesque 5.3.2, licensed under the SIL Open Font Licence. */
 @font-face {
-  font-family: "Instrument Sans Wordmark";
-  src: url("./fonts/instrument-sans-latin.woff2") format("woff2");
+  font-family: "Bricolage Grotesque Wordmark";
+  src: url("./fonts/bricolage-grotesque-latin-800.woff2") format("woff2");
   font-style: normal;
-  font-weight: 600;
+  font-weight: 800;
   font-display: swap;
 }
 
@@ -88,12 +88,19 @@ body { @apply bg-brand-paper text-brand-900 antialiased; }
 /* The same surfaces and interaction detail carry through every workspace tab. */
 .brand-masthead { background: var(--color-brand-900); color: var(--color-white); }
 .site-wordmark {
-  font-family: "Instrument Sans Wordmark", var(--font-sans);
-  font-weight: 600;
-  letter-spacing: -.023em;
+  font-family: "Bricolage Grotesque Wordmark", var(--font-sans);
+  font-weight: 800;
+  letter-spacing: -.02em;
+  white-space: nowrap;
+}
+.site-wordmark-mark {
+  width: 34px;
+  height: 34px;
+  flex: none;
+  background: url("./icon.svg") center / contain no-repeat;
 }
 .brand-masthead .site-wordmark { color: var(--color-white); }
-.brand-masthead .site-wordmark > span { background: var(--color-brand-100); color: var(--color-brand-900); }
+.brand-masthead .site-wordmark-mark { background-image: url("./brand/logo-mark-light.svg"); }
 .brand-masthead :focus-visible { outline-color: var(--color-brand-100); }
 
 .workspace-mobile-nav {

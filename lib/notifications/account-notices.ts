@@ -9,18 +9,18 @@ interface AccountNotice { id: string; kind: "mfa_reset"; email: string }
 export function renderAccountNotice(n: AccountNotice, appUrl: string, supportEmail: string): Message {
   return {
     to: n.email,
-    subject: "AssetTap: your two-step sign-in was reset",
+    subject: "Asset Tap: your two-step sign-in was reset",
     text: [
       "Hello,",
       "",
-      "An AssetTap service administrator has reset the two-step sign-in (authenticator app) on your AssetTap account, after confirming your identity by phone.",
+      "An Asset Tap service administrator has reset the two-step sign-in (authenticator app) on your Asset Tap account, after confirming your identity by phone.",
       "You have been signed out on every device. Next time you log in you will be asked to set up your authenticator app again.",
       "",
       `Log in: ${appUrl}/login`,
       "",
-      `If you did not ask for this, contact AssetTap support straight away at ${supportEmail}.`,
+      `If you did not ask for this, contact Asset Tap support straight away at ${supportEmail}.`,
       "",
-      "AssetTap · Scan. Collect. Return.",
+      "Asset Tap · Scan. Collect. Return.",
     ].join("\n"),
   };
 }

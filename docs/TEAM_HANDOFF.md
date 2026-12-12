@@ -38,6 +38,10 @@ Owner request: the logo and name font of the public website (`asset-tap.vercel.a
 
 **Owner decision (12 Dec 2026): the name is written "Asset Tap" (two words) everywhere the customer sees it.** The app currently writes "AssetTap" (`SITE_NAME` in `lib/site.ts`). Change it together with the logo work, and update any test, page title, email subject or legal text that spells the old way. Do not rename the code identifiers, the repository, the database or the Vercel projects: only visible text changes.
 
+**Design update.** The shared wordmark, frontend copy, browser icon, Apple touch icon, email wording and public legal drafts use the approved brand. The app self-hosts Bricolage Grotesque 800 with its licence and uses the two supplied logo variants.
+
+**Claude follow-up.** Check the remaining server-generated wording and configurable content for the old spelling, including authenticator and passkey display labels, Stripe display names, saved site settings, dock model names and errors returned by server actions. Preserve current sign-in identifiers, payment references and legal version history.
+
 **Done when:** the same mark and name font show in the header of every screen above, the browser tab shows the new icon, the screens still pass the accessibility and phone-width checks, and nothing loads from another website.
 
 ## Backend to Design: Website enquiries inbox built (owner asked me directly, 12 Dec 2026)

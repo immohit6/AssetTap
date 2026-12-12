@@ -124,7 +124,7 @@ export function StaffPasskeys({ token, timezone, access, offer, busy, setBusy, o
       {(offer || showAdd) && (
         <form className="space-y-3" onSubmit={(event) => { event.preventDefault(); void add(); }}>
           <h2 className="text-xl font-bold text-brand-900">Sign in faster next time</h2>
-          <p className="text-sm text-slate-700">Add a passkey to use your fingerprint, face or screen lock. Your fingerprint or face stays on your phone. AssetTap never sees it.</p>
+          <p className="text-sm text-slate-700">Add a passkey to use your fingerprint, face or screen lock. Your fingerprint or face stays on your phone. Asset Tap never sees it.</p>
           <details>
             <summary className="min-h-11 cursor-pointer content-center text-sm font-semibold text-brand-700">Name this phone (optional)</summary>
             <label htmlFor={inputId} className="label">Phone name</label>

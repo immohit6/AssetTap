@@ -8,7 +8,7 @@ import styles from "./pricing.module.css";
 
 export const metadata: Metadata = {
   title: "Pricing",
-  description: "Compare AssetTap plans for tracking shared equipment in Australian hospitals and aged care.",
+  description: "Compare Asset Tap plans for tracking shared equipment in Australian hospitals and aged care.",
 };
 
 // The plans are built on the server and arrive in the page, so prices show straight away. The page is rebuilt at most every 10 seconds,
@@ -18,10 +18,10 @@ export const revalidate = 10;
 const faqs = [
   ["What happens if we reach our equipment limit?", "You can keep using the equipment you’ve already added. To add more, move to a plan with a higher limit or retire an item you no longer use."],
   ["How do we subscribe?", "When online subscriptions are available, choose a plan, verify your manager account and set up your facility. You’ll see your payment details before you confirm."],
-  ["Can we see it before subscribing?", "AssetTap does not offer free trials. Contact us to ask about a demonstration or pilot for your facility."],
+  ["Can we see it before subscribing?", "Asset Tap does not offer free trials. Contact us to ask about a demonstration or pilot for your facility."],
   ["Do staff need a paid account?", "Staff use the QR label or shared tablet to sign in with their staff details. Billing is managed by your organisation."],
   ["Can we manage several facilities?", "Contact us for an organisation-wide quote."],
-  ["What do we need for QR labels?", "Print the QR labels from AssetTap on your own printer and attach them to your shared equipment. AssetTap does not sell hardware."],
+  ["What do we need for QR labels?", "Print the QR labels from Asset Tap on your own printer and attach them to your shared equipment. Asset Tap does not sell hardware."],
 ] as const;
 
 export default async function Page() {

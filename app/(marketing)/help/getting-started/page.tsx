@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
-export const metadata: Metadata = { title: "Getting started guide", description: "Set up AssetTap at your facility in seven steps." };
+export const metadata: Metadata = { title: "Getting started guide", description: "Set up Asset Tap at your facility in seven steps." };
 
 const STEPS = [
   ["Configure your facility", "In Settings, check the facility name, time zone and return rules. These rules determine when equipment is due back."],
@@ -16,7 +16,7 @@ const STEPS = [
 export default function GettingStartedPage() {
   return (
     <section className="wrap guide-page" aria-labelledby="guide-title">
-      <h1 className="page-title" id="guide-title">Getting started with AssetTap</h1>
+      <h1 className="page-title" id="guide-title">Getting started with Asset Tap</h1>
       <p className="section-intro">Follow the checklist in your manager account to set up your facility and track your first item.</p>
       <ol className="guide-steps" role="list">
         {STEPS.map(([title, body], i) => (
