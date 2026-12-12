@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { ACTIVE_FACILITY_COOKIE, pickFacility } from "@/lib/facility-select";
 import { mfaStep } from "@/lib/mfa";
 import { getAccount } from "@/lib/account";
+import { needsPaymentPage } from "@/lib/billing/ended";
 
 export interface Facility {
   id: string;
@@ -31,7 +32,7 @@ export interface Facility {
  * call repeated the same round trips to the database. Row level security only returns facilities the user
  * belongs to, so no separate membership lookup is needed (the facility carries its org_id).
  */
-const loadManagerContext = cache(async () => {
+const loadContext = cache(async (allowEnded: boolean) => {
   const { supabase, user, state, aal } = await getAccount();
   if (!user) redirect("/login");
 
@@ -41,7 +42,9 @@ const loadManagerContext = cache(async () => {
   if (state?.reenrol_required && !state.has_factor) redirect("/mfa");
   // Platform staff never use the customer area; customers without an organisation finish sign-up; unpaid organisations pay first.
   if (!state?.has_org) redirect(state?.platform_staff_listed ? "/platform/login" : "/onboarding");
-  if (!state.operational) redirect("/account/payment");
+  // An organisation that has not paid yet, or whose subscription has ended, can only use the payment page (to start or restart a plan).
+  // Data downloads (allowEnded) stay reachable after cancellation so a customer can always take their records with them.
+  if (allowEnded ? !state.operational : needsPaymentPage(state)) redirect("/account/payment");
   // Optional authenticator: offered once (Set up now / Set up later), then only gentle reminders.
   if (!state.has_factor && !state.mfa_choice_made) redirect("/mfa?intro=1");
 
@@ -66,6 +69,8 @@ const loadManagerContext = cache(async () => {
   return { supabase, user, orgId: facility.org_id, facility, facilities, permissions, can, account: state };
 });
 
+const loadManagerContext = () => loadContext(false);
+
 /**
  * Context for the Jobs screens (and the shared layout): no redirect. Maintenance technicians and coordinators have no general
  * read access, so everywhere else they are sent to the Jobs screen (getManagerContext below).
@@ -74,6 +79,16 @@ export const getJobsContext = loadManagerContext;
 
 export async function getManagerContext() {
   const ctx = await loadManagerContext();
+  if (!ctx.can("view") && ctx.can("work_jobs")) redirect("/manage/jobs");
+  return ctx;
+}
+
+/**
+ * Context for data downloads (CSV exports). Same checks as getManagerContext, except that an organisation whose subscription has
+ * ended can still download its own records. An organisation that has never paid is still sent to the payment page.
+ */
+export async function getExportContext() {
+  const ctx = await loadContext(true);
   if (!ctx.can("view") && ctx.can("work_jobs")) redirect("/manage/jobs");
   return ctx;
 }

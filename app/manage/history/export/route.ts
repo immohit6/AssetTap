@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { getManagerContext } from "@/lib/auth";
+import { getExportContext } from "@/lib/auth";
 import { toCsv } from "@/lib/csv";
 import { parseHistoryFilters, queryEvents, TYPE_LABEL, whoLabel } from "@/lib/history";
 import { formatInTimeZone } from "@/lib/time";
@@ -9,7 +9,7 @@ const MAX_ROWS = 10_000;
 
 export async function GET(request: NextRequest) {
   const filters = parseHistoryFilters(Object.fromEntries(request.nextUrl.searchParams));
-  const { supabase, facility } = await getManagerContext();
+  const { supabase, facility } = await getExportContext();
   const { rows, error } = await queryEvents(supabase, facility.id, facility.timezone, filters, MAX_ROWS);
   if (error) return new NextResponse("Could not export history.", { status: 500 });
 

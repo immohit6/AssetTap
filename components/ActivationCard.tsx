@@ -16,8 +16,8 @@ const STATE_LINE: Record<ActivationStatus["state"], string> = {
   active: "Your subscription is active.",
   past_due_grace: "Your last payment didn’t go through. Equipment collection and returns still work while you update your payment details.",
   past_due_restricted: "Your last payment didn’t go through. Staff can still collect and return equipment while you fix the payment.",
-  cancelled: "Your subscription has ended. Your records are kept and staff can still collect and return equipment.",
-  suspended: "Staff can still collect and return equipment. Contact AssetTap support for help reopening your account.",
+  cancelled: "Your subscription has ended. Your records are kept. Staff cannot collect equipment, and returns stop 7 days after it ended. Choose a plan below to start again and everything works straight away.",
+  suspended: "Your account is suspended. Staff cannot collect equipment, and returns stop 7 days after the suspension. Contact AssetTap support for help reopening your account.",
   pilot: "Your organisation is on an approved pilot.",
 };
 const date = (value: string) => new Date(value).toLocaleDateString("en-AU", { day: "numeric", month: "long", year: "numeric" });

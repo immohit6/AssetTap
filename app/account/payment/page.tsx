@@ -6,6 +6,7 @@ import { ActivationCard } from "@/components/ActivationCard";
 import { AutoRefresh } from "@/components/AutoRefresh";
 import { Alert } from "@/components/ui";
 import { getAccount } from "@/lib/account";
+import { needsPaymentPage } from "@/lib/billing/ended";
 import { errorMessage, isApiCode } from "@/lib/billing/api";
 import { loadOwner } from "@/lib/billing/checkout";
 import { loadCatalogue } from "@/lib/billing/catalogue";
@@ -25,7 +26,7 @@ export default async function PaymentPage({ searchParams }: { searchParams: Prom
   const { supabase, user, state } = await getAccount();
   if (!user) redirect("/login");
   if (!state?.has_org) redirect(state?.platform_staff_listed ? "/platform" : "/onboarding");
-  if (state.operational) redirect("/manage");
+  if (!needsPaymentPage(state)) redirect("/manage");
   const problem = isApiCode(q.problem) ? errorMessage(q.problem) : null;
 
   const shell = (body: React.ReactNode) => (
@@ -52,7 +53,7 @@ export default async function PaymentPage({ searchParams }: { searchParams: Prom
   );
 
   if (!state.can_bill) {
-    return shell(<Alert tone="info">Your organisation&apos;s account owner can complete payment. Ask them to sign in and review the subscription. Staff can still collect and return equipment.</Alert>);
+    return shell(<Alert tone="info">Your organisation&apos;s account owner can complete payment. Ask them to sign in and review the subscription. Until the subscription is active again, staff cannot collect equipment, and returns stop after the 7 day wind-down.</Alert>);
   }
   const who = await loadOwner(supabase);
   const mode = await currentBillingMode();
