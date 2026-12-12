@@ -7,6 +7,12 @@ Single source of truth for "what is done, what is next, what is blocked". Update
 
 **Current position (2 Dec 2026):** Wave A (M1.3, M1.2, M1.4, M1.5) is complete in the repository on branch `dev/commercial-programme`. **Stopped for owner review**: nothing is merged, nothing deployed, and migration `20261203000100` IS applied to production (approved), but the app code that goes with Wave A is not merged or deployed. Wave B and later need approval (decision O-1).
 
+## 12 Dec 2026: public website rebuilt on `design/claude-website` (D-096)
+
+- **Built:** new visual identity for the public site (home, how it works, for managers, pricing styling, about, contact, setup guide, header, footer). Self-hosted Instrument Serif and Instrument Sans, no new dependency.
+- **Verified (real output):** type check clean, lint 0 errors, website claims guard and catalogue tests pass, responsive audit browser tests pass on phone, tablet and desktop, axe scan clean on seven pages at three widths, interaction checks (story follows scroll, sample shift, manager board filters, mobile menu, keyboard, reduced motion) pass.
+- **Not verified:** the staging preview (waits for the owner), real phones and tablets, and the owner's review of the wording.
+
 ## Completed
 
 **Customer deletion frontend.** The customer detail page mounts the exact-name confirmation dialogue for the platform owner and uses the backend eligibility check. Customers displays the result after deletion. Ready for staging verification after PR #35 is merged.

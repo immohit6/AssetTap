@@ -15,9 +15,11 @@ const STEPS = [
 
 export default function GettingStartedPage() {
   return (
-    <section className="wrap guide-page" aria-labelledby="guide-title">
+    <section className="page-hero guide-page" aria-labelledby="guide-title">
+      <div className="wrap">
+      <p className="eyebrow">Setup guide</p>
       <h1 className="page-title" id="guide-title">Getting started with AssetTap</h1>
-      <p className="section-intro">Follow the checklist in your manager account to set up your facility and track your first item.</p>
+      <p className="lead">Follow the checklist in your manager account to set up your facility and track your first item.</p>
       <ol className="guide-steps" role="list">
         {STEPS.map(([title, body], i) => (
           <li key={title}>
@@ -27,6 +29,7 @@ export default function GettingStartedPage() {
         ))}
       </ol>
       <p className="guide-support">Need a hand? <Link href="/contact">Contact us</Link> and we’ll walk you through it.</p>
+      </div>
     </section>
   );
 }

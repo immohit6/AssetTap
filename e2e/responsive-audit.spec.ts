@@ -68,19 +68,20 @@ test("the scroll story follows the phone through collection, handover and return
   test.skip(info.project.name !== "desktop", "sets desktop and mobile viewports");
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/");
-  const story = page.getByRole("region", { name: "One phone, from collect to return." });
-  await page.locator('a[href="#shift-story"]').click();
-  const display = story.locator(".shift-film-sticky");
-  for (const [chapter, status] of [["Collect at the start of shift", "Collected"], ["See what’s still out", "Overdue"], ["Return it for the next team", "Returned"]] as const) {
+  const story = page.getByRole("region", { name: "Follow one phone through a shift." });
+  await story.scrollIntoViewIfNeeded();
+  const display = story.locator(".story-sticky");
+  const shown = display.locator(".story-screens > .is-active");
+  for (const [chapter, status] of [["Collected at the start of the shift", "Collected"], ["Still out at handover", "5 min overdue"], ["Back on the shelf for the next team", "Returned"]] as const) {
     await story.getByRole("heading", { name: chapter }).evaluate(heading => heading.scrollIntoView({ block: "center" }));
-    await expect(display.getByText(status, { exact: true })).toBeVisible();
+    await expect(shown).toContainText(status);
   }
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await expect(display.locator(".shift-film-screen")).toHaveCSS("animation-name", "none");
+  await expect(display.locator(".story-screens > div").first()).toHaveCSS("transition-duration", "0s");
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(display).toBeHidden();
-  const chapters = story.getByRole("list", { name: "A shared phone’s shift" });
-  for (const status of ["Collected", "Overdue", "Returned"]) {
+  const chapters = story.getByRole("list", { name: "One shared phone through a shift" });
+  for (const status of ["Collected", "5 min overdue", "Returned"]) {
     await expect(chapters.getByText(status, { exact: true })).toBeVisible();
   }
 });

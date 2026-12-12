@@ -29,15 +29,15 @@ export default async function Page() {
   // Same validation the browser applies to /api/plans. If it fails, the page falls back to loading the plans in the browser as before.
   const initialCatalogue = payload ? parsePublicCatalogue(JSON.parse(JSON.stringify(payload))) : null;
   return (
-    <section className="pricing landing-detail" aria-labelledby="pricing-title">
+    <section className="page-hero pricing" aria-labelledby="pricing-title">
       <div className="wrap">
-        <p className="kicker">Subscription plans</p>
-        <h1 className="page-title" id="pricing-title">Plans for your facility</h1>
-        <p className="section-intro">
+        <p className="eyebrow">Subscription plans</p>
+        <h1 className="page-title" id="pricing-title">Plans for <em>your facility</em></h1>
+        <p className="lead">
           Compare plans for hospitals and aged care, sized around the shared equipment your team uses.
         </p>
         <PlanComparison contactEmail={contactEmail} initialCatalogue={initialCatalogue} />
-        <div className="route-actions">
+        <div className="hero-actions">
           <Link className="text-link" href="/contact#multi-site">Request a multi-site quote</Link>
         </div>
         <section className={styles.faq} aria-labelledby="pricing-faq">

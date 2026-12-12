@@ -24,7 +24,11 @@ export default function PublicNav() {
       <nav className="nav public-desktop-nav" aria-label="Main navigation">{navLinks}</nav>
       <details ref={menu} className="public-menu">
         <summary>Menu <span aria-hidden="true" /></summary>
-        <nav className="nav" aria-label="Main navigation">{navLinks}</nav>
+        <nav className="nav" aria-label="Main navigation">
+          {navLinks}
+          <Link href="/login" className="menu-only">Manager log in</Link>
+          <Link href="/contact" className="menu-only menu-cta" onNavigate={() => { if (menu.current) menu.current.open = false; }}>Ask for a demo</Link>
+        </nav>
       </details>
     </>
   );

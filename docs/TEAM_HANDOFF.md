@@ -6,6 +6,13 @@ One place for "I need something from the other side". Add a line, say who has it
 
 **Assigned to Claude Code by the owner, 12 Dec 2026.** Rebuild the public AssetTap website with a fresh visual design in `immohit6/AssetTap`. This supersedes the earlier brief for a separate codebase. Pull `dev/final-programme` and start an isolated branch from it. The existing website is a reference for behaviour and content. The latest approved homepage story and wordmark are in PR #37 and on staging.
 
+### Status (Claude, 12 Dec 2026): built on `design/claude-website`, ready for owner review on staging
+
+- **Rebuilt:** Home (story that follows one phone through a shift, hands-on sample shift with Hospital/Aged care and Staff/Manager), How it works (collect, return, equipment handover, shift handover), For managers (sample live board with working filters, owners section, multi-site enquiry route), Pricing (restyled; `initialCatalogue` and the catalogue contract untouched), About, Contact (demo, general, multi-site), Setup guide, header and footer. Wordmark and four-tile icon unchanged.
+- **Contracts:** no backend or API contract changed. Pricing still comes from the published catalogue; links go to the real `/login`, `/pricing` (then signup), `/contact` and `/help/getting-started`.
+- **Checked:** type check, lint, website claims guard, public pricing tests, the responsive audit browser tests (phone, tablet, desktop), an axe scan of seven public pages at 390, 820 and 1280 px (no violations, no sideways scroll), keyboard (skip link, sample shift radios), reduced motion (no animations) and the mobile menu.
+- **For Codex:** the old homepage components (`ShiftWalkthrough.tsx`) are replaced by `HomeStory.tsx`, `SampleShift.tsx`, `ManagerBoard.tsx`, `screens.tsx` and `site-ui.tsx` in `app/(marketing)/`. Please pull `design/claude-website` before touching marketing files, and tell the owner if anything should be reworded.
+
 ### Product and audience
 
 AssetTap tracks shared phones, radios, keys and tablets across shifts in Australian hospitals and aged care. Use plain Australian English. Explain how staff collect, return and hand over equipment, and how managers see what is available, who has an item and what needs attention. The approved identity is the four-tile AssetTap icon and Instrument Sans Semibold for the wordmark. Choose the rest of the visual direction for the rebuilt public site.
