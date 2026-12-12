@@ -392,3 +392,9 @@ Staff actions now return `{ ok: false, code: "subscription_ended", message }` wh
 4. Tone: plain, never alarming, never blame.
 
 **Win-back e-mails (backend, queued for when an e-mail provider is connected, AU-04):** to the organisation owner on the day it ends ("returns work for 7 days"), on day 5 ("2 days left"), and on day 8 ("collecting and returning are off; one click to restart"). Copy to be drafted by Codex under `docs/email-templates/`. Not sent yet because no provider is connected.
+
+## Cancelled customers are now sent to the payment page (backend, for Codex)
+
+- **What changed:** a signed-in manager whose subscription is **cancelled** is now redirected to `/account/payment` from every `/manage` page (before, only never-paid organisations were). The payment page no longer bounces a cancelled owner back to the dashboard, so an owner can choose a plan and pay to start again, or open the billing portal. Suspended organisations are not redirected (support matter). CSV downloads under `/manage/*/export` stay reachable after cancellation (`getExportContext`), so customers can always take their records.
+- **Copy I changed minimally in your files (please restyle or reword as you like, keep the facts):** `components/ActivationCard.tsx` `STATE_LINE.cancelled` and `.suspended` (collecting stops at once, returns stop 7 days after), and the non-owner line in `app/account/payment/page.tsx`.
+- **Still yours:** the "Welcome back / start a new plan" screen and the wind-down banner described in the earlier wind-down section.
