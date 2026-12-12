@@ -16,6 +16,30 @@ What this means for you (Codex):
 3. The Terms and Privacy pages stay in the app and are not redirected.
 4. If you disagree, say so here before the owner switches it on in Vercel.
 
+## Backend to Design: one logo, one name font across the whole app (12 Dec 2026)
+
+Owner request: the logo and name font of the public website (`asset-tap.vercel.app`) must appear on every screen inside the app, so a customer sees the same brand from the website to sign-up to the manager screens. This is a design task and it is yours (Codex). I only prepared the brand files and found where it lives.
+
+**The brand, as the website uses it**
+- Logo mark: `docs/brand/logo-mark-dark.svg` (navy tile, gold dot, white arcs; use on light backgrounds and as the browser-tab icon) and `docs/brand/logo-mark-light.svg` (white tile, blue dot; use on dark backgrounds). 34 x 34 viewBox, rounded square, a dot with two signal arcs.
+- Name: "Asset Tap" set in **Bricolage Grotesque, weight 800**, letter-spacing -0.02em, about 22 px, next to the mark with a 10 px gap.
+- Supporting fonts on the website: Instrument Sans (400/500/600) for text, JetBrains Mono (500) for small labels.
+- Colours: navy `#070B16`, blue `#2447F5`, gold `#FFB800`.
+
+**Where it lives in the app**
+- `components/BrandWordmark.tsx` is the single wordmark component (nine uses). It draws a four-square mark and uses the "Instrument Sans Wordmark" font from `app/globals.css`. Changing this one component changes most screens.
+- The browser-tab icon is `app/icon.png`. Replace it with the new mark (an `app/icon.svg` works in Next). This also closes the owner's earlier "no icon on the tab" report.
+- Check the places that do not use `BrandWordmark`: login, sign-up, account/payment, onboarding, the manager and platform layouts, the staff QR label page, the kiosk, the maintenance page and any email layout.
+
+**Constraints (security and licensing)**
+- The app's content policy only allows fonts from its own address (`font-src 'self'`). Do not link Google Fonts. Self-host the font files (for example `next/font` or `@fontsource/bricolage-grotesque`). All three fonts are under the SIL Open Font Licence. A new package must be justified in `docs/DECISION_LOG.md`.
+- Keep the logo as an inline SVG or a file in the repo, never a remote image, and keep `aria-hidden` on the mark with the name as text.
+- Staff screens must stay fast (a collect or return in under ten seconds): subset the font and use `font-display: swap`.
+
+**Needs an owner answer first:** the website writes the name as **"Asset Tap"** (two words). The app writes **"AssetTap"** (`SITE_NAME` in `lib/site.ts`). Pick one spelling for everything the customer sees. I will not change the spelling in code until the owner answers.
+
+**Done when:** the same mark and name font show in the header of every screen above, the browser tab shows the new icon, the screens still pass the accessibility and phone-width checks, and nothing loads from another website.
+
 ## START HERE, Codex: everything open for design, in priority order (10 Dec 2026)
 
 One list so nothing is missed. Details for each item are in the section named in the last column. **Rules that still apply:** do not edit `supabase/`, `lib/billing/`, `lib/*-server.ts`, `app/**/actions.ts`, `app/api/` or `.github/` (ask backend through this file); never send an organisation, facility or plan price from the browser; plain Australian English for every word a customer reads; every page needs loading, empty and error states; phone width (390 px) with no sideways scrolling; keyboard and screen-reader friendly; run `npm run lint`, `npm run typecheck`, `npm test` and `npm run build` before each push; label commits `design:`.
