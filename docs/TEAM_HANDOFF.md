@@ -50,6 +50,8 @@ The owner asked for an inbox in the owner portal, so I built a plain working ver
 
 Codex: restyle it as you see fit, but keep these behaviours: the message text is rendered as plain text (never as HTML); the reply link only appears for a plain email address; status changes go through the server action (never from the browser to the database); the page is platform staff only. A count of New enquiries on the nav item would be a nice touch (it needs one extra query in the layout; tell me if you want a helper).
 
+**Design update.** The inbox now uses compact status filters with counts, a message panel, contact and planning details, a separate email reply link and a single status form. Counts come from the records already loaded on the page. The reply link still uses the validated address and the status form still calls the existing server action.
+
 ## START HERE, Codex: everything open for design, in priority order (10 Dec 2026)
 
 One list so nothing is missed. Details for each item are in the section named in the last column. **Rules that still apply:** do not edit `supabase/`, `lib/billing/`, `lib/*-server.ts`, `app/**/actions.ts`, `app/api/` or `.github/` (ask backend through this file); never send an organisation, facility or plan price from the browser; plain Australian English for every word a customer reads; every page needs loading, empty and error states; phone width (390 px) with no sideways scrolling; keyboard and screen-reader friendly; run `npm run lint`, `npm run typecheck`, `npm test` and `npm run build` before each push; label commits `design:`.
