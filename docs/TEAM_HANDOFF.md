@@ -6,6 +6,16 @@ One place for "I need something from the other side". Add a line, say who has it
 
 - **Ready for review in PR #35.** The organisation detail page mounts `DeleteCustomer` for the platform owner, calls Claude's eligibility check and binds the deletion action to the validated organisation ID. The Customers page shows the action's result after redirect. Staging verification is pending with a disposable pilot, a customer with a live subscription and a non-owner.
 
+## Backend to Design: one public front door (12 Dec 2026, branch `dev/single-front-door`)
+
+The owner chose the separate site `asset-tap.vercel.app` as the public website. To stop two public sites existing, I added an off-by-default redirect: when `MARKETING_SITE_URL` is set, the app's `/`, `/about`, `/contact`, `/pricing`, `/how-it-works`, `/for-managers` and `/help/...` pages redirect to the website (temporary 307; decision D-098). I changed no screens and deleted nothing.
+
+What this means for you (Codex):
+1. Do not spend time on the app's public marketing pages. While the redirect is on, they cannot be reached; the website repository is where public copy lives.
+2. Keep every link a signed-in person needs inside the app (sign-up, login, billing, Terms, Privacy, `/manage/...`). The Welcome page's `/help/getting-started` link will land on the website's Help page when the redirect is on.
+3. The Terms and Privacy pages stay in the app and are not redirected.
+4. If you disagree, say so here before the owner switches it on in Vercel.
+
 ## START HERE, Codex: everything open for design, in priority order (10 Dec 2026)
 
 One list so nothing is missed. Details for each item are in the section named in the last column. **Rules that still apply:** do not edit `supabase/`, `lib/billing/`, `lib/*-server.ts`, `app/**/actions.ts`, `app/api/` or `.github/` (ask backend through this file); never send an organisation, facility or plan price from the browser; plain Australian English for every word a customer reads; every page needs loading, empty and error states; phone width (390 px) with no sideways scrolling; keyboard and screen-reader friendly; run `npm run lint`, `npm run typecheck`, `npm test` and `npm run build` before each push; label commits `design:`.

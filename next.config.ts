@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { marketingRedirects } from "./lib/marketing-redirects";
 
 const isProd = process.env.NODE_ENV === "production";
 
@@ -28,6 +29,10 @@ export const TOKEN_PAGE_HEADERS = [
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   experimental: { serverActions: { bodySizeLimit: "2mb" } },  // spreadsheet uploads (capped at 1 MB in code)
+  // Off unless MARKETING_SITE_URL is a plain https address (see lib/marketing-redirects.ts).
+  async redirects() {
+    return marketingRedirects(process.env.MARKETING_SITE_URL);
+  },
   async headers() {
     return [
       {

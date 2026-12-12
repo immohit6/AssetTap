@@ -555,3 +555,11 @@ The public marketing website (separate repository, static) needs a working enqui
 
 Controls: only exact origins in `ENQUIRY_ALLOWED_ORIGINS` may post (empty setting = endpoint closed, 503); JSON only, 8 KB, strict schema; honeypot, instant-submit and link-spam traps (answered like a success, nothing stored); rate limits per address, per e-mail and global, failing closed; the table is reachable by nobody directly (only `record_website_enquiry`, service role); a 300-a-day cap in the database; only platform staff can list or mark enquiries (audited). No e-mail is sent yet: that needs the e-mail provider (AU-04). Migration `20270118000100_website_enquiries.sql`, tests `tests/unit/enquiry.test.ts` and `tests/db/website-enquiries.test.ts`.
 
+## D-098: One public front door: the app's own marketing pages redirect to the website (12 Dec 2026)
+
+The owner chose the separate static site (repository `ASSET-TAP`, served at `asset-tap.vercel.app`) as the public website for launch. The app also has its own public pages (`/`, `/about`, `/contact`, `/pricing`, `/how-it-works`, `/for-managers`, `/help/...`), so two sites could say different things, split enquiries and compete in search. Decision: when `MARKETING_SITE_URL` is set to the website's bare https origin, those seven routes redirect there (`lib/marketing-redirects.ts`, wired in `next.config.ts`). The app keeps sign-up, login, the manager, staff, kiosk and platform screens, and Terms and Privacy.
+
+Controls: off when the setting is empty or anything other than a plain https origin (no path, query, credentials or trailing slash; hostile forms are unit tested), so nothing changes by default. Redirects are temporary (307), so switching the setting off restores the pages and nothing is cached for good. No account, staff, platform, legal or API route is captured (tested). The marketing page files stay in the repository and are not deleted, so the decision can be reversed without a code change.
+
+Residual: this changes what visitors to the app's own address see, so it is only switched on where the owner agrees (staging first). Codex's marketing screens become unreachable while it is on; the blue site is now the one to edit. The app's in-app link `/help/getting-started` (Welcome page) now lands on the website's Help page.
+
