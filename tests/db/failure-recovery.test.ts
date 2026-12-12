@@ -35,6 +35,7 @@ describe("stacked restrictions", () => {
     await mgr(`select public.place_asset_hold($1, 'safety', 'Battery swelling', false)`, [item(0).id]);
     await owner(`select public.platform_set_suspension($1, true, 'Failed payment, test of stacked limits')`, [a.orgId]);
     for (const k of ["maintenance_mode", "optional_features_off"]) await owner(`select public.platform_system_control_set($1, true, 'Stacked failure rehearsal')`, [k]);
+    await db.query(`update public.org_billing set ended_at = now() - interval '8 days' where org_id = $1`, [a.orgId]);   // past the 7 day wind-down
     const refused = await go("return", 0, 0);
     expect(refused).toMatchObject({ ok: false, code: "subscription_ended" });
     expect(await out(item(0).id)).toBe(1);                       // still recorded as out: nothing is lost

@@ -14,6 +14,6 @@ describe("status wording", () => {
   it("covers every state and always reassures that collecting and returning continue where growth is paused", () => {
     for (const k of ["none", "trialing", "active", "past_due", "cancelled", "suspended"] as const) expect(STATUS_WORDS[k].label.length).toBeGreaterThan(0);
     expect(STATUS_WORDS.past_due.help).toMatch(/collecting and returning/i);
-    for (const k of ["cancelled", "suspended"] as const) expect(STATUS_WORDS[k].help).toMatch(/can no longer be collected or returned/i);   // owner decision D-095
+    for (const k of ["cancelled", "suspended"] as const) { expect(STATUS_WORDS[k].help).toMatch(/can no longer be collected/i); expect(STATUS_WORDS[k].help).toMatch(/7 days/); }   // owner decision D-095
   });
 });

@@ -379,3 +379,16 @@ Backend changes from `docs/INDEPENDENT_FULL_CODEBASE_AUDIT.md`. Contracts only; 
 ## Ended subscription stops collecting and returning (owner decision D-095)
 
 Staff actions now return `{ ok: false, code: "subscription_ended", message }` when the organisation's subscription has ended or it is suspended, for both collect and return, on every route (label page, kiosk, passkey). Please show the message prominently with "Please tell your manager" and no retry button, and make sure the label page and kiosk handle the new code without a generic error. The manager billing page already shows the ended or suspended state; its wording changed (`lib/billing/summary.ts`): "Equipment can no longer be collected or returned... Choose a plan to start again." Consider a clear "Start a new plan" button there. A late payment (past due) does not stop anything.
+
+
+## Wind-down and winning the customer back (owner decision D-095, updated)
+
+**Backend, done:** when a subscription ends or the organisation is suspended, collecting stops at once and returns keep working for 7 days, then stop. `billing_wind_down(p_org)` (any signed-in member) returns `{ state: "none" | "winding_down" | "stopped", days_left, returns_until, ended_at, suspended }`. A staff return during the wind-down succeeds with an extra `notice` string; show it clearly after the success. After the 7 days (or for any collect) the result is `{ ok:false, code:"subscription_ended" }`.
+
+**Codex, please design (no backend change needed):**
+1. A calm, persistent banner for managers on every `/manage` page while `state` is `winding_down`: "Your AssetTap subscription has ended. Staff can still return equipment for N more days, but nothing can be collected. Start a plan to carry on." with a primary **Start a new plan** button to `/manage/billing` (a cancelled organisation can check out again). When `stopped`: stronger wording, "Collecting and returning are switched off until you start a plan", same button. Show it for owners and billing managers; other roles see the text without the button ("Ask your account owner").
+2. The billing page for an ended organisation: lead with "Welcome back", the three plans, and "Your equipment and history are kept; start a plan and everything works again straight away."
+3. The label page and kiosk: show `notice` after a successful return, and the `subscription_ended` message without a retry button.
+4. Tone: plain, never alarming, never blame.
+
+**Win-back e-mails (backend, queued for when an e-mail provider is connected, AU-04):** to the organisation owner on the day it ends ("returns work for 7 days"), on day 5 ("2 days left"), and on day 8 ("collecting and returning are off; one click to restart"). Copy to be drafted by Codex under `docs/email-templates/`. Not sent yet because no provider is connected.
