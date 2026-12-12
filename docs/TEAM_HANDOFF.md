@@ -6,6 +6,14 @@ One place for "I need something from the other side". Add a line, say who has it
 
 - **Ready for review in PR #35.** The organisation detail page mounts `DeleteCustomer` for the platform owner, calls Claude's eligibility check and binds the deletion action to the validated organisation ID. The Customers page shows the action's result after redirect. Staging verification is pending with a disposable pilot, a customer with a live subscription and a non-owner.
 
+## Backend to Design: company details and Terms / Privacy editor built (12 Dec 2026, branch `dev/company-details`)
+The owner asked for these directly, so I built plain working pages. Please polish them; keep the structure, names and the checks.
+- **/platform/company** (owner only): one form for legal name, trading name, ABN, ACN, GST, four email addresses, phone and hours, address, governing-law state. Each public-able detail has a "Show on the public website" tick-box (`public_<field>` names). Saving needs a fresh authenticator code; an empty box clears a detail. Server action `saveCompanyAction`.
+- **/platform/legal** (owner only): Terms / Privacy tabs, a draft editor, a preview (`components/LegalBlocks.tsx`), a publish form (version name, effective date, "do customers have to accept it?", a confirm tick) and a list of published versions. Actions `saveLegalDraftAction`, `publishLegalAction`.
+- **Public pages** `/terms` and `/privacy` now show the published text when there is one (`LegalDocument` takes `published`); until then they show the existing draft wording with the draft banner.
+- **Checkout tick-box (needed before "customers must accept" is used):** the publish form lets the owner choose "Yes, make customers accept it". That only works once the checkout screen has a Terms and Privacy tick-box that sends the accepted versions (the earlier `legal_consent` contract in this file). Until then the owner is told to leave it on "No".
+- Wording to keep: plain English, "Show on the public website", no jargon. The accounts email is private and has no tick-box.
+
 ## Backend to Design: one public front door (12 Dec 2026, branch `dev/single-front-door`)
 
 The owner chose the separate site `asset-tap.vercel.app` as the public website. To stop two public sites existing, I added an off-by-default redirect: when `MARKETING_SITE_URL` is set, the app's `/`, `/about`, `/contact`, `/pricing`, `/how-it-works`, `/for-managers` and `/help/...` pages redirect to the website (temporary 307; decision D-098). I changed no screens and deleted nothing.

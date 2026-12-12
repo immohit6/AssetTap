@@ -6,7 +6,7 @@ import { portalAction } from "@/app/manage/billing/actions";
 import { isPlan, type ActivationStatus } from "@/lib/billing/checkout";
 import { resolveSetupPriceId } from "@/lib/billing/pricing";
 import type { BillingMode } from "@/lib/billing/readiness";
-import { SUPPORT_EMAIL } from "@/lib/site";
+import { getContacts } from "@/lib/company";
 
 interface CatalogueForCard { plans: (Omit<CheckoutPlan, "setupFeeCents"> & { setup_fee_cents?: number })[] }
 
@@ -23,6 +23,7 @@ const STATE_LINE: Record<ActivationStatus["state"], string> = {
 const date = (value: string) => new Date(value).toLocaleDateString("en-AU", { day: "numeric", month: "long", year: "numeric" });
 
 export async function ActivationCard({ act, mode, catalogue, justReturned, consent }: { act: ActivationStatus; mode: BillingMode; catalogue: CatalogueForCard | null; justReturned: boolean; consent?: CustomerConsentOptions }) {
+  const SUPPORT_EMAIL = (await getContacts()).support;   // the owner's support address (Company details), or the built-in one
   const checkoutAllowed = ["payment_required", "processing", "cancelled"].includes(act.state);
   const waiting = justReturned && act.state !== "active";
   const plans: CheckoutPlan[] = mode !== "enquiry" && checkoutAllowed && catalogue

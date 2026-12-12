@@ -11,7 +11,7 @@ import { drainRetiredAccounts, drainStorageCleanup } from "@/lib/org-delete";
 import { configuredSender } from "@/lib/notifications/sender";
 import { drainAccountNotices } from "@/lib/notifications/account-notices";
 import { drainOwnerNotices } from "@/lib/notifications/owner-notices";
-import { SUPPORT_EMAIL } from "@/lib/site";
+import { getContacts } from "@/lib/company";
 
 export const dynamic = "force-dynamic";
 
@@ -42,7 +42,7 @@ async function run(request: NextRequest) {
       { name: "purge_evidence", run: () => purgeEvidence(now) },   // inspection photos past 12 months (unless kept)
       ...(sender ? [
         { name: "send_notifications", run: () => drainOutbox({ outbox: dbOutbox, sender, appUrl: env.APP_URL }) },
-        { name: "send_account_notices", run: () => drainAccountNotices(sender, env.APP_URL, SUPPORT_EMAIL) },
+        { name: "send_account_notices", run: async () => drainAccountNotices(sender, env.APP_URL, (await getContacts()).support) },
         { name: "send_owner_notices", run: () => drainOwnerNotices(sender, env.APP_URL) },   // retries any plan-change e-mail that failed when sent straight away
       ] : []),
     ]);

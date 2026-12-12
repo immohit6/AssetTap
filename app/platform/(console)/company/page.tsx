@@ -1,0 +1,116 @@
+import type { Metadata } from "next";
+import { SubmitButton } from "@/components/SubmitButton";
+import { Alert, Card, Field, PageHeader } from "@/components/ui";
+import { PUBLIC_FIELDS } from "@/lib/company-format";
+import { platformWhen, requirePlatform } from "@/lib/platform";
+import { Notice } from "../Notice";
+import { saveCompanyAction } from "../platform-actions";
+
+export const metadata: Metadata = { title: "Company details", robots: { index: false, follow: false } };
+
+interface Profile {
+  version: number; updated_at?: string | null; gst_registered: boolean; public_fields: string[];
+  legal_name?: string | null; trading_name?: string | null; abn?: string | null; acn?: string | null;
+  sales_email?: string | null; support_email?: string | null; privacy_email?: string | null; accounts_email?: string | null;
+  phone?: string | null; phone_hours?: string | null; address_line?: string | null; address_suburb?: string | null; address_state?: string | null;
+  address_postcode?: string | null; governing_law_state?: string | null;
+}
+const STATES = ["ACT", "NSW", "NT", "QLD", "SA", "TAS", "VIC", "WA"];
+
+/** The company's own details, in one place. The platform owner edits them; the website footer, contact page and the app's help links read them. */
+export default async function CompanyPage({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string }> }) {
+  const sp = await searchParams;
+  const { supabase } = await requirePlatform("owner");
+  const { data, error } = await supabase.rpc("platform_get_company_profile");
+  if (error) return <Alert tone="danger">Could not load the company details. Please try again.</Alert>;
+  const p = (data ?? { version: 0, gst_registered: false, public_fields: [] }) as Profile;
+  const pub = new Set(p.public_fields ?? []);
+  const show = (key: string) => (
+    <label className="mt-2 flex min-h-11 items-center gap-2 text-sm text-slate-700">
+      <input type="checkbox" name={`public_${key}`} defaultChecked={pub.has(key)} className="h-5 w-5" /> Show on the public website
+    </label>
+  );
+  const text = (name: keyof Profile, label: string, opts: { hint?: string; type?: string; maxLength?: number; autoComplete?: string; pubKey?: string } = {}) => (
+    <div>
+      <Field label={label} hint={opts.hint}>
+        {(f) => <input {...f} name={name} type={opts.type ?? "text"} defaultValue={(p[name] as string | null | undefined) ?? ""} maxLength={opts.maxLength ?? 120} autoComplete="off" className="field" />}
+      </Field>
+      {opts.pubKey && show(opts.pubKey)}
+    </div>
+  );
+  return (
+    <>
+      <PageHeader title="Company details"
+        intro="Your business details, in one place. Change them here and the website footer, contact page and the app's help links follow within about a minute. Only the details you tick “Show on the public website” are ever shown to visitors." />
+      <Notice ok={sp.ok} error={sp.error} />
+      <Alert tone="info" className="mb-4">
+        Saving needs a fresh authenticator code, and every change is recorded in the audit history. Leave a box empty to remove that detail.
+        {p.version > 0 ? ` Saved ${p.version} time${p.version === 1 ? "" : "s"}, last on ${platformWhen(p.updated_at)}.` : " Nothing has been saved yet."}
+      </Alert>
+      <form action={saveCompanyAction} className="grid gap-5">
+        <Card title="Who you are">
+          <div className="grid gap-4 sm:grid-cols-2">
+            {text("legal_name", "Legal name", { hint: "As registered, for example Asset Tap Pty Ltd.", pubKey: "legal_name" })}
+            {text("trading_name", "Trading name", { hint: "If different, for example Asset Tap.", pubKey: "trading_name" })}
+            {text("abn", "ABN", { hint: "11 digits. It is checked as you save.", maxLength: 14, pubKey: "abn" })}
+            {text("acn", "ACN", { hint: "Companies only. 9 digits.", maxLength: 11, pubKey: "acn" })}
+          </div>
+          <label className="mt-4 flex min-h-11 items-center gap-2 text-base">
+            <input type="checkbox" name="gst_registered" defaultChecked={p.gst_registered} className="h-5 w-5" /> Registered for GST
+          </label>
+          {show("gst_registered")}
+          <div className="mt-4 max-w-xs">
+            <label htmlFor="governing_law_state" className="label">Governing law (state)</label>
+            <select id="governing_law_state" name="governing_law_state" defaultValue={p.governing_law_state ?? ""} className="field">
+              <option value="">Not set</option>
+              {STATES.map((s) => <option key={s} value={s}>{s}</option>)}
+            </select>
+            {show("governing_law_state")}
+          </div>
+        </Card>
+        <Card title="Email addresses">
+          <div className="grid gap-4 sm:grid-cols-2">
+            {text("sales_email", "Sales and general email", { hint: "The website's Contact button uses this. It can be changed but not removed.", type: "email", maxLength: 254, pubKey: "sales_email" })}
+            {text("support_email", "Support email", { hint: "Shown to customers who need help. Falls back to the sales email.", type: "email", maxLength: 254, pubKey: "support_email" })}
+            {text("privacy_email", "Privacy email", { hint: "For privacy requests. Falls back to the sales email.", type: "email", maxLength: 254, pubKey: "privacy_email" })}
+            <div>{text("accounts_email", "Accounts email", { hint: "For invoices and billing. Private: it can never be shown publicly.", type: "email", maxLength: 254 })}</div>
+          </div>
+        </Card>
+        <Card title="Phone">
+          <div className="grid gap-4 sm:grid-cols-2">
+            {text("phone", "Phone number", { hint: "For example 03 9000 0000, 0400 000 000 or 1300 000 000.", type: "tel", maxLength: 30, pubKey: "phone" })}
+            {text("phone_hours", "When you answer", { hint: "For example Mon to Fri, 9am to 5pm AEST.", maxLength: 80, pubKey: "phone_hours" })}
+          </div>
+        </Card>
+        <Card title="Address">
+          <Alert tone="warning" className="mb-4">Only show an address on the website if it is a business address you are happy for anyone to see. It is off unless you tick it.</Alert>
+          <div className="grid gap-4 sm:grid-cols-2">
+            {text("address_line", "Street address", { maxLength: 100 })}
+            {text("address_suburb", "Suburb", { maxLength: 60 })}
+            <div>
+              <label htmlFor="address_state" className="label">State</label>
+              <select id="address_state" name="address_state" defaultValue={p.address_state ?? ""} className="field">
+                <option value="">Not set</option>
+                {STATES.map((s) => <option key={s} value={s}>{s}</option>)}
+              </select>
+            </div>
+            {text("address_postcode", "Postcode", { maxLength: 4 })}
+          </div>
+          {show("address")}
+        </Card>
+        <Card title="Where each detail appears">
+          <ul className="list-disc space-y-1 pl-6 text-sm text-slate-700">
+            <li>Email: the website’s Contact button, Contact page, Help, Security and Legal pages, and the app’s payment page help link.</li>
+            <li>Phone and hours: the Contact page and the website footer.</li>
+            <li>Legal name, ABN and ACN: the footer on every website page and the Legal page.</li>
+            <li>Address and governing law: the Contact page and the Terms and Privacy pages.</li>
+            <li>Privacy email: the Privacy section of the Legal page.</li>
+          </ul>
+          <p className="mt-2 text-sm text-slate-600">Details you do not tick “Show on the public website” are used only inside the app.</p>
+          <p className="mt-1 text-sm text-slate-600">Fields that can be shown: {PUBLIC_FIELDS.map((f) => f.label).join(", ")}.</p>
+        </Card>
+        <div><SubmitButton pendingText="Saving…" className="btn btn-primary min-h-12">Save company details</SubmitButton></div>
+      </form>
+    </>
+  );
+}
