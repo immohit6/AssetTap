@@ -1,10 +1,10 @@
 # Terms of service
 
-> **In plain English.** AssetTap helps your team track shared equipment. Your order sets out what you buy, how often it renews and any setup fee. Keep patient and resident information out of the service. Australian Consumer Law rights continue to apply where relevant.
+> **In plain English.** Asset Tap helps your team track shared equipment. Your order sets out what you buy, how often it renews and any setup fee. Keep patient and resident information out of the service. Australian Consumer Law rights continue to apply where relevant.
 
 ## 1. Who these terms apply to
 
-These terms are for the organisation buying or using the AssetTap equipment management service and the business providing it under the AssetTap name. Your order or written pilot agreement identifies the contracting parties and the services you are buying. Contact us at [admin@assettap.com.au](mailto:admin@assettap.com.au).
+These terms are for the organisation buying or using the Asset Tap equipment management service and the business providing it under the Asset Tap name. Your order or written pilot agreement identifies the contracting parties and the services you are buying. Contact us at [admin@assettap.com.au](mailto:admin@assettap.com.au).
 
 A person accepting an order for an organisation must be authorised to do so.
 
@@ -12,7 +12,7 @@ A person accepting an order for an organisation must be authorised to do so.
 
 The terms and order presented for acceptance apply to your subscription or pilot. For a material change, we will give reasonable notice and explain your options. If a change is materially adverse and you do not accept it, you may cancel before it takes effect. Where applicable, we will refund prepaid fees for the affected period after cancellation. A change required by law may need to take effect sooner.
 
-## 3. Using AssetTap and managing access
+## 3. Using Asset Tap and managing access
 
 We will provide the service with due care and skill. You are responsible for deciding who may access your organisation’s account, protecting sign-in details and telling your staff how the service records their activity. Tell us promptly if you suspect access has been misused.
 
@@ -50,13 +50,13 @@ For an agreed pilot, the written pilot arrangement sets out dates, fees, support
 
 ## 9. Safety and responsibility
 
-AssetTap helps with equipment records and handover. Your organisation remains responsible for its clinical, safety, emergency and equipment procedures. Staff should follow those procedures if the service or an alert is delayed or unavailable.
+Asset Tap helps with equipment records and handover. Your organisation remains responsible for its clinical, safety, emergency and equipment procedures. Staff should follow those procedures if the service or an alert is delayed or unavailable.
 
 Nothing in these terms excludes, restricts or modifies a consumer guarantee, right or remedy that cannot lawfully be excluded, restricted or modified, including under the Australian Consumer Law.
 
 ## 10. Confidentiality and intellectual property
 
-Each party should protect the other party’s confidential information and use it only for the agreed service or as the law permits. AssetTap retains its rights in the software and brand. Your organisation retains its rights in the information it provides.
+Each party should protect the other party’s confidential information and use it only for the agreed service or as the law permits. Asset Tap retains its rights in the software and brand. Your organisation retains its rights in the information it provides.
 
 ## 11. Ending the arrangement
 

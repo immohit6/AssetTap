@@ -39,7 +39,7 @@ export function renderOverride(n: QueuedNotification, appUrl: string, ov: { subj
     : n.kind === "task_reminder" || n.kind === "task_missed" || n.kind === "task_escalation" ? `${appUrl}/manage/tasks`
     : n.kind === "asset_quarantined" ? `${appUrl}/manage/quarantine`
     : typeof p.asset_id === "string" && /^[0-9a-f-]{36}$/.test(p.asset_id) ? `${appUrl}/manage/assets/${p.asset_id}` : `${appUrl}/manage`;
-  const footer = "\n\nYou get this because you manage equipment at this facility. To stop these emails, change your alert settings under Settings in AssetTap.";
+  const footer = "\n\nYou get this because you manage equipment at this facility. To stop these emails, change your alert settings under Settings in Asset Tap.";
   return { to: n.recipient_email, subject: clean(fill(ov.subject), 150), text: `${fill(ov.intro).replace(/\u0000/g, "").slice(0, 700)}\n\nSee it here: ${link}${footer}` };
 }
 
@@ -53,7 +53,7 @@ export function renderNotification(n: QueuedNotification, appUrl: string, overri
   const asset = clean(p.asset_name, 120) || "An item";
   const facility = clean(p.facility_name, 120);
   const link = typeof p.asset_id === "string" && /^[0-9a-f-]{36}$/.test(p.asset_id) ? `${appUrl}/manage/assets/${p.asset_id}` : `${appUrl}/manage`;
-  const footer = "\n\nYou get this because you manage equipment at this facility. To stop these emails, change your alert settings under Settings in AssetTap.";
+  const footer = "\n\nYou get this because you manage equipment at this facility. To stop these emails, change your alert settings under Settings in Asset Tap.";
   if (n.kind === "fault" && p.severity === "safety") {
     return {
       to: n.recipient_email,
@@ -73,7 +73,7 @@ export function renderNotification(n: QueuedNotification, appUrl: string, overri
     return {
       to: n.recipient_email,
       subject: `Marked missing: ${asset}`,
-      text: `${asset}${facility ? ` at ${facility}` : ""} was due back at ${when(p.due_at, tz)} and had still not been returned ${days} ${days === 1 ? "day" : "days"} later, so AssetTap marked it missing. Staff can no longer collect it.\n\nIf it turns up, record it as found here: ${link}${footer}`,
+      text: `${asset}${facility ? ` at ${facility}` : ""} was due back at ${when(p.due_at, tz)} and had still not been returned ${days} ${days === 1 ? "day" : "days"} later, so Asset Tap marked it missing. Staff can no longer collect it.\n\nIf it turns up, record it as found here: ${link}${footer}`,
     };
   }
   if (n.kind === "guest_access_ended") {
@@ -109,7 +109,7 @@ export function renderNotification(n: QueuedNotification, appUrl: string, overri
     const title = clean(p.task_title, 80) || "A task";
     const at = when(p.due_at, tz);
     const minutes = Math.max(0, Math.floor(Number(p.minutes_overdue ?? 0)));
-    const footer = "\n\nYou get this because you manage this facility and alerts are on for this task. To change it, open the task schedule under Tasks in AssetTap.";
+    const footer = "\n\nYou get this because you manage this facility and alerts are on for this task. To change it, open the task schedule under Tasks in Asset Tap.";
     const here = `${appUrl}/manage/tasks`;
     if (n.kind === "task_reminder") {
       return { to: n.recipient_email, subject: `Task due soon, not started: ${title}`, text: `"${title}"${facility ? ` at ${facility}` : ""} is due at ${at} and nobody has started it yet.\n\nSee it here: ${here}${footer}` };
@@ -124,7 +124,7 @@ export function renderNotification(n: QueuedNotification, appUrl: string, overri
     return {
       to: n.recipient_email,
       subject: `${sev === "safety" ? "Safety quarantine" : "Quarantine"}: ${asset}`,
-      text: `${asset}${facility ? ` at ${facility}` : ""} was put in ${sev} quarantine at ${when(p.placed_at, tz)}. It cannot be collected until a manager approves its return to service.\n\nSee it here: ${appUrl}/manage/quarantine\n\nYou get this because you manage equipment at this facility. To stop these emails, change your alert settings under Settings in AssetTap.`,
+      text: `${asset}${facility ? ` at ${facility}` : ""} was put in ${sev} quarantine at ${when(p.placed_at, tz)}. It cannot be collected until a manager approves its return to service.\n\nSee it here: ${appUrl}/manage/quarantine\n\nYou get this because you manage equipment at this facility. To stop these emails, change your alert settings under Settings in Asset Tap.`,
     };
   }
   if (n.kind === "warranty_expiry") {

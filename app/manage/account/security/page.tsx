@@ -39,7 +39,7 @@ export default async function SecurityPage({ searchParams }: { searchParams: Pro
         )}
       </Card>
       <Card title="Lost your phone or authenticator?" className="mt-4">
-        <p className="text-slate-700">Unable to access your authenticator? Contact your service administrator to reset your multi-factor authentication. You can ask for a reset from the code screen when you log in. For your security, AssetTap calls you back to confirm who you are before resetting anything.</p>
+        <p className="text-slate-700">Unable to access your authenticator? Contact your service administrator to reset your multi-factor authentication. You can ask for a reset from the code screen when you log in. For your security, Asset Tap calls you back to confirm who you are before resetting anything.</p>
         {s.open_recovery_request && <p className="mt-2 font-medium">You have a reset request waiting for review.</p>}
       </Card>
       <Card title="Password" className="mt-4">

@@ -43,7 +43,7 @@ export function CustomerConsent({ legalVersions, promotionalEmails = false }: Cu
           <label htmlFor={emailId} className="flex min-h-11 items-start gap-3 py-2 text-sm font-semibold">
             <input id={emailId} type="checkbox" name="marketing_opt_in" value="1"
               disabled={!promotionalEmails} aria-describedby={`${emailId}-details`} className={checkbox} />
-            <span>I’d like to receive promotional emails from AssetTap.</span>
+            <span>I’d like to receive promotional emails from Asset Tap.</span>
           </label>
           <p id={`${emailId}-details`} className="pl-8 text-sm text-slate-700">
             {promotionalEmails ? "Optional. You can unsubscribe at any time." : "Optional. Promotional emails are unavailable for now."}

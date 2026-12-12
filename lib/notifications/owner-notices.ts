@@ -18,7 +18,7 @@ export interface OwnerNotice {
 const clean = (v: unknown, max = 120) => String(v ?? "").replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
 const money = (cents: number) => `${cents < 0 ? "-" : ""}$${(Math.abs(cents) / 100).toFixed(2)}`;
 const per = (interval: string | null) => (interval === "annual" ? "year" : "month");
-const SOURCE = { in_app: "the customer, in AssetTap", provider: "the customer, in the Stripe billing portal", operator: "an AssetTap administrator" } as const;
+const SOURCE = { in_app: "the customer, in Asset Tap", provider: "the customer, in the Stripe billing portal", operator: "an Asset Tap administrator" } as const;
 
 /** Plain-text e-mail to the AssetTap owner about one customer's plan change. Prices exclude GST (as the plan table does). */
 export function renderOwnerNotice(n: OwnerNotice, appUrl: string): Message {
@@ -45,7 +45,7 @@ export function renderOwnerNotice(n: OwnerNotice, appUrl: string): Message {
     if (f.paused_but_out.length) lines.push(`  Still out and to be returned: ${listNames(f.paused_but_out)}`);
     if (f.reactivated.length) lines.push(`  Reactivated: ${f.reactivated.length} (${listNames(f.reactivated)})`);
   }
-  lines.push("", `All plan changes: ${appUrl}/platform/plan-changes`, "", "AssetTap · Scan. Collect. Return.");
+  lines.push("", `All plan changes: ${appUrl}/platform/plan-changes`, "", "Asset Tap · Scan. Collect. Return.");
   return { to: n.email, subject: `Plan ${n.direction}: ${org}, ${clean(n.old_plan, 40)} to ${clean(n.new_plan, 40)}`, text: lines.join("\n") };
 }
 

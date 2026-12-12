@@ -24,14 +24,14 @@ type Preview = {
 
 const PROBLEMS: Record<string, string> = {
   plan_invalid: "Choose one of the plans below.",
-  plan_unavailable: "Online plan changes are not switched on yet. Contact AssetTap support to change your plan.",
+  plan_unavailable: "Online plan changes are not switched on yet. Contact Asset Tap support to change your plan.",
   plan_refused: "Only owners can change the plan.",
   plan_reason: "Please tell us why you are moving to a smaller plan.",
   plan_keep_limit: "You chose more items to keep than the new plan allows at one of your facilities.",
   plan_same: "That is already your plan.",
-  plan_no_subscription: "Plan changes here are for organisations with an active subscription. Contact AssetTap support.",
+  plan_no_subscription: "Plan changes here are for organisations with an active subscription. Contact Asset Tap support.",
   plan_expired: "That took too long. Please start again.",
-  plan_provider: "We couldn’t complete the payment, so your plan hasn’t changed. Check your card, try another or contact AssetTap support.",
+  plan_provider: "We couldn’t complete the payment, so your plan hasn’t changed. Check your card, try another or contact Asset Tap support.",
   plan_server: "Something went wrong. Nothing has changed. Please try again.",
   plan_busy: "Another billing action for your organisation is still in progress. Wait a minute, check the billing page, then try again.",
   plan_quote_changed: "The amount due today has gone up since you looked. Nothing was charged. Review the new amount and confirm again.",
@@ -40,16 +40,16 @@ const money = (c: number) => `$${(Math.abs(c) / 100).toFixed(2)}`;
 
 function nextBillCopy(preview: Preview) {
   if (preview.current.interval !== preview.new.interval) {
-    return "Changing the billing period can change when Stripe bills you. Contact AssetTap support if you need to confirm when the adjustment applies.";
+    return "Changing the billing period can change when Stripe bills you. Contact Asset Tap support if you need to confirm when the adjustment applies.";
   }
   if (preview.direction === "downgrade") {
-    return "Nothing to pay today. Any credit for unused time is applied to your next invoice as a billing credit. Contact AssetTap support if you need to ask about a card refund.";
+    return "Nothing to pay today. Any credit for unused time is applied to your next invoice as a billing credit. Contact Asset Tap support if you need to ask about a card refund.";
   }
   return "Nothing to pay today. Any adjustment is applied to your next invoice.";
 }
 const QUOTE_PROBLEMS: Record<Exclude<Extract<UpgradeQuoteResult, { ok: false }>["code"], "not_an_upgrade">, string> = {
   invalid: "Choose one of the plans shown.",
-  unavailable: "Online plan changes are unavailable. Contact AssetTap support.",
+  unavailable: "Online plan changes are unavailable. Contact Asset Tap support.",
   refused: "Only owners can change the plan.",
   no_subscription: "Plan changes here are for organisations with an active subscription.",
   provider_error: "We couldn’t confirm today’s amount. Your plan hasn’t changed. Refresh to try again.",
@@ -84,7 +84,7 @@ export default async function ChangePlanPage({ searchParams }: { searchParams: P
       <PageHeader title="Change plan" intro="Prices are per facility and exclude GST. Collecting and returning equipment is never blocked by a plan change." />
       <p className="mb-4"><Link className="underline" href="/manage/billing">Back to plan and billing</Link></p>
       {problem && <Alert tone="warning" className="mb-4">{problem}</Alert>}
-      {!online && <Alert tone="info" className="mb-4">Online plan changes are not switched on yet. You can compare plans here; contact AssetTap support to change.</Alert>}
+      {!online && <Alert tone="info" className="mb-4">Online plan changes are not switched on yet. You can compare plans here; contact Asset Tap support to change.</Alert>}
 
       <section aria-labelledby="plans" className="mb-6">
         <h2 id="plans" className="mb-2 text-lg font-semibold">Plans</h2>
@@ -170,7 +170,7 @@ export default async function ChangePlanPage({ searchParams }: { searchParams: P
             {canConfirm ? (
               <div className="mt-3"><SubmitButton pendingText={charge ? "Confirming your upgrade…" : "Changing plan…"}>{charge ? (charge.quote.dueTodayCents === 0 ? `Confirm upgrade to ${preview.new.name}` : `Upgrade and pay ${money(charge.quote.dueTodayCents)} now`) : `Change to ${preview.new.name}`}</SubmitButton></div>
             ) : (
-              <p className="mt-3 text-slate-700">{online ? "You’ll be able to confirm once today’s amount is available." : "Contact AssetTap support to change plans."}</p>
+              <p className="mt-3 text-slate-700">{online ? "You’ll be able to confirm once today’s amount is available." : "Contact Asset Tap support to change plans."}</p>
             )}
           </Card>
         </form>

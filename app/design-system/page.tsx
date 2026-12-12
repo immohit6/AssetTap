@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { BrandWordmark } from "@/components/BrandWordmark";
 import { Alert, Badge, Button, Card, EmptyState, Field, LinkButton, PageHeader, Skeleton, type Tone } from "@/components/ui";
 import { StatusBadge } from "@/components/StatusBadge";
 import { ManageNav } from "@/components/ManageNav";
@@ -16,8 +16,8 @@ const SWATCHES = [
 export default function DesignSystem() {
   return (
     <main id="main" className="mx-auto max-w-4xl space-y-8 px-4 py-8">
-      <p><Link href="/" className="font-bold text-brand-700">AssetTap</Link></p>
-      <PageHeader title="Design system" intro="Every building block used in the AssetTap app, in every state. If a screen needs something that is not here, add it here first." />
+      <BrandWordmark href="/" />
+      <PageHeader title="Design system" intro="Every building block used in the Asset Tap app, in every state. If a screen needs something that is not here, add it here first." />
 
       <Card title="Colour">
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4">

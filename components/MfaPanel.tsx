@@ -20,7 +20,7 @@ function Challenge({ next, prompt }: { next: string; prompt?: string }) {
   return (
     <form action={action} className="card space-y-4">
       <input type="hidden" name="next" value={next} />
-      <p>{prompt ?? "Open your authenticator app and enter the 6-digit code for AssetTap."}</p>
+      <p>{prompt ?? "Open your authenticator app and enter the 6-digit code for Asset Tap."}</p>
       <CodeField describedBy="mfa-error" />
       <p id="mfa-error" role="alert" aria-live="polite" className="min-h-5 font-medium text-red-700">{state.error ?? ""}</p>
       <SubmitButton pendingText="Checking…">Continue</SubmitButton>
@@ -80,7 +80,7 @@ function Enrol({ next, mandatory }: { next: string; mandatory: boolean }) {
       <ol className="list-decimal space-y-3 pl-5">
         <li>In your authenticator app, add an account and scan this picture.
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={enrol.qr} alt="QR code to add AssetTap to your authenticator app" width={192} height={192} className="mt-2 rounded border border-slate-300 bg-white p-2" />
+          <img src={enrol.qr} alt="QR code to add Asset Tap to your authenticator app" width={192} height={192} className="mt-2 rounded border border-slate-300 bg-white p-2" />
           <details className="mt-2 text-sm"><summary className="cursor-pointer">Can&apos;t scan? Type this key instead</summary>
             <code className="mt-1 block break-all rounded bg-slate-100 p-2" data-testid="mfa-secret">{enrol.secret}</code></details>
         </li>

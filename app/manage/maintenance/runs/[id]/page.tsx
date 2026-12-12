@@ -49,7 +49,7 @@ export default async function RunPage({ params, searchParams }: { params: Promis
       </Card>
       {review.flags.length > 0 && (
         <Card title="Review items" className="mt-6">
-          <p className="mb-3 text-sm text-slate-700">AssetTap noticed something unusual. This is only a prompt to take a look: nothing was blocked and no one was marked down.</p>
+          <p className="mb-3 text-sm text-slate-700">Asset Tap noticed something unusual. This is only a prompt to take a look: nothing was blocked and no one was marked down.</p>
           <ul className="grid gap-4">
             {review.flags.map((fl) => (
               <li key={fl.id} className="grid gap-2 border-b border-slate-100 pb-4">

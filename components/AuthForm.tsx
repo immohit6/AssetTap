@@ -29,7 +29,7 @@ export function AuthForm({ mode, action, hidden, consent }: { mode: Mode; action
           <div>
             <label htmlFor="phone" className="label">Phone number</label>
             <input id="phone" name="phone" type="tel" autoComplete="tel" required maxLength={40} inputMode="tel" aria-describedby="phone-help" className="field" placeholder="e.g. 0412 345 678" />
-            <p id="phone-help" className="mt-1 text-sm text-slate-600">So the AssetTap team can help you get set up. We never share it.</p>
+            <p id="phone-help" className="mt-1 text-sm text-slate-600">So the Asset Tap team can help you get set up. We never share it.</p>
           </div>
         </>
       )}

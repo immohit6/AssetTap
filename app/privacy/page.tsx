@@ -5,7 +5,7 @@ import { LegalDocument } from "@/components/LegalDocument";
 
 export const metadata: Metadata = {
   title: "Privacy policy (draft)",
-  description: "How AssetTap collects, uses and protects personal information.",
+  description: "How Asset Tap collects, uses and protects personal information.",
   robots: { index: false, follow: true },
 };
 

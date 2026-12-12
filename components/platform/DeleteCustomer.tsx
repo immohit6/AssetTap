@@ -18,7 +18,7 @@ export function DeleteCustomer({ organisationName, deleteAction, blockedReason }
     <section aria-labelledby={headingId} className="mt-8 rounded-xl border border-red-200 bg-white p-4 sm:p-6">
       <h2 id={headingId} className="text-lg font-semibold text-brand-900">Delete customer</h2>
       <p className="mt-1 text-sm text-slate-700">
-        Permanently remove this organisation and its data from AssetTap.
+        Permanently remove this organisation and its data from Asset Tap.
       </p>
       {blockedReason ? (
         <p className="mt-3 text-sm font-medium text-red-800">{blockedReason}</p>

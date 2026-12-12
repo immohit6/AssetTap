@@ -84,7 +84,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
         </ul>
       </Card>
       {!upgrade?.restricted && <Card title="Changing your plan" className="mt-6">
-        <p className="text-slate-700">{mode === "enquiry" ? "Online plan changes are not switched on yet; contact AssetTap support. You can still compare plans." : "Compare plans and see exactly what changes before you confirm. Payment details and cancelling are in the billing portal."}</p>
+        <p className="text-slate-700">{mode === "enquiry" ? "Online plan changes are not switched on yet; contact Asset Tap support. You can still compare plans." : "Compare plans and see exactly what changes before you confirm. Payment details and cancelling are in the billing portal."}</p>
         <p className="mt-2 text-slate-700">Moving to a smaller plan never deletes anything. Items above the new allowance are paused (you choose which stay active); paused items can still be returned, and an upgrade switches them back on with the same labels.</p>
         <div className="mt-3 flex flex-wrap gap-3">
           <Link className="btn btn-primary" href="/manage/billing/change">Compare and change plan</Link>
@@ -97,7 +97,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
             {history.map((h) => (
               <li key={h.id} className="py-2">
                 <p className="font-medium">{h.old_plan} to {h.new_plan}{h.new_interval ? ` (${h.new_interval})` : ""} <Badge tone={h.direction === "downgrade" ? "warning" : "success"}>{h.direction}</Badge></p>
-                <p className="text-sm text-slate-700">{date(h.effective_at)}{h.source === "provider" ? ", changed in the billing portal" : h.source === "operator" ? ", changed by AssetTap" : ""}{h.paused ? `, ${h.paused} paused` : ""}{h.reactivated ? `, ${h.reactivated} switched back on` : ""}{h.reason ? `. Reason: ${h.reason}` : ""}</p>
+                <p className="text-sm text-slate-700">{date(h.effective_at)}{h.source === "provider" ? ", changed in the billing portal" : h.source === "operator" ? ", changed by Asset Tap" : ""}{h.paused ? `, ${h.paused} paused` : ""}{h.reactivated ? `, ${h.reactivated} switched back on` : ""}{h.reason ? `. Reason: ${h.reason}` : ""}</p>
               </li>
             ))}
           </ul>

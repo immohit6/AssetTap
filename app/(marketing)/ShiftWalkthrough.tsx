@@ -131,7 +131,7 @@ function ShiftScreen({ scenario, step, view }: { scenario: Scenario; step: Step;
 const storyChapters = [
   { step: "collected", view: "staff", time: "collected", title: "Collect at the start of shift", copy: "Scan the label on a shared phone, sign in and collect it. Staff see when it’s due back." },
   { step: "handover", view: "manager", time: "handover", title: "See what’s still out", copy: "At handover, the live board shows which item is overdue, who has it and when it was due." },
-  { step: "returned", view: "staff", time: "returned", title: "Return it for the next team", copy: "Staff can return the phone on a shared tablet. AssetTap records the return time and makes the item available again." },
+  { step: "returned", view: "staff", time: "returned", title: "Return it for the next team", copy: "Staff can return the phone on a shared tablet. Asset Tap records the return time and makes the item available again." },
 ] as const;
 
 export function ShiftStory() {

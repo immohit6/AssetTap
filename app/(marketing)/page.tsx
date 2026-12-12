@@ -5,7 +5,7 @@ import { getSiteSettings } from "@/lib/site-settings";
 import ShiftWalkthrough, { ShiftStory } from "./ShiftWalkthrough";
 
 export const metadata: Metadata = {
-  title: { absolute: "AssetTap | Equipment tracking for hospitals and aged care" },
+  title: { absolute: "Asset Tap | Equipment tracking for hospitals and aged care" },
 };
 
 export default async function Home() {
@@ -54,7 +54,7 @@ export default async function Home() {
       </section>
       <section className="wrap site-contact" aria-labelledby="home-contact-title">
         <div>
-          <h2 id="home-contact-title">Try AssetTap at your facility.</h2>
+          <h2 id="home-contact-title">Try Asset Tap at your facility.</h2>
           <p>Tell us what your hospital or aged care team shares. We’ll walk you through collection, handover and return for your facility.</p>
         </div>
         <Link className="button button-tint" href="/contact">Ask for a demo <span className="home-arrow" aria-hidden="true" /></Link>

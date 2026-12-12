@@ -68,3 +68,13 @@ test("no free trial is offered on the pricing page", async ({ page }) => {
   await expect(page.getByText(/start (a |your )?(free|test) trial|day card-free trial/i)).toHaveCount(0);
   await expect(page.getByText(/does not offer free trials/i)).toBeAttached();   // inside a collapsed FAQ answer
 });
+test("the public site and app entry show the same Asset Tap wordmark", async ({ page }) => {
+  for (const route of ["/login", "/signup", "/platform/login", "/kiosk"]) {
+    await page.goto(route);
+    const wordmark = page.locator(".brand-masthead .site-wordmark");
+    await expect(wordmark).toHaveText("Asset Tap");
+    await expect(wordmark).toHaveCSS("font-weight", "800");
+    await expect(wordmark.locator(".site-wordmark-mark")).toHaveAttribute("aria-hidden", "true");
+    await expect(page.locator("link[rel='icon']")).toHaveAttribute("href", /^\/icon\.svg(?:\?|$)/);
+  }
+});

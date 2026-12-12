@@ -11,7 +11,7 @@ const steps = [
   {
     title: "Collect",
     icon: "✓",
-    text: "Enter your staff sign-in code and tap Collect. AssetTap records who took the item and when.",
+    text: "Enter your staff sign-in code and tap Collect. Asset Tap records who took the item and when.",
   },
   {
     title: "Return",

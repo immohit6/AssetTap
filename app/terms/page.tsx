@@ -5,7 +5,7 @@ import { LegalDocument } from "@/components/LegalDocument";
 
 export const metadata: Metadata = {
   title: "Terms of service (draft)",
-  description: "Draft terms covering subscriptions, billing and use of AssetTap.",
+  description: "Draft terms covering subscriptions, billing and use of Asset Tap.",
   robots: { index: false, follow: true },
 };
 
