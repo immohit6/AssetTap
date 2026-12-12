@@ -29,12 +29,16 @@ beforeAll(async () => {
 });
 afterAll(async () => { await db.close(); });
 
-describe("restrictions stacked together never block a return", () => {
-  it("suspended customer + maintenance mode + optional features off + quarantined item: the person holding it can still return it, and nobody can collect another quarantined item", async () => {
+describe("stacked restrictions", () => {
+  it("a suspended customer cannot collect or return (owner decision D-095); once the suspension is lifted, with maintenance mode, optional features off and a quarantined item still stacked, the holder can return it and nobody can collect another quarantined item", async () => {
     expect((await go("collect", 0, 0)).ok).toBe(true);
     await mgr(`select public.place_asset_hold($1, 'safety', 'Battery swelling', false)`, [item(0).id]);
     await owner(`select public.platform_set_suspension($1, true, 'Failed payment, test of stacked limits')`, [a.orgId]);
     for (const k of ["maintenance_mode", "optional_features_off"]) await owner(`select public.platform_system_control_set($1, true, 'Stacked failure rehearsal')`, [k]);
+    const refused = await go("return", 0, 0);
+    expect(refused).toMatchObject({ ok: false, code: "subscription_ended" });
+    expect(await out(item(0).id)).toBe(1);                       // still recorded as out: nothing is lost
+    await owner(`select public.platform_set_suspension($1, false, 'Payment received, lifting the suspension')`, [a.orgId]);
     const returned = await go("return", 0, 0);
     expect(returned.ok).toBe(true);
     expect(await out(item(0).id)).toBe(0);

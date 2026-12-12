@@ -374,3 +374,8 @@ Backend changes from `docs/INDEPENDENT_FULL_CODEBASE_AUDIT.md`. Contracts only; 
 5. **Wording.** A QR label scan is no longer called proof of attendance. Keep it that way in any new copy (`tests/unit/no-attendance-claims.test.ts` fails otherwise).
 6. **Token pages.** Everything under `/a/*` and `/kiosk/*` is sent with no-referrer, no-store and noindex. Do not add external images, links with the token or analytics on those pages.
 7. **Still open from the audit for you:** the Handover page contrast (4.13, needs 4.5), and the Delete customer screen already mounted.
+
+
+## Ended subscription stops collecting and returning (owner decision D-095)
+
+Staff actions now return `{ ok: false, code: "subscription_ended", message }` when the organisation's subscription has ended or it is suspended, for both collect and return, on every route (label page, kiosk, passkey). Please show the message prominently with "Please tell your manager" and no retry button, and make sure the label page and kiosk handle the new code without a generic error. The manager billing page already shows the ended or suspended state; its wording changed (`lib/billing/summary.ts`): "Equipment can no longer be collected or returned... Choose a plan to start again." Consider a clear "Start a new plan" button there. A late payment (past due) does not stop anything.

@@ -53,26 +53,42 @@ describe("plan limits stop growth, with a plain message", () => {
   });
 });
 
-describe("staff operations are never blocked by billing", () => {
-  it("collect and return work even when the subscription has ended or the account is suspended", async () => {
+describe("when the subscription has ended or the account is suspended, equipment can no longer be collected or returned (owner decision, D-095)", () => {
+  it("collect and return are both refused with a plain message, nothing is recorded, and everything resumes once the subscription is active again", async () => {
     const s = a.staff[0]!; const asset = a.assets[0]!;
+    const out = await act(db, { action: "collect", pin: s.pin, facilityId: a.facilityId, qr: asset.qr });
+    expect(out.ok).toBe(true);                                   // active: works
+    const events = async () => Number((await db.query<{ n: string }>(`select count(*) n from public.asset_events where org_id = $1`, [a.orgId])).rows[0]!.n);
+    const before = await events();
     await setBilling(a, "tiny", "cancelled", day(1), "evt_cancel");
+    const back = await act(db, { action: "return", pin: s.pin, facilityId: a.facilityId, qr: asset.qr });
+    expect(back).toMatchObject({ ok: false, code: "subscription_ended" });
+    const other = await act(db, { action: "collect", pin: s.pin, facilityId: a.facilityId, qr: a.assets[1]!.qr });
+    expect(other).toMatchObject({ ok: false, code: "subscription_ended" });
+    await setBilling(a, "tiny", "suspended", day(2), "evt_susp");
+    expect(await act(db, { action: "return", pin: s.pin, facilityId: a.facilityId, qr: asset.qr })).toMatchObject({ ok: false, code: "subscription_ended" });
+    expect(await events()).toBe(before);                         // nothing was written; the item is still recorded as out
+    await db.query(`update public.org_billing set suspended_at = null where org_id = $1`, [a.orgId]);   // only an operator can lift a suspension
+    await setBilling(a, "tiny", "active", day(2.5), "evt_back");
+    expect((await act(db, { action: "return", pin: s.pin, facilityId: a.facilityId, qr: asset.qr })).ok).toBe(true);   // a new subscription restores it
+  });
+  it("a payment that is only late (past due) does not stop collecting or returning", async () => {
+    const s = a.staff[0]!; const asset = a.assets[0]!;
+    await setBilling(a, "tiny", "past_due", day(2.6), "evt_late");
+    await db.query(`update public.org_billing set past_due_since = now() - interval '30 days' where org_id = $1`, [a.orgId]);
     const out = await act(db, { action: "collect", pin: s.pin, facilityId: a.facilityId, qr: asset.qr });
     expect(out.ok).toBe(true);
-    await setBilling(a, "tiny", "suspended", day(2), "evt_susp");
-    const back = await act(db, { action: "return", pin: s.pin, facilityId: a.facilityId, qr: asset.qr });
-    expect(back.ok).toBe(true);
-    const again = await act(db, { action: "collect", pin: s.pin, facilityId: a.facilityId, qr: asset.qr });
-    expect(again.ok).toBe(true);
-    await act(db, { action: "return", pin: s.pin, facilityId: a.facilityId, qr: asset.qr });
+    expect((await act(db, { action: "return", pin: s.pin, facilityId: a.facilityId, qr: asset.qr })).ok).toBe(true);
+    await setBilling(a, "tiny", "active", day(2.7), "evt_paid_late");
   });
-  it("but growth is refused in those states", async () => {
+  it("and growth is refused in those states", async () => {
+    await setBilling(a, "tiny", "suspended", day(2.8), "evt_susp2");
     await expect(addAsset(a, "Blocked")).rejects.toThrow(/suspended/);
     await setBilling(a, "tiny", "cancelled", day(3), "evt_cancel2");
     await expect(addAsset(a, "Blocked")).rejects.toThrow(/suspended/);   // a later billing event never lifts a suspension
     await db.query(`update public.org_billing set suspended_at = null where org_id = $1`, [a.orgId]);   // only an operator can (platform_set_suspension)
     await expect(addAsset(a, "Blocked")).rejects.toThrow(/subscription has ended/);
-    await expect(addStaff(a, "Blocked")).rejects.toThrow(/Collecting and returning equipment still works/);
+    await expect(addStaff(a, "Blocked")).rejects.toThrow(/can't be collected or returned/);
   });
 });
 

@@ -16,8 +16,8 @@ export const STATUS_WORDS: Record<BillingSummary["status"], { label: string; ton
   trialing: { label: "Payment needed", tone: "warning", help: "Free trials are no longer offered. Please complete your payment to keep using AssetTap." },
   active: { label: "Active", tone: "success", help: "Your subscription is active." },
   past_due: { label: "Payment needed", tone: "warning", help: "The last payment did not go through. You can keep adding things for a short time; after that only collecting and returning equipment continues." },
-  cancelled: { label: "Ended", tone: "danger", help: "The subscription has ended. Your data is kept. Collecting and returning equipment still works; adding new things is paused." },
-  suspended: { label: "Suspended", tone: "danger", help: "This organisation has been suspended. Please contact AssetTap support. Collecting and returning equipment still works." },
+  cancelled: { label: "Ended", tone: "danger", help: "The subscription has ended. Your data is kept. Equipment can no longer be collected or returned, and adding new things is paused. Choose a plan to start again." },
+  suspended: { label: "Suspended", tone: "danger", help: "This organisation has been suspended. Equipment can no longer be collected or returned. Please contact AssetTap support." },
 };
 
 /** Percentage used for a limit, or null when unlimited. Never over 100. */

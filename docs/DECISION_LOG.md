@@ -537,3 +537,12 @@ Migration `20270114000100_passkey_followups.sql` (two functions replaced, same s
 - **Legal (18).** Server-side append-only acceptance record, enforced at checkout only once the owner publishes approved versions. The record is keyed to the sign-in account id with no cascade so it survives deletion as evidence.
 - **Messages and retries (19, 22).** Truthful email messages; every queued email carries an idempotency key and a failed report no longer stops the batch.
 - **Not changed:** job frequency (21) needs paid infrastructure (owner decision).
+
+
+## D-095 (12 Dec 2026): an ended subscription stops collecting and returning (owner decision, reverses an earlier safety rule)
+
+- **Decision (owner's instruction):** when an organisation's subscription has ended (status cancelled) or the organisation is suspended, nothing works for the client: staff cannot collect or return equipment by QR, kiosk, passkey, dock or manager action. This reverses the earlier rule (CLAUDE.md rule 5, D-0xx) that returns always work.
+- **How it is enforced:** a database trigger on `asset_events` refuses new `collected` and `returned` events for such an organisation (`20270117000600_subscription_ended_stops_equipment.sql`), so no route can bypass it. Staff get a plain message (`subscription_ended`) and nothing is recorded.
+- **What still works:** a late payment (past due, even after the grace period) does not stop collecting or returning. Managers can still sign in to see billing and start a new subscription. The history, audit log and data are kept. Everything resumes when the subscription is active again.
+- **Consequence the owner accepted:** equipment that is out when the subscription ends stays recorded as out (nothing is lost, but nobody can return it in the system until a plan is active again). For an aged-care customer that can mean phones, radios or keys that physically come back but stay "out" on the board. A manager "close out" action was **not** built (it would be a new feature).
+- **Risk to revisit:** a cancellation at the end of a billing period stops the whole facility's equipment at that moment. Consider a short wind-down period (for example 7 days of returns only) before launch.
