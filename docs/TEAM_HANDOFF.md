@@ -398,3 +398,10 @@ Staff actions now return `{ ok: false, code: "subscription_ended", message }` wh
 - **What changed:** a signed-in manager whose subscription is **cancelled** is now redirected to `/account/payment` from every `/manage` page (before, only never-paid organisations were). The payment page no longer bounces a cancelled owner back to the dashboard, so an owner can choose a plan and pay to start again, or open the billing portal. Suspended organisations are not redirected (support matter). CSV downloads under `/manage/*/export` stay reachable after cancellation (`getExportContext`), so customers can always take their records.
 - **Copy I changed minimally in your files (please restyle or reword as you like, keep the facts):** `components/ActivationCard.tsx` `STATE_LINE.cancelled` and `.suspended` (collecting stops at once, returns stop 7 days after), and the non-owner line in `app/account/payment/page.tsx`.
 - **Still yours:** the "Welcome back / start a new plan" screen and the wind-down banner described in the earlier wind-down section.
+
+## Website enquiries: backend ready (Claude, 12 Dec 2026)
+
+- `POST /api/enquiry` (JSON): `{ type: "demo"|"general"|"multi_site", name, email, organisation, message?, plan?, equipment?, facilities?, source?, website (honeypot, leave empty), elapsed_ms }`. Answers `{ ok: true }` (200), or `{ ok: false, error }` with 400 invalid, 403 wrong origin, 413 too large, 415 not JSON, 429 rate limited or busy, 503 unavailable. It never echoes input.
+- Needs `ENQUIRY_ALLOWED_ORIGINS` (comma separated exact https origins, for example the marketing site address) on the app project. Empty = closed.
+- **Codex (owner console):** an "Enquiries" page under `/platform` using `platform_list_website_enquiries(p_limit)` and `platform_set_website_enquiry_status(p_id, p_status)` (`new|read|replied|spam`). Platform owner and service administrator only. No e-mail goes out until the e-mail provider is chosen.
+

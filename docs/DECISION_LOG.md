@@ -548,3 +548,10 @@ Migration `20270114000100_passkey_followups.sql` (two functions replaced, same s
 - **Risk to revisit:** a cancellation at the end of a billing period stops the whole facility's equipment at that moment. Consider a short wind-down period (for example 7 days of returns only) before launch.
 
 **D-095 update (12 Dec 2026, owner): 7 day wind-down.** Collecting stops the moment the subscription ends (or the organisation is suspended); returns keep working for 7 days (`org_billing.ended_at`, `_wind_down_days()`), then stop. Staff returns during the wind-down carry a `notice` ("Returns will stop working in N days"). Managers read the state with `billing_wind_down(org)` (`none`, `winding_down`, `stopped`, `days_left`, `returns_until`). Starting a new plan clears the clock. This answers the "items stuck out" consequence above for 7 days only; a manager close-out action is still not built. Win-back e-mails (day 0, day 5, day 8) are specified in `docs/TEAM_HANDOFF.md` but cannot be sent until an e-mail provider is connected (AU-04).
+
+## D-097: Website enquiries are stored by the app, not by a form service (12 Dec 2026)
+
+The public marketing website (separate repository, static) needs a working enquiry form on Vercel, where Netlify Forms does not exist. Decision: the site posts to the app's `POST /api/enquiry` through its own same-origin proxy (a Vercel rewrite), so the site's content policy keeps `connect-src 'self'` and no CORS is opened.
+
+Controls: only exact origins in `ENQUIRY_ALLOWED_ORIGINS` may post (empty setting = endpoint closed, 503); JSON only, 8 KB, strict schema; honeypot, instant-submit and link-spam traps (answered like a success, nothing stored); rate limits per address, per e-mail and global, failing closed; the table is reachable by nobody directly (only `record_website_enquiry`, service role); a 300-a-day cap in the database; only platform staff can list or mark enquiries (audited). No e-mail is sent yet: that needs the e-mail provider (AU-04). Migration `20270118000100_website_enquiries.sql`, tests `tests/unit/enquiry.test.ts` and `tests/db/website-enquiries.test.ts`.
+
