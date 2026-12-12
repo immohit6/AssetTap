@@ -1,7 +1,7 @@
 "use client";
 import { GuestNotice } from "@/components/GuestNotice";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { StaffConfirmation, StaffError, StaffHeading, staffPanel, staffPrimary, staffSecondary } from "@/components/StaffPresentation";
+import { Icon, StaffActionTile, StaffConfirmation, StaffError, StaffHeading, StaffNotice, StatusPill, staffPanel, staffPrimary, staffQuiet, staffSecondary } from "@/components/StaffPresentation";
 import { SetupPin } from "@/components/SetupPin";
 import { ShiftPicker, shiftChoiceValue } from "@/components/ShiftPicker";
 import { SignInEntry, type Who } from "@/components/SignInEntry";
@@ -209,11 +209,11 @@ export function AssetFlow({ token, assetName, facilityName, timezone, badgeSigni
   const access = signIn?.access;
   const passkeyAccess = access && ("passkeySession" in access || "employeeRef" in access) ? access : null;
   return (
-    <div className="mx-auto w-full max-w-md px-4 pt-6 pb-4 sm:pt-8">
+    <div className="mx-auto w-full max-w-md px-4 pt-6 pb-4 sm:pt-10">
       <StaffHeading facility={facilityName} title={assetName} />
 
       {secondsLeft !== null && (
-        <p role="status" className="mb-3 rounded-lg bg-amber-100 p-2 text-center text-sm font-medium text-amber-900">
+        <p role="status" className="mb-4 rounded-2xl bg-amber-100 p-3 text-center text-base font-semibold text-amber-950">
           This screen will clear in {secondsLeft} seconds. Touch it to keep going.
         </p>
       )}
@@ -221,9 +221,9 @@ export function AssetFlow({ token, assetName, facilityName, timezone, badgeSigni
       {step === "pin" && (
         <div className={staffPanel}>
           {sessionEnded && (
-            <div className="rounded-xl bg-amber-50 p-3 text-amber-950">
-              <h2 ref={endedHeading} tabIndex={-1} className="font-bold">Your passkey sign-in has ended</h2>
-              <p className="text-sm">Sign in again to continue with this item.</p>
+            <div className="rounded-2xl bg-amber-50 p-4 text-amber-950 ring-1 ring-amber-200">
+              <h2 ref={endedHeading} tabIndex={-1} className="text-lg font-bold outline-none">Your passkey sign-in has ended</h2>
+              <p className="text-base">Sign in again to continue with this item.</p>
             </div>
           )}
           {showPasskeys && (
@@ -231,7 +231,7 @@ export function AssetFlow({ token, assetName, facilityName, timezone, badgeSigni
               <button type="button" className={staffPrimary} onClick={submitPasskey} disabled={busy}>
                 {checkingPasskey ? "Waiting for your phone…" : "Use your phone’s passkey"}
               </button>
-              <p className="text-sm text-slate-700">Use your fingerprint, face or screen lock, or sign in below with your Employee ID and PIN.</p>
+              <p className="text-base text-slate-700">Use your fingerprint, face or screen lock, or sign in below with your Employee ID and PIN.</p>
             </div>
           )}
           <div role="status" className="empty:hidden text-sm text-slate-700">{checkingPasskey ? "Waiting for your phone…" : passkeyMessage}</div>
@@ -248,50 +248,49 @@ export function AssetFlow({ token, assetName, facilityName, timezone, badgeSigni
 
       {step === "choose" && lookup && (
         <section aria-labelledby="hi" className={staffPanel}>
-          <h2 id="hi" ref={heading} tabIndex={-1} className="wrap-anywhere text-xl font-bold outline-none">Hi {lookup.staff_name}</h2>
+          <h2 id="hi" ref={heading} tabIndex={-1} className="wrap-anywhere text-2xl font-extrabold outline-none">Hi {lookup.staff_name}</h2>
           <GuestNotice returnOnly={lookup.return_only} expiresAt={lookup.access_expires_at} timezone={timezone} />
-          {canUse && (
-            <p className="flex items-center gap-2 rounded-xl bg-brand-50 px-3.5 py-3 text-sm font-semibold text-brand-900">
-              <span aria-hidden="true" className="size-2 rounded-full bg-current" />
-              {state === "available" ? "Available" : "With you"}
-            </p>
-          )}
+          {canUse && <StatusPill tone={state === "available" ? "good" : "mine"}>{state === "available" ? "Available" : "With you"}</StatusPill>}
           <StaffError message={error} />
           <p role="status" className="sr-only">{busy ? "Waiting for confirmation…" : ""}</p>
           {state === "available" && !!lookup.shift_options?.length && (
             <ShiftPicker options={lookup.shift_options} timezone={timezone} name={shift.name} double={shift.double} disabled={busy} onChange={(name, double) => setShift({ name, double })} />
           )}
           {canUse && (
-            <button type="button" className={`${staffPrimary} justify-between! px-4!`} disabled={busy} onClick={() => run(action)}>
-              <span>{busy ? "Working…" : action === "return" ? "Return" : "Collect"}</span>
-              <span aria-hidden="true" className="mr-1 size-2 rotate-45 border-t-2 border-r-2 border-current" />
-            </button>
+            <div className="staff-dock">
+              <button type="button" className={`${staffPrimary} justify-between! px-6! text-2xl!`} disabled={busy} onClick={() => run(action)}>
+                <span>{busy ? "Working…" : action === "return" ? "Return" : "Collect"}</span>
+                <Icon name="arrow" className="size-6" />
+              </button>
+            </div>
           )}
-          {state === "held_by_you" && !lookup.transfer && (
-            <button className={staffSecondary} disabled={busy} onClick={() => { setError(null); setToRef(""); setStep("handover"); }}>Hand over to a colleague</button>
+          {canUse && (
+            <div className={`grid gap-3 ${state === "held_by_you" && !lookup.transfer ? "grid-cols-2" : "grid-cols-1"}`}>
+              {state === "held_by_you" && !lookup.transfer && (
+                <StaffActionTile icon="swap" disabled={busy} onClick={() => { setError(null); setToRef(""); setStep("handover"); }}>Hand over to a colleague</StaffActionTile>
+              )}
+              <StaffActionTile icon="flag" tone="danger" disabled={busy} onClick={() => { setError(null); setStep("note"); }}>Report fault</StaffActionTile>
+            </div>
           )}
           {state === "held_by_you" && lookup.transfer?.direction === "outgoing" && (
-            <div className="card space-y-2 text-center">
+            <div className="space-y-3 rounded-2xl bg-brand-50 p-4 text-center text-lg">
               <p>Waiting for <strong>{lookup.transfer.other_name}</strong> to accept. The offer ends at {formatInTimeZone(lookup.transfer.expires_at, timezone)}.</p>
               <button className={staffSecondary} disabled={busy} onClick={() => run("cancel_transfer")}>Cancel the hand-over</button>
             </div>
           )}
           {state === "transfer_offered_to_you" && lookup.transfer && (
-            <div className="card space-y-3 text-center">
+            <div className="space-y-3 rounded-2xl bg-brand-50 p-4 text-center text-lg">
               <p><strong>{lookup.transfer.other_name}</strong> wants to hand this item to you.</p>
               <button className={staffPrimary} disabled={busy} onClick={() => run("accept_transfer")}>{busy ? "Working…" : "Accept it"}</button>
               <button className={staffSecondary} disabled={busy} onClick={() => run("decline_transfer")}>No thanks</button>
             </div>
           )}
-          {state === "held_by_other" && <p className="rounded-xl px-4 py-3 text-sm font-medium bg-slate-100 text-slate-800">Someone else has this item right now.</p>}
-          {state === "faulty" && <p className="rounded-xl px-4 py-3 text-sm font-medium bg-amber-50 text-amber-950">This item is reported faulty. A manager needs to clear it before it can be used.</p>}
-          {state === "retired" && <p className="rounded-xl px-4 py-3 text-sm font-medium bg-slate-100 text-slate-800">This item has been retired.</p>}
-          {state === "inspection_due" && <p className="rounded-xl px-4 py-3 text-sm font-medium bg-amber-50 text-amber-950">This item is overdue for a safety check and can&apos;t be collected until a manager records it. Please tell a manager.</p>}
-          {state === "missing" && <p className="rounded-xl px-4 py-3 text-sm font-medium bg-amber-50 text-amber-950">This item is reported missing. If you have found it, please tell a manager.</p>}
-          {canUse && (
-            <button className={staffSecondary} disabled={busy} onClick={() => { setError(null); setStep("note"); }}>Report fault</button>
-          )}
-          <button className={staffSecondary} onClick={reset}>Cancel</button>
+          {state === "held_by_other" && <StaffNotice>Someone else has this item right now.</StaffNotice>}
+          {state === "faulty" && <StaffNotice tone="warn">This item is reported faulty. A manager needs to clear it before it can be used.</StaffNotice>}
+          {state === "retired" && <StaffNotice>This item has been retired.</StaffNotice>}
+          {state === "inspection_due" && <StaffNotice tone="warn">This item is overdue for a safety check and can&apos;t be collected until a manager records it. Please tell a manager.</StaffNotice>}
+          {state === "missing" && <StaffNotice tone="warn">This item is reported missing. If you have found it, please tell a manager.</StaffNotice>}
+          <button className={staffQuiet} onClick={reset}>Cancel</button>
         </section>
       )}
 
@@ -302,13 +301,13 @@ export function AssetFlow({ token, assetName, facilityName, timezone, badgeSigni
 
       {step === "note" && (
         <form className={staffPanel} onSubmit={(e) => { e.preventDefault(); void run("report_fault"); }}>
-          <h2 ref={heading} tabIndex={-1} className="text-xl font-bold outline-none">Report a fault</h2>
+          <h2 ref={heading} tabIndex={-1} className="text-3xl font-extrabold outline-none">Report a fault</h2>
           {faultCategories.length > 0 && (
             <fieldset>
               <legend className="label">What kind of problem? (optional)</legend>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-2 gap-3">
                 {faultCategories.map((c) => (
-                  <label key={c.key} className={`flex min-h-12 cursor-pointer items-center justify-center rounded-xl border has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-brand-700 px-2 text-center ${category === c.key ? "border-brand-700 bg-brand-50 font-semibold" : "border-slate-300"}`}>
+                  <label key={c.key} className={`flex min-h-16 cursor-pointer items-center justify-center rounded-2xl border-2 px-3 text-center text-lg has-[:focus-visible]:outline-4 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand-700 ${category === c.key ? "border-brand-700 bg-brand-50 font-bold text-brand-900" : "border-slate-300 bg-white"}`}>
                     <input type="radio" name="fault-category" className="sr-only" value={c.key} checked={category === c.key} onChange={() => setCategory(c.key)} />
                     {c.label}
                   </label>
@@ -318,33 +317,33 @@ export function AssetFlow({ token, assetName, facilityName, timezone, badgeSigni
           )}
           <fieldset>
             <legend className="label">How serious is it? (optional)</legend>
-            <div className="grid gap-2">
+            <div className="grid gap-3">
               {FAULT_SEVERITIES.map((s) => (
-                <label key={s.key} className={`flex min-h-12 cursor-pointer items-center rounded-xl border has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-brand-700 px-3 ${severity === s.key ? (s.key === "safety" ? "border-red-700 bg-red-50 font-semibold" : "border-brand-700 bg-brand-50 font-semibold") : "border-slate-300"}`}>
+                <label key={s.key} className={`flex min-h-16 cursor-pointer items-center rounded-2xl border-2 px-4 text-lg has-[:focus-visible]:outline-4 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand-700 ${severity === s.key ? (s.key === "safety" ? "border-red-700 bg-red-50 font-bold text-red-950" : "border-brand-700 bg-brand-50 font-bold text-brand-900") : "border-slate-300 bg-white"}`}>
                   <input type="radio" name="fault-severity" className="sr-only" value={s.key} checked={severity === s.key} onChange={() => setSeverity(s.key)} />
                   {s.label}
                 </label>
               ))}
             </div>
-            {severity === "safety" && <p className="mt-2 text-sm font-medium text-red-800">Do not use it. Your manager is told straight away. Hand it to a manager.</p>}
+            {severity === "safety" && <p className="mt-3 text-lg font-semibold text-red-800">Do not use it. Your manager is told straight away. Hand it to a manager.</p>}
           </fieldset>
           <label className="label" htmlFor="note">{faultCategories.length > 0 ? "Anything to add? (optional)" : "What is wrong? (optional)"}</label>
-          <textarea id="note" className="field rounded-xl! bg-brand-paper!" rows={3} maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} />
+          <textarea id="note" className="field rounded-2xl! border-2! bg-brand-paper! p-4! text-lg!" rows={3} maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} />
           <StaffError message={error} />
-          <button className="btn btn-danger min-h-14! w-full rounded-xl! text-lg!" disabled={busy}>{busy ? "Sending…" : "Report fault"}</button>
-          <button type="button" className={staffSecondary} onClick={() => setStep("choose")}>Back</button>
+          <div className="staff-dock"><button className="btn btn-danger min-h-16! w-full rounded-2xl! text-xl! font-bold!" disabled={busy}>{busy ? "Sending…" : "Report fault"}</button></div>
+          <button type="button" className={staffQuiet} onClick={() => setStep("choose")}>Back</button>
         </form>
       )}
 
       {step === "handover" && (
         <form className={staffPanel} onSubmit={(e) => { e.preventDefault(); if (toRef.trim()) void run("offer_transfer", toRef.trim()); }}>
-          <h2 ref={heading} tabIndex={-1} className="text-xl font-bold outline-none">Hand over to a colleague</h2>
-          <p className="text-center text-sm text-slate-600">It stays yours until they sign in with their own PIN and accept.</p>
+          <h2 ref={heading} tabIndex={-1} className="text-3xl font-extrabold outline-none">Hand over to a colleague</h2>
+          <p className="text-lg text-slate-700">It stays yours until they sign in with their own PIN and accept.</p>
           <label className="label" htmlFor="to-ref">Their Employee ID</label>
-          <input id="to-ref" className="field rounded-xl! bg-brand-paper!" required maxLength={60} value={toRef} onChange={(e) => setToRef(e.target.value)} autoComplete="off" autoCapitalize="none" spellCheck={false} />
+          <input id="to-ref" className="field h-16 rounded-2xl! border-2! bg-brand-paper! px-4! text-2xl!" required maxLength={60} value={toRef} onChange={(e) => setToRef(e.target.value)} autoComplete="off" autoCapitalize="none" spellCheck={false} />
           <StaffError message={error} />
           <button className={staffPrimary} disabled={busy || !toRef.trim()}>{busy ? "Sending…" : "Offer it"}</button>
-          <button type="button" className={staffSecondary} onClick={() => { setError(null); setStep("choose"); }}>Back</button>
+          <button type="button" className={staffQuiet} onClick={() => { setError(null); setStep("choose"); }}>Back</button>
         </form>
       )}
 

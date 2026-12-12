@@ -1,7 +1,7 @@
 "use client";
 import { GuestNotice } from "@/components/GuestNotice";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { StaffConfirmation, StaffError, StaffHeading, staffPanel } from "@/components/StaffPresentation";
+import { Icon, StaffConfirmation, StaffError, StaffHeading, staffPanel } from "@/components/StaffPresentation";
 import { SetupPin } from "@/components/SetupPin";
 import { ShiftPicker, shiftChoiceValue } from "@/components/ShiftPicker";
 import { SignInEntry, type Who } from "@/components/SignInEntry";
@@ -31,18 +31,18 @@ function EquipmentTile({ name, detail, action, disabled, pending, onClick }: {
   return (
     <button
       type="button"
-      className="group flex min-h-19 w-full items-center justify-between gap-3 rounded-2xl border border-brand-line bg-white px-4 py-3 text-left shadow-sm transition-colors enabled:hover:border-brand-600 enabled:hover:bg-brand-50 disabled:cursor-not-allowed"
+      className="group flex min-h-24 w-full items-center justify-between gap-4 rounded-3xl border-2 border-brand-line bg-white px-5 py-4 text-left shadow-[0_14px_32px_-24px_rgba(18,43,69,.6)] transition-colors enabled:hover:border-brand-outline disabled:opacity-60"
       disabled={disabled}
       aria-busy={pending || undefined}
       onClick={onClick}
     >
       <span className="min-w-0">
-        <span className="block wrap-anywhere text-lg leading-tight font-bold text-brand-900">{name}</span>
-        {detail && <span className="mt-1 block wrap-anywhere text-sm text-slate-700">{detail}</span>}
+        <span className="block wrap-anywhere text-2xl leading-tight font-extrabold text-brand-900">{name}</span>
+        {detail && <span className="mt-1 block wrap-anywhere text-base text-slate-700">{detail}</span>}
       </span>
-      <span className={`inline-flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold ${action === "Return" ? "bg-brand-700 text-white" : "bg-brand-50 text-brand-900 group-hover:bg-brand-100"}`}>
+      <span className={`inline-flex shrink-0 items-center gap-2 rounded-2xl px-5 py-3.5 text-xl font-bold ${action === "Return" ? "bg-brand-700 text-white" : "bg-brand-900 text-white"}`}>
         {pending ? "Working…" : action}
-        <span aria-hidden="true" className="size-1.5 rotate-45 border-t-2 border-r-2 border-current" />
+        <Icon name="arrow" className="size-5" />
       </span>
     </button>
   );
@@ -192,7 +192,7 @@ export function KioskFlow({ facilityName, timezone, badgeSignin }: { facilityNam
       <StaffHeading facility={facilityName} title="Shared tablet" tablet />
 
       {secondsLeft !== null && (
-        <p role="status" className="mb-3 rounded-lg bg-amber-100 p-2 text-center text-sm font-medium text-amber-900">
+        <p role="status" className="mb-4 rounded-2xl bg-amber-100 p-3 text-center text-lg font-semibold text-amber-950">
           This screen will clear in {secondsLeft} seconds. Touch it to keep going.
         </p>
       )}
@@ -217,10 +217,10 @@ export function KioskFlow({ facilityName, timezone, badgeSignin }: { facilityNam
       )}
 
       {data && (
-        <div className="space-y-6">
+        <div className="space-y-7">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 ref={heading} tabIndex={-1} className="min-w-0 wrap-anywhere text-2xl font-bold tracking-tight outline-none">Hi {data.staff_name}</h2>
-            <button className="btn btn-secondary rounded-xl!" onClick={clear}>Finish</button>
+            <h2 ref={heading} tabIndex={-1} className="min-w-0 wrap-anywhere text-4xl font-extrabold tracking-tight outline-none">Hi {data.staff_name}</h2>
+            <button className="btn btn-secondary min-h-14! rounded-2xl! px-8! text-lg! font-bold!" onClick={clear}>Finish</button>
           </div>
           <GuestNotice returnOnly={data.return_only} expiresAt={data.access_expires_at} timezone={timezone} />
           <StaffError message={error} />
@@ -252,10 +252,10 @@ export function KioskFlow({ facilityName, timezone, badgeSignin }: { facilityNam
             </section>
           )}
 
-          <section aria-labelledby="held" className="rounded-3xl border border-brand-line bg-brand-50 p-4 sm:p-5">
-            <h3 id="held" className="mb-3 text-lg font-bold">Items you hold</h3>
+          <section aria-labelledby="held" className="rounded-[28px] bg-brand-50 p-4 ring-1 ring-brand-line sm:p-6">
+            <h3 id="held" className="mb-4 text-2xl font-extrabold">Items you hold</h3>
             {data.held?.length ? (
-              <ul className="grid gap-3 md:grid-cols-2">
+              <ul className="grid gap-4 md:grid-cols-2">
                 {data.held.map((a) => (
                   <li key={a.id} className="space-y-2 only:col-span-full">
                     <EquipmentTile name={a.name} detail={`Out for ${formatDuration(a.checked_out_at)}`}
@@ -275,7 +275,7 @@ export function KioskFlow({ facilityName, timezone, badgeSignin }: { facilityNam
                   </li>
                 ))}
               </ul>
-            ) : <p className="rounded-xl border border-dashed border-brand-outline px-4 py-3 text-sm text-slate-700">You are not holding anything.</p>}
+            ) : <p className="rounded-2xl border-2 border-dashed border-brand-outline px-5 py-4 text-lg text-slate-700">You are not holding anything.</p>}
           </section>
 
           {data.handover && (
@@ -315,7 +315,7 @@ export function KioskFlow({ facilityName, timezone, badgeSignin }: { facilityNam
               ) : (
                 <div className="space-y-2">
                   {reservation && <p className="text-slate-700">Your hold ended. Ask again if you still need a phone.</p>}
-                  <button className="btn btn-primary h-16 w-full text-lg" disabled={busy || !!data.held?.length} onClick={() => dockAct("reserve_phone")}>Collect phone</button>
+                  <button className="btn btn-primary min-h-16! w-full rounded-2xl! text-xl! font-bold!" disabled={busy || !!data.held?.length} onClick={() => dockAct("reserve_phone")}>Collect phone</button>
                   {!!data.held?.length && <p className="text-sm text-slate-700">Return what you hold first.</p>}
                 </div>
               )}
@@ -353,13 +353,13 @@ export function KioskFlow({ facilityName, timezone, badgeSignin }: { facilityNam
             </section>
           )}
 
-          <section aria-labelledby="avail" className="rounded-3xl border border-brand-line bg-white p-4 sm:p-5">
-            <h3 id="avail" className="mb-3 text-lg font-bold">Available</h3>
+          <section aria-labelledby="avail" className="rounded-[28px] bg-white p-4 shadow-[0_24px_56px_-32px_rgba(18,43,69,.55)] ring-1 ring-brand-line sm:p-6">
+            <h3 id="avail" className="mb-4 text-2xl font-extrabold">Available</h3>
             {!!data.available?.length && !!data.shift_options?.length && (
               <div className="mb-3"><ShiftPicker options={data.shift_options} timezone={timezone} name={shift.name} double={shift.double} disabled={busy} onChange={(name, double) => setShift({ name, double })} /></div>
             )}
             {data.available?.length ? (
-              <ul className="grid gap-3 md:grid-cols-2">
+              <ul className="grid gap-4 md:grid-cols-2">
                 {data.available.map((a) => (
                   <li key={a.id} className="only:col-span-full">
                     <EquipmentTile name={a.name} detail={a.category} action="Collect"
@@ -367,12 +367,12 @@ export function KioskFlow({ facilityName, timezone, badgeSignin }: { facilityNam
                   </li>
                 ))}
               </ul>
-            ) : <p className="rounded-xl border border-dashed border-brand-outline px-4 py-3 text-sm text-slate-700">Nothing is available right now.</p>}
+            ) : <p className="rounded-2xl border-2 border-dashed border-brand-outline px-5 py-4 text-lg text-slate-700">Nothing is available right now.</p>}
           </section>
           {data.allocation_enabled && !exitInfo && (
-            <div className="text-center"><button className="btn btn-secondary" disabled={busy} onClick={() => dockAct("smart_exit")}>I&apos;m leaving, check I have returned everything</button></div>
+            <div className="text-center"><button className="btn btn-secondary min-h-14! rounded-2xl! text-lg!" disabled={busy} onClick={() => dockAct("smart_exit")}>I&apos;m leaving, check I have returned everything</button></div>
           )}
-          <p className="text-center text-sm text-slate-700">This screen clears after 30 seconds of inactivity.</p>
+          <p className="text-center text-base text-slate-700">This screen clears after 30 seconds of inactivity.</p>
         </div>
       )}
     </div>
