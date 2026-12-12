@@ -2,6 +2,8 @@
 
 > Homepage follow-up (12 Dec 2026). The public site leads with a fictional hospital shift, with a scroll-linked example screen on wide displays and inline screens on phones. It reuses the existing sample shift states. The interactive hospital and aged-care demo remains available from the hero.
 
+> Wordmark follow-up (12 Dec 2026). The shared AssetTap logo text uses locally hosted Instrument Sans Semibold with more letter spacing. The four-tile mark and page type are unchanged. The browser test fixture now defines its fictional double-shift pair explicitly, in line with the existing shift rules.
+
 > Customer deletion follow-up (11 Dec 2026). The customer detail page mounts the exact-name confirmation for the platform owner and uses the backend eligibility check. The Customers page displays the result after redirect. The action contract is in `docs/TEAM_HANDOFF.md`.
 
 # AssetTap build log (pilot MVP)

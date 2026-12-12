@@ -1,5 +1,14 @@
 @import "tailwindcss";
 
+/* Fontsource Instrument Sans 5.3.1, licensed under the SIL Open Font Licence. */
+@font-face {
+  font-family: "Instrument Sans Wordmark";
+  src: url("./fonts/instrument-sans-latin.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+}
+
 @theme static {
   --color-brand-paper: #f8fbfc;
   --color-brand-50: #e5f4f2;
@@ -78,6 +87,11 @@ body { @apply bg-brand-paper text-brand-900 antialiased; }
 
 /* The same surfaces and interaction detail carry through every workspace tab. */
 .brand-masthead { background: var(--color-brand-900); color: var(--color-white); }
+.site-wordmark {
+  font-family: "Instrument Sans Wordmark", var(--font-sans);
+  font-weight: 600;
+  letter-spacing: -.023em;
+}
 .brand-masthead .site-wordmark { color: var(--color-white); }
 .brand-masthead .site-wordmark > span { background: var(--color-brand-100); color: var(--color-brand-900); }
 .brand-masthead :focus-visible { outline-color: var(--color-brand-100); }
