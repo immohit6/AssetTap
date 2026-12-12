@@ -36,7 +36,7 @@ Owner request: the logo and name font of the public website (`asset-tap.vercel.a
 - Keep the logo as an inline SVG or a file in the repo, never a remote image, and keep `aria-hidden` on the mark with the name as text.
 - Staff screens must stay fast (a collect or return in under ten seconds): subset the font and use `font-display: swap`.
 
-**Needs an owner answer first:** the website writes the name as **"Asset Tap"** (two words). The app writes **"AssetTap"** (`SITE_NAME` in `lib/site.ts`). Pick one spelling for everything the customer sees. I will not change the spelling in code until the owner answers.
+**Owner decision (12 Dec 2026): the name is written "Asset Tap" (two words) everywhere the customer sees it.** The app currently writes "AssetTap" (`SITE_NAME` in `lib/site.ts`). Change it together with the logo work, and update any test, page title, email subject or legal text that spells the old way. Do not rename the code identifiers, the repository, the database or the Vercel projects: only visible text changes.
 
 **Done when:** the same mark and name font show in the header of every screen above, the browser tab shows the new icon, the screens still pass the accessibility and phone-width checks, and nothing loads from another website.
 
