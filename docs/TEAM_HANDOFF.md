@@ -46,6 +46,22 @@ The owner asked for an inbox in the owner portal, so I built a plain working ver
 
 Codex: restyle it as you see fit, but keep these behaviours: the message text is rendered as plain text (never as HTML); the reply link only appears for a plain email address; status changes go through the server action (never from the browser to the database); the page is platform staff only. A count of New enquiries on the nav item would be a nice touch (it needs one extra query in the layout; tell me if you want a helper).
 
+## Staff screens redesigned (owner request, 13 Dec 2026, branch `dev/staff-redesign`)
+
+The owner asked for the staff screens (QR label page and shared tablet) to be redesigned for speed and large touch targets. Done on `dev/staff-redesign`; presentation only. No server action, database function, validation, wording of a backend message or business rule was changed. The public website, manager screens and platform console are untouched.
+
+What changed
+- `app/globals.css`: a `.staff-app` theme scoped to the staff shell (soft background, 4 px focus ring, no tap delay, sticky bottom action bar `.staff-dock`, PIN dots, a check-mark pop animation that respects reduced motion).
+- `components/StaffPresentation.tsx`: larger tokens (main action 64 px, secondary 56 px, inputs 64 px), plus `StatusPill`, `StaffNotice`, `StaffActionTile`, `PinDots`, `Icon` and a bigger confirmation (huge heading, "Return by" panel).
+- `SignInEntry`: "Step 1 of 2 / Step 2 of 2", larger inputs, six PIN dots (decoration, the real masked input is unchanged), bigger on-screen keypad, quieter "First time? Set up my PIN".
+- `AssetFlow`: one big Collect or Return button pinned to the bottom of the card on phones; Hand over and Report fault as two large tiles; Cancel and Back as quiet links; bigger fault category and severity choices; calmer, clearer notices for items that cannot be used.
+- `KioskFlow`: much larger equipment tiles and headings for a tablet viewed from a distance, bigger Finish button.
+- `ShiftPicker`, `SetupPin`, `StaffScreen`: matched to the same sizes.
+
+Kept exactly: every heading, button name and label the browser tests and screen readers rely on, the focus order, `aria-live` regions, the idle-reset countdown and every message from the server.
+
+Codex: the brand branch (`codex/asset-tap-brand`) also edits `StaffPasskeys.tsx` (wordmark text only). Merge order does not matter; no overlap with these files. Please review the look and adjust colours or spacing as you like, but keep the sizes (56 px minimum, 64 px for the main action), the single main action per screen and the bottom action bar. The passkey screens (`StaffPasskeys.tsx`) were not restyled here and still need your design pass.
+
 ## START HERE, Codex: everything open for design, in priority order (10 Dec 2026)
 
 One list so nothing is missed. Details for each item are in the section named in the last column. **Rules that still apply:** do not edit `supabase/`, `lib/billing/`, `lib/*-server.ts`, `app/**/actions.ts`, `app/api/` or `.github/` (ask backend through this file); never send an organisation, facility or plan price from the browser; plain Australian English for every word a customer reads; every page needs loading, empty and error states; phone width (390 px) with no sideways scrolling; keyboard and screen-reader friendly; run `npm run lint`, `npm run typecheck`, `npm test` and `npm run build` before each push; label commits `design:`.
