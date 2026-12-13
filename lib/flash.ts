@@ -59,6 +59,7 @@ export const OK_MESSAGES = {
   warranty_saved: "Warranty date saved.",
   alerts_saved: "Alert settings saved.",
   prefs_saved: "Your email choices were saved.",
+  routes_saved: "Saved. Each kind of alert now goes to the people you chose. Where nobody is chosen it goes to everyone who manages this facility.",
   marketing_on: "Thanks. You will get occasional news and offers from Asset Tap. Every email has an unsubscribe link.",
   marketing_off: "Done. You will not get news and offers from Asset Tap.",
   rules_saved: "Saved. New collections use these rules; equipment already out keeps its due time.",
@@ -94,6 +95,7 @@ export const ERROR_MESSAGES = {
   bad_condition: "Choose the condition it was found in.",
   already_holder: "That person already has this item.",
   bad_receiver: "Choose an active staff member.",
+  route_invalid: "Choose people who manage this facility (up to 25), then try again.",
   rules_invalid: "Those rules could not be saved. Check the hours, grace period and shifts.",
   auto_missing_invalid: "Choose a number of days between 1 and 90, or leave it blank to switch this off.",
   facility_invalid: "That facility could not be saved. Check the name (up to 120 characters).",
@@ -146,6 +148,7 @@ export function errorCodeFromDb(message: string | undefined): ErrorCode {
   if (/sign up first/i.test(message)) return "admin_not_found";
   if (/already belongs to an organisation/i.test(message)) return "admin_has_org";
   if (/not yourself|platform operator/i.test(message)) return "admin_not_allowed";
+  if (/manage this facility|Choose up to 25|Choose who should get/i.test(message)) return "route_invalid";
   if (/Give the client a name|facility a name|Unknown time zone|e-mail address/i.test(message)) return "client_invalid";
   if (/change your own role/i.test(message)) return "team_self";
   if (/already has access to every facility/i.test(message)) return "team_all_access";

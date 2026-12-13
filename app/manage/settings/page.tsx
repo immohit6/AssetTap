@@ -6,7 +6,7 @@ import { storedClockTime } from "@/components/shift-schedule";
 import { SubmitButton } from "@/components/SubmitButton";
 import { Alert, Card, PageHeader } from "@/components/ui";
 import { getManagerContext } from "@/lib/auth";
-import { saveAlertSettingsAction, saveAutoMissingAction, saveMarketingChoiceAction, saveNotificationPrefsAction, setBadgeSigninAction } from "../actions";
+import { saveAlertSettingsAction, saveAutoMissingAction, saveAlertRoutesAction, saveMarketingChoiceAction, saveNotificationPrefsAction, setBadgeSigninAction } from "../actions";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Settings" };
@@ -22,6 +22,9 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
     shifts: (data ?? []).map(s => ({ name: String(s.name), start: storedClockTime(String(s.starts_at)), end: storedClockTime(String(s.ends_at)) })),
   };
   const canEdit = can("manage_shifts");
+  // Who gets which alerts: only for people who may change this facility's alert settings. If it cannot be read, the card says so instead of breaking Settings.
+  const routingRes = canEdit ? await supabase.rpc("facility_alert_routing", { p_facility_id: facility.id }) : null;
+  const routing = (routingRes?.data ?? null) as { managers: { user_id: string; email: string; role: string }[]; routes: Record<string, string[]> } | null;
   const { data: prefRows } = await supabase.from("notification_prefs").select("kind, enabled");
   const pref = (kind: string) => (prefRows ?? []).find((p) => p.kind === kind)?.enabled ?? true;
   // News and offers: if the status cannot be read (for example an older database), the card is left out rather than breaking Settings.
@@ -53,6 +56,36 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           {canEdit && <SubmitButton pendingText="Saving…">Save alert settings</SubmitButton>}
         </form>
       </Card>
+
+      {canEdit && (
+        <Card title="Who gets which alerts" className="mt-6">
+          {routingRes?.error || !routing ? <Alert tone="warning">The list of managers could not be loaded. Refresh the page to try again.</Alert>
+            : routing.managers.length < 2 ? <p className="text-sm text-slate-700">Only one person manages {facility.name}, so every alert goes to them. Add managers on the Team page, and then you can choose who gets which alerts.</p>
+            : (
+              <form action={saveAlertRoutesAction} className="space-y-4">
+                <p className="text-sm text-slate-700">
+                  By default every alert goes to everyone who manages {facility.name}. To send a kind of alert to particular people only, tick them. Leave a kind with nobody ticked to keep the default.
+                  Everything stays visible in the app to every manager. Owners still get escalations, safety quarantines always reach every manager, and if nobody ticked can receive an alert it goes to everyone, as before.
+                </p>
+                {PERSONAL_ALERT_KINDS.map((k) => (
+                  <fieldset key={k.kind} className="rounded-xl border border-slate-200 p-3">
+                    <legend className="px-1 font-semibold">{k.label}</legend>
+                    <p className="text-sm text-slate-600">{k.hint}</p>
+                    <div className="mt-2 flex flex-wrap gap-x-5">
+                      {routing.managers.map((m) => (
+                        <label key={m.user_id} className="flex min-h-11 items-center gap-2">
+                          <input type="checkbox" name={`route_${k.kind}`} value={m.user_id} defaultChecked={(routing.routes[k.kind] ?? []).includes(m.user_id)} className="h-5 w-5" />
+                          <span>{m.email} <span className="text-sm text-slate-600">({m.role === "owner" ? "owner" : m.role === "org_admin" ? "administrator" : "facility manager"})</span></span>
+                        </label>
+                      ))}
+                    </div>
+                  </fieldset>
+                ))}
+                <SubmitButton pendingText="Saving…">Save who gets which alerts</SubmitButton>
+              </form>
+            )}
+        </Card>
+      )}
 
       <Card title="Automatic missing equipment" className="mt-6">
         {!canEdit && <Alert tone="info" className="mb-3">Your role can see this setting but not change it.</Alert>}

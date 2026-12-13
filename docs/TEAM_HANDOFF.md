@@ -6,6 +6,12 @@ One place for "I need something from the other side". Add a line, say who has it
 
 - **Ready for review in PR #35.** The organisation detail page mounts `DeleteCustomer` for the platform owner, calls Claude's eligibility check and binds the deletion action to the validated organisation ID. The Customers page shows the action's result after redirect. Staging verification is pending with a disposable pilot, a customer with a live subscription and a non-owner.
 
+## Backend to Design: manager alert routing (13 Dec 2026, branch `dev/pricing-simplify`)
+
+Managers can now choose which managers get which kind of alert, per facility. I built a plain working version: a **"Who gets which alerts"** card on `/manage/settings` (`app/manage/settings/page.tsx`), shown only to people who may change alert settings. It has one fieldset per kind (the eight kinds in `lib/notification-kinds.ts`) with a checkbox per manager, labelled with their email and role. It posts to `saveAlertRoutesAction` in `app/manage/actions.ts`; the facility comes from the session, never the form.
+
+Please polish, not rewire. **Keep:** the form field names `route_<kind>` (one value per ticked manager), the single `saveAlertRoutesAction` submit, `defaultChecked` from the loaded routes, and the explanation that leaving a kind unticked means everyone. **Yours to do:** layout (a table of managers by alert kind would read better than eight stacked boxes), mobile spacing, the empty state for a facility with one manager, and the success and error wording (`routes_saved`, `route_invalid` in `lib/flash.ts`). Two things the screen must keep saying: owners still get escalations, and safety quarantines always reach every manager.
+
 ## Backend to Design: prices and promotions page simplified (13 Dec 2026, branch `dev/pricing-simplify`)
 
 The owner found the old page too complex, and a saved draft looked like it "did not reach the website" (a draft is private by design; publishing was three separate steps hidden in a closed section). I rebuilt `/platform/pricing` as plain working screens. Please polish the look, keeping the behaviour:

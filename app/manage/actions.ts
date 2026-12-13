@@ -346,6 +346,23 @@ export async function saveNotificationPrefsAction(formData: FormData) {
   backOk("/manage/settings", "prefs_saved");
 }
 
+const routeUsers = z.array(z.string().uuid()).max(25);
+
+/**
+ * Who gets which kind of alert at this facility. Each kind lists the managers ticked for it; none ticked means everyone who manages the
+ * facility, as before. The database checks the role, that the facility is the manager's own, and that everyone chosen manages it too.
+ */
+export async function saveAlertRoutesAction(formData: FormData) {
+  const { supabase, facility } = await getManagerContext();
+  const chosen = PERSONAL_ALERT_KINDS.map(({ kind }) => ({ kind, users: routeUsers.safeParse(formData.getAll(`route_${kind}`)) }));
+  if (chosen.some((c) => !c.users.success)) backError("/manage/settings", "route_invalid");
+  for (const c of chosen) {
+    const { error } = await supabase.rpc("set_alert_route", { p_facility_id: facility.id, p_kind: c.kind, p_users: c.users.data });
+    if (error) backError("/manage/settings", errorCodeFromDb(error.message));
+  }
+  backOk("/manage/settings", "routes_saved");
+}
+
 /** Opt in or out of Asset Tap's own news and offers. Off unless the person turns it on; each change is recorded with the time. */
 export async function saveMarketingChoiceAction(formData: FormData) {
   const { supabase } = await getManagerContext();
