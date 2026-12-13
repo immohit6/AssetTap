@@ -7,6 +7,8 @@ import { isPlan, type ActivationStatus } from "@/lib/billing/checkout";
 import { resolveSetupPriceId } from "@/lib/billing/pricing";
 import type { BillingMode } from "@/lib/billing/readiness";
 import { getContacts } from "@/lib/company";
+import { loadConsentOptions } from "@/lib/consent";
+import { createClient } from "@/lib/supabase/server";
 
 interface CatalogueForCard { plans: (Omit<CheckoutPlan, "setupFeeCents"> & { setup_fee_cents?: number })[] }
 
@@ -24,6 +26,7 @@ const date = (value: string) => new Date(value).toLocaleDateString("en-AU", { da
 
 export async function ActivationCard({ act, mode, catalogue, justReturned, consent }: { act: ActivationStatus; mode: BillingMode; catalogue: CatalogueForCard | null; justReturned: boolean; consent?: CustomerConsentOptions }) {
   const SUPPORT_EMAIL = (await getContacts()).support;   // the owner's support address (Company details), or the built-in one
+  const consentOptions = consent ?? await loadConsentOptions(await createClient());   // what the agreement boxes offer (versions in force come from the database)
   const checkoutAllowed = ["payment_required", "processing", "cancelled"].includes(act.state);
   const waiting = justReturned && act.state !== "active";
   const plans: CheckoutPlan[] = mode !== "enquiry" && checkoutAllowed && catalogue
@@ -50,7 +53,7 @@ export async function ActivationCard({ act, mode, catalogue, justReturned, conse
       {plans.length > 0 && (
         <>
           {mode === "test" && <Alert tone="info" className="mt-4">Test checkout. Use a Stripe test card. No real payment is taken.</Alert>}
-          <CheckoutReview plans={plans} currentPlan={act.plan_key} currentInterval={act.interval} facilities={Math.max(1, act.facilities.length)} consent={consent} />
+          <CheckoutReview plans={plans} currentPlan={act.plan_key} currentInterval={act.interval} facilities={Math.max(1, act.facilities.length)} consent={consentOptions} />
         </>
       )}
       {mode !== "enquiry" && act.has_payment_account && act.state !== "suspended" && (

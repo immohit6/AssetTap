@@ -30,6 +30,7 @@ vi.mock("@/lib/billing/checkout", () => ({
   startPortal: vi.fn(),
 }));
 vi.mock("@/lib/billing/plan-change", () => ({ changePlan: vi.fn() }));
+vi.mock("@/lib/consent", () => ({ checkLegalAgreement: async () => "not_needed", applyMarketingChoice: async () => undefined, loadConsentOptions: async () => ({}) }));
 
 import { startPendingOrganisation } from "@/lib/onboarding";
 import { checkoutAction } from "@/app/manage/billing/actions";

@@ -6,6 +6,15 @@ One place for "I need something from the other side". Add a line, say who has it
 
 - **Ready for review in PR #35.** The organisation detail page mounts `DeleteCustomer` for the platform owner, calls Claude's eligibility check and binds the deletion action to the validated organisation ID. The Customers page shows the action's result after redirect. Staging verification is pending with a disposable pilot, a customer with a live subscription and a non-owner.
 
+## Backend to Design: the "I agree" box at sign-up and checkout is now wired (13 Dec 2026, branch `dev/consent-wiring`)
+
+The box was a disabled preview: nothing supplied the versions, and the actions looked for a field called `accept_legal` while the box posts `legal_agreement`, so acceptance was never recorded. Now:
+
+- **Sign-up and the payment/billing card load the versions in force** from the database (`lib/consent.ts`, `loadConsentOptions`). Keep the field names `legal_agreement`, `terms_version`, `privacy_version` and `marketing_opt_in` exactly.
+- **`CustomerConsent` changed minimally:** either document may be the only one published (label reads "I agree to the Terms of Service." or "...Terms of Service and Privacy Policy."). Restyle freely, keep the behaviour.
+- **Server checks:** an unticked box, or text ticked after it changed, stops the sign-up or payment with `legal_required` ("Please accept the Terms of Service and Privacy Policy to continue."). If the versions can't be read, sign-up and payment stop with a "try again" message; nothing is skipped silently. Promotional email is a separate, optional box, only offered once signed in (the payment screen), never required.
+- **For Codex:** sign-up shows the new error strings in the form's alert area; please check the three messages read well ("Please tick the box...", "Our Terms were just updated...", "We couldn't check the Terms just now...").
+
 ## Backend to Design: pay first, organisation details after (13 Dec 2026, branch `dev/pay-first`)
 
 A new customer now goes sign-up, email confirmation, **straight to payment**; the organisation and facility names are asked for once the payment is confirmed. Plain screens exist; polish them, keep the behaviour.

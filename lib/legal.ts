@@ -16,3 +16,12 @@ export async function recordLegalAcceptance(userId: string, source: "signup" | "
   if (error) { logServerError("legal_accept_failed", error); return false; }
   return true;
 }
+
+/** The Terms / Privacy versions in force that customers must accept (empty while nothing requiring acceptance is published). null = could not be read. */
+export async function legalCurrent(): Promise<{ terms?: string; privacy?: string } | null> {
+  const { data, error } = await adminClient().rpc("legal_current");
+  if (error) { logServerError("legal_current_failed", error); return null; }
+  const r = (data ?? {}) as Record<string, unknown>;
+  const pick = (v: unknown) => (typeof v === "string" && v.length > 0 && v.length <= 40 ? v : undefined);
+  return { terms: pick(r.terms), privacy: pick(r.privacy) };
+}

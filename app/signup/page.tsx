@@ -4,6 +4,7 @@ import { AuthForm } from "@/components/AuthForm";
 import { parseIntentParams } from "@/lib/billing/plans";
 import { planSummary } from "@/lib/billing/catalogue";
 import { signUpAction } from "../auth-actions";
+import { loadConsentOptions } from "@/lib/consent";
 
 export const metadata: Metadata = { title: "Create manager account" };
 export const dynamic = "force-dynamic";
@@ -23,7 +24,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
       <p className="mb-4 text-sm text-slate-700">
         We use your details to create and secure your account.
       </p>
-      <AuthForm mode="signup" action={signUpAction} hidden={choice ? { plan: choice.plan, interval: choice.interval } : undefined} />
+      <AuthForm mode="signup" action={signUpAction} consent={await loadConsentOptions()} hidden={choice ? { plan: choice.plan, interval: choice.interval } : undefined} />
     </AccountFrame>
   );
 }

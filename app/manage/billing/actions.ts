@@ -6,6 +6,7 @@ import { revalidatePath } from "next/cache";
 import { getManagerContext } from "@/lib/auth";
 import { changePlan } from "@/lib/billing/plan-change";
 import { planOnSale } from "@/lib/billing/catalogue";
+import { applyMarketingChoice, checkLegalAgreement } from "@/lib/consent";
 
 /** Both forms post here. The plan and interval are checked against an allow-list; prices and the organisation come from the server. */
 export async function checkoutAction(formData: FormData): Promise<void> {
@@ -19,7 +20,12 @@ export async function checkoutAction(formData: FormData): Promise<void> {
   if (back === "/account/payment" && (who.owner.status.plan_key !== plan || who.owner.status.interval !== interval) && isPlan(plan) && isInterval(interval) && (await planOnSale(plan)) === true) {
     await supabase.rpc("set_pending_plan", { p_org: who.owner.orgId, p_plan: plan, p_interval: interval });
   }
-  const r = await startCheckout(who.owner, plan, interval, formData.get("promotion_code"), formData.get("accept_legal") === "1");
+  // The agreement box: ticked, and for the versions that are in force now (checked on the server, never trusted from the browser).
+  const agreement = await checkLegalAgreement(formData);
+  if (agreement === "unreadable") redirect(`${back}?problem=checkout_unavailable`);
+  if (agreement === "missing" || agreement === "changed") redirect(`${back}?problem=legal_required`);
+  await applyMarketingChoice(supabase, formData);   // optional, separate, only ever turns promotional email ON when ticked
+  const r = await startCheckout(who.owner, plan, interval, formData.get("promotion_code"), agreement === "agreed");
   if (!r.ok) redirect(`${back}?problem=${r.code}`);
   redirect(r.url);
 }

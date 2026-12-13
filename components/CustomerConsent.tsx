@@ -3,7 +3,7 @@
 import { useId } from "react";
 
 export interface CustomerConsentOptions {
-  legalVersions?: { termsVersion: string; privacyVersion: string };
+  legalVersions?: { termsVersion?: string; privacyVersion?: string };
   promotionalEmails?: boolean;
 }
 
@@ -11,7 +11,9 @@ export interface CustomerConsentOptions {
 export function CustomerConsent({ legalVersions, promotionalEmails = false }: CustomerConsentOptions) {
   const legalId = useId();
   const emailId = useId();
-  const agreementActive = Boolean(legalVersions);
+  const agreementActive = Boolean(legalVersions?.termsVersion || legalVersions?.privacyVersion);
+  const hasTerms = !legalVersions || Boolean(legalVersions.termsVersion);
+  const hasPrivacy = !legalVersions || Boolean(legalVersions.privacyVersion);
   const checkbox = "mt-1 size-5 shrink-0 accent-brand-700";
 
   return (
@@ -20,20 +22,20 @@ export function CustomerConsent({ legalVersions, promotionalEmails = false }: Cu
       <div className="space-y-2">
         {legalVersions && (
           <>
-            <input type="hidden" name="terms_version" value={legalVersions.termsVersion} />
-            <input type="hidden" name="privacy_version" value={legalVersions.privacyVersion} />
+            {legalVersions.termsVersion && <input type="hidden" name="terms_version" value={legalVersions.termsVersion} />}
+            {legalVersions.privacyVersion && <input type="hidden" name="privacy_version" value={legalVersions.privacyVersion} />}
           </>
         )}
         <div>
           <label htmlFor={legalId} className="flex min-h-11 items-start gap-3 py-2 text-sm font-semibold">
             <input id={legalId} type="checkbox" name="legal_agreement" value="1" required={agreementActive}
               disabled={!agreementActive} aria-describedby={`${legalId}-details`} className={checkbox} />
-            <span>I agree to the Terms of Service and Privacy Policy.</span>
+            <span>I agree to the {hasTerms ? "Terms of Service" : ""}{hasTerms && hasPrivacy ? " and " : ""}{hasPrivacy ? "Privacy Policy" : ""}.</span>
           </label>
           <div id={`${legalId}-details`} className="pl-8 text-sm text-slate-700">
             <p>
-              <a href="/terms" target="_blank" rel="noopener" className="mr-3 font-semibold underline">Terms of Service</a>
-              <a href="/privacy" target="_blank" rel="noopener" className="font-semibold underline">Privacy Policy</a>
+              {hasTerms && <a href="/terms" target="_blank" rel="noopener" className="mr-3 font-semibold underline">Terms of Service</a>}
+              {hasPrivacy && <a href="/privacy" target="_blank" rel="noopener" className="font-semibold underline">Privacy Policy</a>}
               <span className="block text-xs">Both open in a new tab.</span>
             </p>
             {!agreementActive && <p className="mt-1">Preview only. The documents are still drafts.</p>}
