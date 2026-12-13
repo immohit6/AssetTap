@@ -5,7 +5,7 @@ import { centsToDollars } from "@/lib/billing/money";
 import { platformWhen, requirePlatform } from "@/lib/platform";
 import { Notice } from "../Notice";
 import { PlanEditForm } from "../PlanEditForm";
-import { createPromotionAction, disablePromotionAction, discardPlanVersionAction, migratePlanVersionAction, savePlanPriceAction, sendPromotionToStripeAction, waiveSetupFeeAction } from "./actions";
+import { createPromotionAction, disablePromotionAction, discardPlanVersionAction, migratePlanVersionAction, savePlanPriceAction, sendPromotionToStripeAction, setPlanOnSaleAction, waiveSetupFeeAction } from "./actions";
 
 export const metadata: Metadata = { title: "Prices and promotions", robots: { index: false, follow: false } };
 
@@ -19,6 +19,7 @@ interface Promo {
   duration_months: number | null; max_redemptions: number | null; expires_at: string | null; plan_keys: string[] | null; status: "pending" | "active" | "disabled";
   private_for: string | null; redemptions: number;
 }
+interface Visibility { key: string; name: string; on_sale: boolean; has_published_price: boolean; organisations: number }
 interface PlanRow { key: string; current_version: number; versions: Version[] }
 const TONE = { draft: "neutral", scheduled: "info", published: "success", retired: "neutral" } as const;
 const cents = (c: number) => (c / 100).toFixed(2);
@@ -49,9 +50,9 @@ function VersionReview({ published, proposed }: { published?: Version; proposed:
 export default async function PricingPage({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string }> }) {
   const sp = await searchParams;
   const { supabase } = await requirePlatform("owner");
-  const [overview, candidates, promoRes, orgRes, migRes] = await Promise.all([
+  const [overview, candidates, promoRes, orgRes, migRes, visRes] = await Promise.all([
     supabase.rpc("platform_pricing_overview"), supabase.rpc("platform_setup_fee_candidates"), supabase.rpc("platform_promotions_list"), supabase.rpc("platform_org_choices"),
-    supabase.rpc("platform_version_migration_list"),
+    supabase.rpc("platform_version_migration_list"), supabase.rpc("platform_plan_visibility"),
   ]);
   if (overview.error) return <Alert tone="danger">Could not load pricing. Please try again.</Alert>;
   const plans = ((overview.data as { plans?: PlanRow[] } | null)?.plans ?? []);
@@ -59,6 +60,8 @@ export default async function PricingPage({ searchParams }: { searchParams: Prom
   const orgs = (orgRes.data ?? []) as { id: string; name: string }[];
   const movable = (migRes.data ?? []) as { org_id: string; org_name: string; plan_key: string; interval: string; from_version: number; to_version: number; from_cents: number; to_cents: number }[];
   const waivable = (candidates.data ?? []) as { org_id: string; org_name: string; plan_key: string }[];
+  // If the on/off list cannot be read, the switches are left out (the rest of the page still works).
+  const visibility = new Map(((visRes.error ? [] : (visRes.data ?? [])) as Visibility[]).map((v) => [v.key, v]));
   const paid = plans.filter((plan) => ["starter", "professional", "business"].includes(plan.key));
   return (
     <>
@@ -87,6 +90,22 @@ export default async function PricingPage({ searchParams }: { searchParams: Prom
                 <h3 id={`heading-${plan.key}`} className="text-lg font-bold text-slate-900">{name}</h3>
                 {draft ? <Badge tone="warning">Unpublished draft</Badge> : open?.status === "scheduled" ? <Badge tone="info">Scheduled</Badge> : <Badge tone="success">Live</Badge>}
               </header>
+              {visibility.get(plan.key) && (() => {
+                const v = visibility.get(plan.key)!;
+                return (
+                  <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3">
+                    <p className="text-sm text-slate-800">
+                      <strong>On the website:</strong> {v.on_sale ? <Badge tone="success">Shown</Badge> : <Badge tone="warning">Switched off</Badge>}
+                      {!v.on_sale && <span className="ml-2">Not listed, and nobody can sign up for it or switch to it.{v.organisations > 0 ? ` ${v.organisations} ${v.organisations === 1 ? "customer is" : "customers are"} on it and keep${v.organisations === 1 ? "s" : ""} it.` : ""}</span>}
+                    </p>
+                    <form action={setPlanOnSaleAction}>
+                      <input type="hidden" name="plan" value={plan.key} />
+                      <input type="hidden" name="on" value={v.on_sale ? "false" : "true"} />
+                      <SubmitButton className={v.on_sale ? "btn btn-secondary" : "btn btn-primary"} pendingText="Saving…">{v.on_sale ? "Switch off" : "Switch on"}</SubmitButton>
+                    </form>
+                  </div>
+                );
+              })()}
               {live && (
                 <p className="mb-3 text-sm text-slate-800">
                   <strong>Live now:</strong> {money(live.monthly_cents)} a month · {money(live.annual_cents)} a year · setup fee {live.setup_fee_cents === 0 ? "none" : money(live.setup_fee_cents)} · {items(live.max_assets)} items per facility.

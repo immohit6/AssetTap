@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
 import { getManagerContext } from "@/lib/auth";
 import { changePlan } from "@/lib/billing/plan-change";
+import { planOnSale } from "@/lib/billing/catalogue";
 
 /** Both forms post here. The plan and interval are checked against an allow-list; prices and the organisation come from the server. */
 export async function checkoutAction(formData: FormData): Promise<void> {
@@ -15,7 +16,7 @@ export async function checkoutAction(formData: FormData): Promise<void> {
   if (!who.ok) redirect(`${back}?problem=${who.code}`);
   const plan = formData.get("plan"); const interval = formData.get("interval");
   // Before the first payment the customer may still pick a different plan; the database refuses this once paid.
-  if (back === "/account/payment" && (who.owner.status.plan_key !== plan || who.owner.status.interval !== interval) && isPlan(plan) && isInterval(interval)) {
+  if (back === "/account/payment" && (who.owner.status.plan_key !== plan || who.owner.status.interval !== interval) && isPlan(plan) && isInterval(interval) && (await planOnSale(plan)) === true) {
     await supabase.rpc("set_pending_plan", { p_org: who.owner.orgId, p_plan: plan, p_interval: interval });
   }
   const r = await startCheckout(who.owner, plan, interval, formData.get("promotion_code"), formData.get("accept_legal") === "1");

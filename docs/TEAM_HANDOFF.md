@@ -6,6 +6,10 @@ One place for "I need something from the other side". Add a line, say who has it
 
 - **Ready for review in PR #35.** The organisation detail page mounts `DeleteCustomer` for the platform owner, calls Claude's eligibility check and binds the deletion action to the validated organisation ID. The Customers page shows the action's result after redirect. Staging verification is pending with a disposable pilot, a customer with a live subscription and a non-owner.
 
+## Backend to Design: plan on/off switch (13 Dec 2026, branch `dev/plan-visibility`)
+
+The owner can switch each public plan (Essential, Standard, Plus) off and on from the pricing page. I built a plain working version: each plan card on `/platform/pricing` has an **"On the website: Shown / Switched off"** row with one button (`setPlanOnSaleAction`). It shows how many customers are on a switched-off plan ("keep it"). Please polish the look only. **Keep:** the hidden fields `plan` and `on` (`"true"`/`"false"`), the single submit, and the wording that customers already on a plan keep it. **New API error code** `plan_unavailable` ("That plan is not available at the moment. Please choose another plan.") can now appear as `?problem=plan_unavailable` on `/account/payment` and `/manage/billing`; it needs no new screen, the existing problem banner shows it. The public website (repository `ASSET-TAP`) is mine to keep in step: its pricing cards now re-flow for one, two or three plans (branch `claude/plan-cards-reflow`, not published).
+
 ## Backend to Design: manager alert routing (13 Dec 2026, branch `dev/pricing-simplify`)
 
 Managers can now choose which managers get which kind of alert, per facility. I built a plain working version: a **"Who gets which alerts"** card on `/manage/settings` (`app/manage/settings/page.tsx`), shown only to people who may change alert settings. It has one fieldset per kind (the eight kinds in `lib/notification-kinds.ts`) with a checkbox per manager, labelled with their email and role. It posts to `saveAlertRoutesAction` in `app/manage/actions.ts`; the facility comes from the session, never the form.

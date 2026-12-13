@@ -4,7 +4,8 @@ import { createClient } from "@/lib/supabase/server";
 import { friendlyDbError } from "@/lib/auth";
 import type { FormState } from "@/lib/form-state";
 import { onboardingSchema } from "@/lib/validators";
-import { readIntent } from "@/lib/billing/plans";
+import { DEFAULT_PLAN, readIntent } from "@/lib/billing/plans";
+import { loadCatalogue } from "@/lib/billing/catalogue";
 
 export async function onboardingAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const parsed = onboardingSchema.safeParse({
@@ -17,6 +18,12 @@ export async function onboardingAction(_prev: FormState, formData: FormData): Pr
   if (!auth.user) redirect("/login");
   // The plan chosen on the website travels with the account (validated again here and in the database); expired or odd values mean Essential.
   const intent = readIntent(auth.user.user_metadata?.plan_intent);
+  // If the owner has since switched that plan off, start on a plan that is on sale (the customer can still choose before paying).
+  const catalogue = await loadCatalogue();
+  if (catalogue && !catalogue.plans.some((p) => p.key === intent.plan)) {
+    const next = catalogue.plans.find((p) => p.key === DEFAULT_PLAN) ?? catalogue.plans[0];
+    if (next && (next.key === "starter" || next.key === "professional" || next.key === "business")) intent.plan = next.key;
+  }
   const { error } = await supabase.rpc("create_organization_with_facility", {
     p_org_name: parsed.data.orgName, p_facility_name: parsed.data.facilityName,
     p_timezone: parsed.data.timezone, p_overdue_hours: parsed.data.overdueHours,

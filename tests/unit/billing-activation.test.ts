@@ -8,6 +8,7 @@ const adminRpc = vi.fn();
 const userRpc = vi.fn();
 const userState = { user: { id: "u-1" } as { id: string } | null, membership: { org_id: "11111111-2222-4333-8444-555555555555" } as { org_id: string } | null };
 vi.mock("server-only", () => ({}));
+vi.mock("@/lib/billing/catalogue", () => ({ planOnSale: async () => true }));   // every plan is on sale here; the switched-off cases are in checkout-promotion.test.ts
 vi.mock("@/lib/env", () => ({ serverEnv: () => env }));
 vi.mock("@/lib/log", () => ({ logServerError: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ adminClient: () => ({ rpc: (fn: string, ...a: unknown[]) => (fn === "stripe_price_ids" ? Promise.resolve({ data: null, error: null }) : fn === "billing_lock_acquire" ? Promise.resolve({ data: "11111111-0000-4000-8000-000000000001", error: null }) : fn === "billing_lock_release" ? Promise.resolve({ data: null, error: null }) : adminRpc(fn, ...a)) }) }));

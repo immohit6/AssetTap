@@ -11,6 +11,8 @@ let legal: { ok: boolean; required: boolean; missing: string[] } = { ok: true, r
 const recordAcceptance = vi.fn(async () => true);
 vi.mock("@/lib/legal", () => ({ legalStatus: async () => legal, recordLegalAcceptance: (...a: unknown[]) => (recordAcceptance as (...x: unknown[]) => Promise<boolean>)(...a) }));
 vi.mock("server-only", () => ({}));
+let sale: boolean | null = true;   // is the plan on sale? (null: the list could not be read)
+vi.mock("@/lib/billing/catalogue", () => ({ planOnSale: async () => sale }));
 vi.mock("react", async (orig) => ({ ...(await orig<typeof import("react")>()), cache: <T,>(f: T) => f }));
 
 import { startCheckout, type Owner } from "@/lib/billing/checkout";
@@ -26,7 +28,7 @@ beforeEach(() => {
   Object.assign(env, { STRIPE_SECRET_KEY: "sk_test_x", STRIPE_WEBHOOK_SECRET: "whsec_x", APP_URL: "https://app.example.test", STRIPE_ALLOW_LIVE: false,
     STRIPE_PRICE_STARTER_MONTHLY: "price_sm", STRIPE_PRICE_STARTER_ANNUAL: "price_sa", STRIPE_PRICE_PROFESSIONAL_MONTHLY: "price_pm", STRIPE_PRICE_PROFESSIONAL_ANNUAL: "price_pa",
     STRIPE_PRICE_BUSINESS_MONTHLY: "price_bm", STRIPE_PRICE_BUSINESS_ANNUAL: "price_ba" });
-  lockFree = true; freshState = "payment_required"; rpc.mockReset(); sent.length = 0; legal = { ok: true, required: false, missing: [] }; recordAcceptance.mockClear(); recordAcceptance.mockResolvedValue(true);
+  sale = true; lockFree = true; freshState = "payment_required"; rpc.mockReset(); sent.length = 0; legal = { ok: true, required: false, missing: [] }; recordAcceptance.mockClear(); recordAcceptance.mockResolvedValue(true);
   rpc.mockImplementation(async (fn: string) => (fn === "open_checkout_sessions" ? { data: [], error: null } : fn === "promotion_check" ? { data: { ok: true, promotion_id: PROMO, stripe_promotion_code_id: "promo_abc123", applies_to: "recurring" }, error: null } : { data: null, error: null }));
   vi.stubGlobal("fetch", vi.fn(async (_u: string, init: { body: string }) => { sent.push(Object.fromEntries(new URLSearchParams(init.body))); return { ok: true, status: 200, json: async () => ({ id: "cs_test_1234", url: "https://checkout.stripe.test/c/1" }) }; }));
 });
@@ -45,6 +47,25 @@ describe("two checkouts at once (audit finding 5)", () => {
   });
   it("the busy code is a known, plainly worded API error", () => {
     expect(isApiCode("busy")).toBe(true);
+  });
+});
+
+describe("a plan the owner has switched off", () => {
+  it("cannot be bought: nothing is created, no checkout link is made, and the customer is told to choose another plan", async () => {
+    sale = false;
+    expect(await startCheckout(owner, "business", "annual")).toEqual({ ok: false, code: "plan_unavailable" });
+    expect(sent).toHaveLength(0);
+    expect(rpc).not.toHaveBeenCalledWith("open_checkout_sessions", expect.anything());
+    expect(rpc).not.toHaveBeenCalledWith("record_billing_checkout", expect.anything());
+  });
+  it("sells nothing, rather than guessing, when the list of plans on sale cannot be read", async () => {
+    sale = null;
+    expect(await startCheckout(owner, "starter", "monthly")).toEqual({ ok: false, code: "checkout_unavailable" });
+    expect(sent).toHaveLength(0);
+  });
+  it("leaves the other plans alone, and is a known, plainly worded error", async () => {
+    expect(await startCheckout(owner, "starter", "monthly")).toMatchObject({ ok: true });
+    expect(isApiCode("plan_unavailable")).toBe(true);
   });
 });
 

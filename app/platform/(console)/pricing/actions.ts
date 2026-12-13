@@ -13,7 +13,7 @@ const PATH = "/platform/pricing";
 
 /** The database writes these messages for people; anything else becomes a generic one (never raw errors). */
 const KNOWN = [/display name/, /whole cents/, /item limit/, /Unknown plan/, /already scheduled/, /already exist in Stripe/, /Give a reason/, /Create the Stripe prices/,
-  /Only a draft/, /Only an unpublished/, /item limit differs/, /no billing record/, /already been paid/, /already waived/, /no active subscription/, /already on the newest/, /not platform staff|Not authorised/];
+  /Only a draft/, /Only an unpublished/, /At least one plan must stay on sale/, /Choose on or off/, /item limit differs/, /no billing record/, /already been paid/, /already waived/, /no active subscription/, /already on the newest/, /not platform staff|Not authorised/];
 
 function message(m: string | undefined): string {
   const text = m ?? "";
@@ -46,6 +46,24 @@ export async function savePlanVersionAction(formData: FormData) {
   });
   if (error) { if (message(error.message).startsWith("Something")) logServerError("pricing_save_failed", error); back(message(error.message)); }
   back(undefined, "Draft saved. Nothing changes for customers until you publish it.");
+}
+
+const onSaleSchema = z.object({ plan: PLAN, on: z.enum(["true", "false"]) });
+
+/**
+ * Switch a public plan on or off the website. Off means: not listed, not offered in upgrade prompts, no new sign-ups, checkouts or plan changes to it.
+ * Customers already on it keep it. Needs a fresh authenticator code; the database checks that and refuses to switch off the last plan on sale.
+ */
+export async function setPlanOnSaleAction(formData: FormData) {
+  const p = onSaleSchema.safeParse(Object.fromEntries(formData));
+  if (!p.success) back("Choose a plan and on or off.");
+  const on = p.data.on === "true";
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("platform_plan_set_on_sale", {
+    p_plan: p.data.plan, p_on_sale: on, p_reason: on ? "Plan switched on from the pricing page" : "Plan switched off from the pricing page",
+  });
+  if (error) { if (message(error.message).startsWith("Something")) logServerError("plan_on_sale_failed", error); back(message(error.message)); }
+  back(undefined, on ? "Switched on. It shows on the website within about 10 seconds." : "Switched off. It leaves the website within about 10 seconds. Customers already on it keep it.");
 }
 
 const versionSchema = z.object({ plan: PLAN, version: z.coerce.number().int().min(1).max(10_000) });

@@ -31,6 +31,42 @@ beforeEach(() => {
   ] };
 });
 
+describe("the on/off switch for each plan", () => {
+  const vis = (o: Record<string, unknown> = {}) => [
+    { key: "starter", name: "Essential", on_sale: true, has_published_price: true, organisations: 1 },
+    { key: "professional", name: "Standard", on_sale: true, has_published_price: true, organisations: 0 },
+    { key: "business", name: "Plus", on_sale: true, has_published_price: true, organisations: 0, ...o },
+  ];
+  it("shows each plan as shown on the website, with a Switch off button, when everything is on", async () => {
+    data.platform_plan_visibility = vis();
+    const out = await render();
+    expect((out.match(/On the website:/g) ?? []).length).toBe(3);
+    expect((out.match(/>Switch off</g) ?? []).length).toBe(3);
+    expect(out).not.toContain(">Switch on<");
+  });
+  it("shows a switched-off plan plainly, says how many customers keep it, and offers Switch on", async () => {
+    data.platform_plan_visibility = vis({ on_sale: false, organisations: 2 });
+    const out = await render();
+    expect(out).toContain("Switched off");
+    expect(out).toContain("Not listed, and nobody can sign up for it or switch to it.");
+    expect(out).toContain("2 customers are on it and keep it.");
+    expect((out.match(/>Switch on</g) ?? []).length).toBe(1);
+    expect((out.match(/>Switch off</g) ?? []).length).toBe(2);
+    expect(out).toMatch(/name="plan" value="business"[^>]*\/><input type="hidden" name="on" value="true"/);
+  });
+  it("leaves the switches out, without breaking the page, when the list cannot be loaded", async () => {
+    const normal = rpc.getMockImplementation()!;
+    rpc.mockImplementation((async (fn: string) => (fn === "platform_plan_visibility" ? { data: null, error: { message: "boom" } } : normal(fn))) as typeof normal);
+    try {
+      const out = await render();
+      expect(out).toContain("Plan prices");
+      expect(out).toContain("Publish this price");
+      expect(out).not.toContain("On the website:");
+      expect(out).not.toContain("boom");
+    } finally { rpc.mockImplementation(normal); }
+  });
+});
+
 describe("prices and promotions page", () => {
   it("says plainly that a saved draft is not live, and lists exactly what would change", async () => {
     const out = await render();
