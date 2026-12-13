@@ -48,6 +48,19 @@ describe("contacts the app uses itself", () => {
     answer({ company_contacts: { support_email: "help@assettap.com.au", sales_email: "hello@assettap.com.au" } });
     expect((await getContacts()).support).toBe("help@assettap.com.au");
   });
+  it("gives each kind of email its own sender", async () => {
+    answer({ company_contacts: { staff_email: "alerts@assettap.com.au", staff_name: "Alerts", admin_email: "no-reply@assettap.com.au", promo_email: "hello@news.assettap.com.au" } });
+    expect((await getContacts()).senders).toEqual({
+      staff: { email: "alerts@assettap.com.au", name: "Alerts" }, admin: { email: "no-reply@assettap.com.au", name: "Asset Tap" }, promotion: { email: "hello@news.assettap.com.au", name: "Asset Tap" } });
+  });
+  it("staff alerts use the admin address until a staff one is entered, but promotions never borrow another address", async () => {
+    answer({ company_contacts: { admin_email: "no-reply@assettap.com.au" } });
+    expect((await getContacts()).senders).toEqual({ staff: { email: "no-reply@assettap.com.au", name: "Asset Tap" }, admin: { email: "no-reply@assettap.com.au", name: "Asset Tap" }, promotion: null });
+    answer({ company_contacts: { staff_email: "alerts@assettap.com.au" } });
+    expect((await getContacts()).senders).toEqual({ staff: { email: "alerts@assettap.com.au", name: "Asset Tap" }, admin: null, promotion: null });
+    answer({ company_contacts: {} });
+    expect((await getContacts()).senders).toEqual({ staff: null, admin: null, promotion: null });
+  });
   it("falls back to the built-in address when nothing is set, the record is invalid, or the database is down", async () => {
     for (const data of [{}, { support_email: "not an email" }]) { answer({ company_contacts: data }); expect((await getContacts()).support).toBe("admin@assettap.com.au"); }
     answer({}); expect((await getContacts()).support).toBe("admin@assettap.com.au");

@@ -74,6 +74,7 @@ describe("changePlan", () => {
     adminRpc.mockImplementation(async (fn: string) => {
       if (fn === "plan_change_request_info") return { data: { org_id: ORG, subscription: "sub_test123", quantity: 1, open: true }, error: null };
       if (fn === "claim_owner_notices") return { data: [], error: null };
+      if (fn === "company_contacts") return { data: { admin_email: "no-reply@assettap.com.au" }, error: null };   // the owner has entered an admin sending address
       if (fn === "stripe_price_ids") return { data: null, error: null };   // no published version in the database: the original settings apply
       return { data: { ok: true }, error: null };
     });
@@ -83,7 +84,18 @@ describe("changePlan", () => {
     expect(await changePlan(supabase, ORG, "starter", "monthly", [KEEP], "Budget")).toEqual({ ok: true, confirmed: true });
     expect(userRpc).toHaveBeenCalledWith("plan_change_request", { p_org: ORG, p_plan: "starter", p_interval: "monthly", p_keep: [KEEP], p_reason: "Budget" });
     // price lookups (`stripe_price_ids`, one per plan, falling back to settings) are not part of the change itself
-    expect(adminRpc.mock.calls.map((c) => c[0]).filter((n) => n !== "stripe_price_ids" && !String(n).startsWith("billing_lock"))).toEqual(["plan_change_request_info", "plan_change_apply", "claim_owner_notices"]);
+    expect(adminRpc.mock.calls.map((c) => c[0]).filter((n) => n !== "stripe_price_ids" && n !== "company_contacts" && !String(n).startsWith("billing_lock"))).toEqual(["plan_change_request_info", "plan_change_apply", "claim_owner_notices"]);
+  });
+
+  it("keeps the owner's plan-change e-mail queued, and does not claim it, until an admin sending address is entered", async () => {
+    adminRpc.mockImplementation(async (fn: string) => {
+      if (fn === "plan_change_request_info") return { data: { org_id: ORG, subscription: "sub_test123", quantity: 1, open: true }, error: null };
+      if (fn === "company_contacts") return { data: {}, error: null };
+      if (fn === "stripe_price_ids") return { data: null, error: null };
+      return { data: { ok: true }, error: null };
+    });
+    expect(await changePlan(supabase, ORG, "starter", "monthly", [KEEP], "Budget")).toEqual({ ok: true, confirmed: true });
+    expect(adminRpc.mock.calls.map((c) => c[0])).not.toContain("claim_owner_notices");
   });
 
   it("does not call a change successful while the database has not confirmed it (audit finding 8)", async () => {

@@ -4,7 +4,7 @@ import { z } from "zod";
 import { adminClient } from "@/lib/supabase/admin";
 import { logServerError } from "@/lib/log";
 import { CONTACT_EMAIL } from "@/lib/site";
-import { addressText, formatAbn, formatAcn, formatPhone, isPlainEmail, telHref } from "@/lib/company-format";
+import { addressText, formatAbn, formatAcn, formatPhone, isPlainEmail, pickSenders, telHref, type MailSenders } from "@/lib/company-format";
 import { parseLegal, type Block } from "@/lib/legal-blocks";
 
 /**
@@ -57,22 +57,26 @@ export async function getPublicCompany(): Promise<PublicCompany | null> {
   return out;
 }
 
-export interface Contacts { support: string; sales: string; privacy: string; legalName: string | null; abn: string | null }
+export interface Contacts {
+  support: string; sales: string; privacy: string; legalName: string | null; abn: string | null;
+  /** Where each kind of Asset Tap email is sent from (staff, admin, promotion). A kind is null until the owner enters an address for it. */
+  senders: MailSenders;
+}
 
 /**
  * The addresses the app itself uses (for example "Questions about payment? Email ..."), whatever the owner chose to show publicly.
  * Falls back to the built-in contact address, so a missing or unreachable record never leaves a screen without a way to get help.
  */
 export const getContacts = cache(async (): Promise<Contacts> => {
-  const fallback: Contacts = { support: CONTACT_EMAIL, sales: CONTACT_EMAIL, privacy: CONTACT_EMAIL, legalName: null, abn: null };
+  const fallback: Contacts = { support: CONTACT_EMAIL, sales: CONTACT_EMAIL, privacy: CONTACT_EMAIL, legalName: null, abn: null, senders: { staff: null, admin: null, promotion: null } };
   try {
     const { data, error } = await adminClient().rpc("company_contacts");
     if (error) { logServerError("company_contacts_failed", error); return fallback; }
-    const p = z.object({ sales_email: email, support_email: email, privacy_email: email, legal_name: str(120), abn: z.string().regex(/^\d{11}$/).optional() }).safeParse(data ?? {});
+    const p = z.object({ sales_email: email, support_email: email, privacy_email: email, legal_name: str(120), abn: z.string().regex(/^\d{11}$/).optional(), staff_email: email, staff_name: str(80), admin_email: email, admin_name: str(80), promo_email: email, promo_name: str(80) }).safeParse(data ?? {});
     if (!p.success) return fallback;
     const d = p.data;
     return { support: d.support_email ?? d.sales_email ?? CONTACT_EMAIL, sales: d.sales_email ?? CONTACT_EMAIL, privacy: d.privacy_email ?? d.sales_email ?? CONTACT_EMAIL,
-      legalName: d.legal_name ?? null, abn: d.abn ?? null };
+      legalName: d.legal_name ?? null, abn: d.abn ?? null, senders: pickSenders(d) };
   } catch (e) { logServerError("company_contacts_failed", e); return fallback; }
 });
 

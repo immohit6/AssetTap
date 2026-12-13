@@ -13,6 +13,7 @@ The owner asked for these directly, so I built plain working pages. Please polis
 - **Public pages** `/terms` and `/privacy` now show the published text when there is one (`LegalDocument` takes `published`); until then they show the existing draft wording with the draft banner.
 - **Checkout tick-box (needed before "customers must accept" is used):** the publish form lets the owner choose "Yes, make customers accept it". That only works once the checkout screen has a Terms and Privacy tick-box that sends the accepted versions (the earlier `legal_consent` contract in this file). Until then the owner is told to leave it on "No".
 - Wording to keep: plain English, "Show on the public website", no jargon. The accounts email is private and has no tick-box.
+- **Email senders (13 Dec 2026):** the Company details page now has a card "Emails Asset Tap sends: where they come from" with three groups the owner asked for: **Staff emails**, **Admin emails** and **Promotional emails** (an address and a sender name each; private, no tick-boxes). The backend wiring is in `lib/notifications/streams.ts` (see `docs/EMAIL_SETUP.md`); the page only collects the six values (`staff_email`, `staff_name`, `admin_email`, `admin_name`, `promo_email`, `promo_name`). Please keep the three groups visibly separate and the explanations (staff falls back to admin; promotions never fall back).
 
 ## Backend to Design: one public front door (12 Dec 2026, branch `dev/single-front-door`)
 

@@ -13,7 +13,7 @@ interface Profile {
   legal_name?: string | null; trading_name?: string | null; abn?: string | null; acn?: string | null;
   sales_email?: string | null; support_email?: string | null; privacy_email?: string | null; accounts_email?: string | null;
   phone?: string | null; phone_hours?: string | null; address_line?: string | null; address_suburb?: string | null; address_state?: string | null;
-  address_postcode?: string | null; governing_law_state?: string | null;
+  address_postcode?: string | null; governing_law_state?: string | null; staff_email?: string | null; staff_name?: string | null; admin_email?: string | null; admin_name?: string | null; promo_email?: string | null; promo_name?: string | null;
 }
 const STATES = ["ACT", "NSW", "NT", "QLD", "SA", "TAS", "VIC", "WA"];
 
@@ -76,6 +76,45 @@ export default async function CompanyPage({ searchParams }: { searchParams: Prom
             <div>{text("accounts_email", "Accounts email", { hint: "For invoices and billing. Private: it can never be shown publicly.", type: "email", maxLength: 254 })}</div>
           </div>
         </Card>
+        <Card title="Emails Asset Tap sends: where they come from">
+          <Alert tone="info" className="mb-4">
+            Enter these once your email provider is set up. Each address must be on the domain the provider has verified. They are private and never shown on the website.
+            Never put a password or key here.
+          </Alert>
+          <div className="grid gap-6">
+            <fieldset>
+              <legend className="text-lg font-semibold">Staff emails</legend>
+              <p className="mb-3 text-sm text-slate-600">Alerts to staff: overdue equipment, handover, tasks, inspections and faults. If you leave this empty, the admin address is used.</p>
+              <div className="grid gap-4 sm:grid-cols-2">
+                {text("staff_email", "Send staff emails from", { hint: "For example alerts@assettap.com.au.", type: "email", maxLength: 254 })}
+                {text("staff_name", "Sender name", { hint: "For example Asset Tap alerts.", maxLength: 80 })}
+              </div>
+            </fieldset>
+            <fieldset>
+              <legend className="text-lg font-semibold">Admin emails</legend>
+              <p className="mb-3 text-sm text-slate-600">Emails to managers and account owners: plan and billing notices, invitations, security notices and win-back messages.</p>
+              <div className="grid gap-4 sm:grid-cols-2">
+                {text("admin_email", "Send admin emails from", { hint: "For example no-reply@assettap.com.au.", type: "email", maxLength: 254 })}
+                {text("admin_name", "Sender name", { hint: "For example Asset Tap.", maxLength: 80 })}
+              </div>
+            </fieldset>
+            <fieldset>
+              <legend className="text-lg font-semibold">Promotional emails</legend>
+              <p className="mb-3 text-sm text-slate-600">
+                Marketing only: news, offers and tips. These are never sent from the other addresses. Australian law needs the person’s consent, a clear sender and a working unsubscribe link.
+                A separate address keeps your alerts out of the spam folder if a campaign is marked as junk.
+              </p>
+              <div className="grid gap-4 sm:grid-cols-2">
+                {text("promo_email", "Send promotional emails from", { hint: "For example hello@news.assettap.com.au.", type: "email", maxLength: 254 })}
+                {text("promo_name", "Sender name", { hint: "For example Asset Tap news.", maxLength: 80 })}
+              </div>
+            </fieldset>
+          </div>
+          <p className="mt-4 text-sm text-slate-600">
+            Sign-in emails (confirm your account, reset your password) are sent by Supabase, so that address has to be entered once in the Supabase dashboard under Authentication, Emails, SMTP Settings.
+            See docs/EMAIL_SETUP.md.
+          </p>
+        </Card>
         <Card title="Phone">
           <div className="grid gap-4 sm:grid-cols-2">
             {text("phone", "Phone number", { hint: "For example 03 9000 0000, 0400 000 000 or 1300 000 000.", type: "tel", maxLength: 30, pubKey: "phone" })}
@@ -105,6 +144,7 @@ export default async function CompanyPage({ searchParams }: { searchParams: Prom
             <li>Legal name, ABN and ACN: the footer on every website page and the Legal page.</li>
             <li>Address and governing law: the Contact page and the Terms and Privacy pages.</li>
             <li>Privacy email: the Privacy section of the Legal page.</li>
+            <li>Staff, admin and promotional sending addresses: the “from” of every email Asset Tap sends itself, once the email provider is connected. Never shown publicly.</li>
           </ul>
           <p className="mt-2 text-sm text-slate-600">Details you do not tick “Show on the public website” are used only inside the app.</p>
           <p className="mt-1 text-sm text-slate-600">Fields that can be shown: {PUBLIC_FIELDS.map((f) => f.label).join(", ")}.</p>

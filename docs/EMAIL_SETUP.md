@@ -94,3 +94,23 @@ task (M7.1).
 4. Try it with Gmail and Outlook to see if it lands in the inbox, not spam.
 
 Until step 7 has been done and recorded, Issue 4 is **implemented, but needs external configuration**. It is not complete.
+
+## The sending addresses live in the owner portal (added 13 Dec 2026)
+
+The addresses and display names AssetTap's own emails are sent from are entered in the owner portal under **Company details, Emails Asset Tap sends**, in three groups:
+
+| Group | Used for | If empty |
+| --- | --- | --- |
+| Staff | overdue, handover, task, inspection and fault alerts to staff | uses the admin address |
+| Admin | plan, billing, invitation and security notices to managers and account owners, and win-back messages | nothing admin can be sent |
+| Promotional | marketing only | nothing promotional can be sent (never falls back) |
+
+The app reads them with `getContacts().senders` (`lib/company.ts`, rules in `pickSenders` in `lib/company-format.ts`) and every email is addressed in one place, `lib/notifications/streams.ts`:
+
+- Queued alerts (`drainOutbox`) are all **staff** emails. The authenticator-reset notice (`drainAccountNotices`) and the plan-change notice to the owner (`drainOwnerNotices`) are **admin** emails. A new alert kind cannot be added without choosing its stream (it is a type error).
+- `addressed(message, stream, routing)` stamps `from`, `stream` and `replyTo`; whatever a caller put there is replaced. Replies go to the support address (promotions: the sales address).
+- With no address for a kind, that drain claims nothing and the work waits in its queue until the owner enters one. Staff alerts fall back to the admin address; promotions never fall back, and nothing but a promotion is ever sent from the promotional address.
+- Promotional email must go through `addressedPromotion`, which also refuses to build a message without an https unsubscribe link. Recording consent is the caller's job (Spam Act 2003).
+- **When the provider is connected in `lib/notifications/sender.ts`:** send each message from `message.from`, set `Reply-To` from `message.replyTo`, add `List-Unsubscribe` from `message.unsubscribeUrl`, and refuse (and log without personal data) any message that has no `from`. Only addresses and names are stored: the provider's API key or SMTP password go only in the host's environment settings, never in the owner portal, the database or the repository.
+
+Supabase's sign-in emails (confirm account, reset password) are sent by Supabase itself, so that address has to be entered once in the Supabase dashboard under Authentication, Emails, SMTP Settings. The portal cannot change that.

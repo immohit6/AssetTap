@@ -5,6 +5,8 @@ import { logServerError } from "@/lib/log";
 import type { Message } from "./templates";
 import { safeError, type Sender } from "./drain";
 import { configuredSender } from "./sender";
+import { OWNER_NOTICE_STREAM, addressed, identityFor, routingFor, type MailRouting } from "./streams";
+import { getContacts } from "@/lib/company";
 
 type Asset = { id: string; name: string; short_code?: string };
 export interface OwnerNotice {
@@ -50,14 +52,15 @@ export function renderOwnerNotice(n: OwnerNotice, appUrl: string): Message {
 }
 
 /** Sends queued plan-change e-mails. Each is claimed once (the database prevents duplicates); failures are retried later. */
-export async function drainOwnerNotices(sender: Sender, appUrl: string) {
+export async function drainOwnerNotices(sender: Sender, appUrl: string, routing: MailRouting) {
+  if (!identityFor(routing, OWNER_NOTICE_STREAM)) return { sent: 0, failed: 0, skipped: "no_admin_sender" as const };   // stays queued until the owner enters an admin address
   const db = adminClient();
   const { data, error } = await db.rpc("claim_owner_notices", { p_limit: 20 });
   if (error) throw new Error("claim_owner_notices failed");
   let sent = 0, failed = 0;
   for (const n of (data ?? []) as OwnerNotice[]) {
     try {
-      await sender.send(renderOwnerNotice(n, appUrl));
+      await sender.send(addressed(renderOwnerNotice(n, appUrl), OWNER_NOTICE_STREAM, routing));
       await db.rpc("finish_owner_notice", { p_id: n.id, p_sent: true, p_error: null });
       sent++;
     } catch (e) {
@@ -65,12 +68,12 @@ export async function drainOwnerNotices(sender: Sender, appUrl: string) {
       failed++;
     }
   }
-  return { sent, failed };
+  return { sent, failed } as { sent: number; failed: number; skipped?: "no_admin_sender" };
 }
 
 /** Right after a plan change: send the owner e-mail now rather than waiting for the scheduled job. Never throws. */
 export async function sendOwnerNoticesNow(): Promise<void> {
   const sender = configuredSender();
   if (!sender) return;   // no e-mail provider connected: the notice stays queued and is visible on the platform page
-  try { await drainOwnerNotices(sender, serverEnv().APP_URL); } catch (e) { logServerError("owner_notices_failed", e); }
+  try { await drainOwnerNotices(sender, serverEnv().APP_URL, routingFor(await getContacts())); } catch (e) { logServerError("owner_notices_failed", e); }
 }

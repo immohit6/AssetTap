@@ -65,3 +65,20 @@ export function sydneyMidnightIso(date: string): string | null {
   const when = new Date(`${date}T00:00:00${m[1]}${m[2]}:${m[3]}`);
   return Number.isNaN(when.getTime()) ? null : when.toISOString();
 }
+
+export interface MailIdentity { email: string; name: string }
+export interface MailSenders { staff: MailIdentity | null; admin: MailIdentity | null; promotion: MailIdentity | null }
+interface RawSenders { staff_email?: string; staff_name?: string; admin_email?: string; admin_name?: string; promo_email?: string; promo_name?: string }
+
+/**
+ * Which address each kind of email is sent from.
+ *  - admin: managers, account owners and billing (plan changes, payment notices, invitations, security notices).
+ *  - staff: staff alerts (overdue equipment, handover, tasks, inspections, faults). Uses the admin address until the owner enters a staff one.
+ *  - promotion: marketing only. Never falls back to another address: promotional email is sent only from an address the owner chose for it.
+ * A kind with no address is null, and nothing of that kind may be sent.
+ */
+export function pickSenders(raw: RawSenders): MailSenders {
+  const id = (email: string | undefined, name: string | undefined): MailIdentity | null => (email ? { email, name: name || "Asset Tap" } : null);
+  const admin = id(raw.admin_email, raw.admin_name);
+  return { admin, staff: id(raw.staff_email, raw.staff_name) ?? admin, promotion: id(raw.promo_email, raw.promo_name) };
+}

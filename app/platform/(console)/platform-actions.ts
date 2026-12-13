@@ -81,7 +81,7 @@ export async function removePlatformAdminAction(formData: FormData) {
 // Company details and Terms / Privacy text (owner only; the database checks the role and a fresh authenticator code again)
 // ---------------------------------------------------------------------------------------------------------------------
 const TEXT_FIELDS = ["legal_name", "trading_name", "abn", "acn", "sales_email", "support_email", "privacy_email", "accounts_email", "phone", "phone_hours",
-  "address_line", "address_suburb", "address_state", "address_postcode", "governing_law_state"] as const;
+  "address_line", "address_suburb", "address_state", "address_postcode", "governing_law_state", "staff_email", "staff_name", "admin_email", "admin_name", "promo_email", "promo_name"] as const;
 const PUBLIC_KEYS = ["legal_name", "trading_name", "abn", "acn", "gst_registered", "sales_email", "support_email", "privacy_email", "phone", "phone_hours", "address", "governing_law_state"];
 
 /** Save every company field from the form. An empty box clears that detail. The database validates each value and audits each change. */

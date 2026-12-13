@@ -12,6 +12,7 @@ import { configuredSender } from "@/lib/notifications/sender";
 import { drainAccountNotices } from "@/lib/notifications/account-notices";
 import { drainOwnerNotices } from "@/lib/notifications/owner-notices";
 import { getContacts } from "@/lib/company";
+import { routingFor } from "@/lib/notifications/streams";
 
 export const dynamic = "force-dynamic";
 
@@ -26,6 +27,8 @@ async function run(request: NextRequest) {
   try {
     const now = new Date();
     const sender = configuredSender();
+    const contacts = await getContacts();
+    const routing = routingFor(contacts);   // which address each kind of email comes from (owner portal, Company details)
     // Each step is isolated: one failing never stops the others (see lib/jobs/steps.ts). Order matters only where noted.
     const steps = await runSteps([
       { name: "plan_versions_activate", run: async () => { const { data, error } = await adminClient().rpc("plan_versions_activate_due"); if (error) throw error; return data; } },   // scheduled price changes whose day has come
@@ -41,9 +44,9 @@ async function run(request: NextRequest) {
       { name: "retire_accounts", run: () => drainRetiredAccounts() },   // sign-ins left with no organisation for 30 days
       { name: "purge_evidence", run: () => purgeEvidence(now) },   // inspection photos past 12 months (unless kept)
       ...(sender ? [
-        { name: "send_notifications", run: () => drainOutbox({ outbox: dbOutbox, sender, appUrl: env.APP_URL }) },
-        { name: "send_account_notices", run: async () => drainAccountNotices(sender, env.APP_URL, (await getContacts()).support) },
-        { name: "send_owner_notices", run: () => drainOwnerNotices(sender, env.APP_URL) },   // retries any plan-change e-mail that failed when sent straight away
+        { name: "send_notifications", run: () => drainOutbox({ outbox: dbOutbox, sender, appUrl: env.APP_URL, routing }) },
+        { name: "send_account_notices", run: () => drainAccountNotices(sender, env.APP_URL, contacts.support, routing) },
+        { name: "send_owner_notices", run: () => drainOwnerNotices(sender, env.APP_URL, routing) },   // retries any plan-change e-mail that failed when sent straight away
       ] : []),
     ]);
     const failed = steps.filter((x) => !x.ok);

@@ -147,6 +147,38 @@ describe("what the public sees", () => {
   });
 });
 
+describe("the addresses emails are sent from (staff, admin, promotion)", () => {
+  const pairs = [["staff", "alerts@assettap.com.au", "Asset Tap alerts"], ["admin", "No-Reply@AssetTap.com.au", "Asset Tap"], ["promo", "hello@news.assettap.com.au", "Asset Tap news"]] as const;
+  it("each is saved with a display name, validated, and stays private", async () => {
+    await set(Object.fromEntries(pairs.flatMap(([k, e, n]) => [[`${k}_email`, e], [`${k}_name`, n]])));
+    expect(await profile()).toMatchObject({ staff_email: "alerts@assettap.com.au", admin_email: "no-reply@assettap.com.au", promo_email: "hello@news.assettap.com.au", promo_name: "Asset Tap news" });
+    for (const k of ["staff", "admin", "promo"]) {
+      await expect(set({ [`${k}_email`]: "not-an-email" }), k).rejects.toThrow(/valid email/);
+      await expect(set({ [`${k}_name`]: "<b>x</b>" }), k).rejects.toThrow(/cannot contain/);
+      await expect(set({ [`${k}_name`]: "x".repeat(81) }), k).rejects.toThrow(/too long/);
+      await expect(set({ public_fields: [`${k}_email`] }), k).rejects.toThrow(/violates check/);
+    }
+  });
+  it("none is ever in the public profile, even when the owner makes other details public", async () => {
+    await set({ public_fields: ["abn", "legal_name", "sales_email"] });
+    const p = await publicProfile();
+    for (const k of ["staff_email", "staff_name", "admin_email", "admin_name", "promo_email", "promo_name"]) expect(p, k).not.toHaveProperty(k);
+  });
+  it("reaches the server's contact reader, and nobody else can change them", async () => {
+    const c = await asServer(async (q) => (await q(`select public.company_contacts() as r`))[0]!.r as Json);
+    expect(c).toMatchObject({ staff_email: "alerts@assettap.com.au", admin_email: "no-reply@assettap.com.au", promo_email: "hello@news.assettap.com.au" });
+    for (const [who, user, fresh] of [["org A", f.a.userId, true], ["org B", f.b.userId, true], ["service admin", SA, true]] as const)
+      await expect(set({ promo_email: "x@y.com" }, user, fresh), who).rejects.toThrow(/Not authorised/);
+    await expect(set({ promo_email: "x@y.com" }, OP, false)).rejects.toThrow(/authenticator code/);
+  });
+  it("each can be cleared on its own, and every change is audited", async () => {
+    await set({ promo_email: "", promo_name: "" });
+    expect(await profile()).toMatchObject({ promo_email: null, promo_name: null, staff_email: "alerts@assettap.com.au" });
+    const a = await rows(`select new_value from public.platform_audit_log where action = 'company_profile_set' and detail = 'promo_email' order by id`);
+    expect(a.map((r) => r.new_value)).toEqual(["hello@news.assettap.com.au", null]);
+  });
+});
+
 const TEXT = (title: string) => `# ${title}\n\n` + "This is the approved text. ".repeat(20) + "\r\n\r\n## 1. Things\u0001\r\n\r\nMore text here.";
 const save = (doc: string, body: string, user = OP) => asUser(user, (q) => q(`select public.platform_save_legal_draft($1, $2)`, [doc, body]));
 const publish = (doc: string, version: string, eff: string, req: boolean, user = OP, fresh = true) =>
