@@ -6,6 +6,16 @@ One place for "I need something from the other side". Add a line, say who has it
 
 - **Ready for review in PR #35.** The organisation detail page mounts `DeleteCustomer` for the platform owner, calls Claude's eligibility check and binds the deletion action to the validated organisation ID. The Customers page shows the action's result after redirect. Staging verification is pending with a disposable pilot, a customer with a live subscription and a non-owner.
 
+## Backend to Design: prices and promotions page simplified (13 Dec 2026, branch `dev/pricing-simplify`)
+
+The owner found the old page too complex, and a saved draft looked like it "did not reach the website" (a draft is private by design; publishing was three separate steps hidden in a closed section). I rebuilt `/platform/pricing` as plain working screens. Please polish the look, keeping the behaviour:
+
+- **One card per paid plan** (Essential, Standard, Plus): the live price on top, a plain "what will change" list when an unpublished draft exists (including a changed plan NAME), four fields (name, monthly, yearly, setup fee), and two buttons: **Publish** (`name="intent" value="publish"`) and **Save draft only** (`value="draft"`). Item limit, a later start date and a note are under "More options".
+- **Publish** (`savePlanPriceAction`) runs the same checked steps as before in order: save the draft, create the Stripe TEST prices, publish. It stops at the first failure and says the draft is saved but not published. A stale authenticator code sends the owner to the code page and back; the draft is already saved, so nothing typed is lost.
+- **Discount codes**: four fields first (code, applies to, type, amount); everything else is under "More options". The name and reason now default if left empty. Creating a code already sends it to Stripe.
+- **Customer-specific tools** (move to a new price, waive a setup fee) are in a closed section at the bottom.
+- The website needs no change: it reads the live catalogue and shows a published price within about 10 seconds. It has no hard-coded prices.
+
 ## Backend to Design: billing sender, test-email buttons and "news and offers" choice (13 Dec 2026, branch `dev/email-extras`)
 
 Built as plain working screens; please polish, keeping every label and the `name`/`value` fields as they are.

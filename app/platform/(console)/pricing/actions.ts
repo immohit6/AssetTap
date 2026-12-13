@@ -50,47 +50,99 @@ export async function savePlanVersionAction(formData: FormData) {
 
 const versionSchema = z.object({ plan: PLAN, version: z.coerce.number().int().min(1).max(10_000) });
 
+type Client = Awaited<ReturnType<typeof createClient>>;
+type StepResult = { ok: true; created: number } | { ok: false; error: string };
+
 /**
  * Creates the Stripe Prices for a draft (test mode only). The database decides what to create (amounts come from the draft, and the call
  * is refused without a fresh authenticator code); each Price uses a fixed idempotency key, so a retry never makes a second one.
+ * Returns a result instead of redirecting, so a caller can carry on (or stop) without a redirect being swallowed by a try block.
  */
-export async function createStripePricesAction(formData: FormData) {
-  const p = versionSchema.safeParse(Object.fromEntries(formData));
-  if (!p.success) back("Unknown plan version.");
-  const supabase = await createClient();
-  const { data, error } = await supabase.rpc("platform_plan_version_stripe_needs", { p_plan: p.data.plan, p_version: p.data.version });
-  if (error) { if (message(error.message).startsWith("Something")) logServerError("pricing_needs_failed", error); back(message(error.message)); }
+async function ensureStripePrices(supabase: Client, plan: z.infer<typeof PLAN>, version: number): Promise<StepResult> {
+  const { data, error } = await supabase.rpc("platform_plan_version_stripe_needs", { p_plan: plan, p_version: version });
+  if (error) { const m = message(error.message); if (m.startsWith("Something")) logServerError("pricing_needs_failed", error); return { ok: false, error: m }; }
   const needs = data as { display_name: string; prices: { kind: "recurring" | "setup"; interval: "monthly" | "annual" | "once"; amount_cents: number }[] };
   let created = 0;
   const admin = adminClient();
   /** The plan's persistent Stripe Product: the stored one, or a new one recorded once (a race converges on the stored one). */
   const productFor = async (kind: "plan" | "setup"): Promise<string> => {
-    const { data: have } = await admin.rpc("stripe_product_for", { p_plan: p.data.plan, p_kind: kind, p_livemode: false });
+    const { data: have } = await admin.rpc("stripe_product_for", { p_plan: plan, p_kind: kind, p_livemode: false });
     if (typeof have === "string" && have) return have;
-    const made = await createProduct({ planKey: p.data.plan, kind, displayName: needs.display_name, idempotencyKey: createHash("sha256").update(`product|${p.data.plan}|${kind}`).digest("hex").slice(0, 48) });
-    const { data: stored, error: storeError } = await admin.rpc("record_stripe_product", { p_plan: p.data.plan, p_kind: kind, p_product_id: made.id, p_livemode: false });
+    const made = await createProduct({ planKey: plan, kind, displayName: needs.display_name, idempotencyKey: createHash("sha256").update(`product|${plan}|${kind}`).digest("hex").slice(0, 48) });
+    const { data: stored, error: storeError } = await admin.rpc("record_stripe_product", { p_plan: plan, p_kind: kind, p_product_id: made.id, p_livemode: false });
     if (storeError || typeof stored !== "string") throw new Error("product_not_recorded");
     return stored;
   };
   try {
     for (const price of needs.prices) {
       const made = await createPrice({
-        kind: price.kind, interval: price.interval, amountCents: price.amount_cents, planKey: p.data.plan, version: p.data.version, displayName: needs.display_name,
+        kind: price.kind, interval: price.interval, amountCents: price.amount_cents, planKey: plan, version, displayName: needs.display_name,
         productId: await productFor(price.kind === "setup" ? "setup" : "plan"),
-        idempotencyKey: createHash("sha256").update(`price|${p.data.plan}|${p.data.version}|${price.kind}|${price.interval}|${price.amount_cents}`).digest("hex").slice(0, 48),
+        idempotencyKey: createHash("sha256").update(`price|${plan}|${version}|${price.kind}|${price.interval}|${price.amount_cents}`).digest("hex").slice(0, 48),
       });
       const { error: recordError } = await admin.rpc("record_stripe_price", {
-        p_plan: p.data.plan, p_version: p.data.version, p_kind: price.kind, p_interval: price.interval, p_price_id: made.id, p_amount: price.amount_cents, p_livemode: made.livemode,
+        p_plan: plan, p_version: version, p_kind: price.kind, p_interval: price.interval, p_price_id: made.id, p_amount: price.amount_cents, p_livemode: made.livemode,
       });
-      if (recordError) { logServerError("pricing_record_failed", recordError); back("Stripe made the price but we could not save it. Press the button again: it will not make a duplicate."); }
+      if (recordError) { logServerError("pricing_record_failed", recordError); return { ok: false, error: "Stripe made the price but we could not save it. Press the button again: it will not make a duplicate." }; }
       created += 1;
     }
   } catch (e) {
-    if (e instanceof StripeError && e.code === "test_mode_only") back("Prices are only created with a Stripe test key. Live prices need the owner's separate approval.");
+    if (e instanceof StripeError && e.code === "test_mode_only") return { ok: false, error: "Prices are only created with a Stripe test key. Live prices need the owner's separate approval." };
     logServerError("pricing_stripe_failed", e instanceof StripeError ? { code: e.code, message: `stripe ${e.status}` } : e);
-    back("Stripe did not accept the request. Nothing was published. Please try again.");
+    return { ok: false, error: "Stripe did not accept the request. Nothing was published. Please try again." };
   }
-  back(undefined, `Stripe test-mode prices are ready (${created} checked or created). You can now publish this version.`);
+  return { ok: true, created };
+}
+
+export async function createStripePricesAction(formData: FormData) {
+  const p = versionSchema.safeParse(Object.fromEntries(formData));
+  if (!p.success) back("Unknown plan version.");
+  const r = await ensureStripePrices(await createClient(), p.data.plan, p.data.version);
+  if (!r.ok) back(r.error);
+  back(undefined, `Stripe test-mode prices are ready (${r.created} checked or created). You can now publish this version.`);
+}
+
+/** A date typed as day, month and year, read as the start of that day in Sydney's standard time; blank means now. */
+function startOfDay(when: string): { iso: string | null } | null {
+  if (!when) return { iso: null };
+  const t = Date.parse(`${when}T00:00:00+10:00`);
+  return Number.isFinite(t) ? { iso: new Date(t).toISOString() } : null;
+}
+
+const priceSchema = saveSchema.extend({ when: z.string().trim().max(40).default(""), intent: z.enum(["publish", "draft"]) });
+const DEFAULT_REASON = "Price update from the pricing page";
+
+/**
+ * The one button: save this plan's price, create its Stripe test prices, then publish (or schedule) it. Each step is the same checked,
+ * audited database call the three separate buttons used, run in the same order, and it stops at the first one that fails, so a saved
+ * draft is never published by accident. "draft" only saves. Existing subscribers keep their price either way.
+ */
+export async function savePlanPriceAction(formData: FormData) {
+  const p = priceSchema.safeParse(Object.fromEntries(formData));
+  if (!p.success) back("Check the plan, name and limit, and keep the note under 300 characters.");
+  const monthly = dollarsToCents(p.data.monthly), annual = dollarsToCents(p.data.annual), setup = dollarsToCents(p.data.setup);
+  if (monthly === null || annual === null || setup === null) back("Enter prices as dollars and cents, like 29 or 29.90.");
+  const start = startOfDay(p.data.intent === "publish" ? p.data.when : "");
+  if (!start) back("Enter the start date as day, month and year.");
+  const maxAssets = p.data.max_assets === "" ? null : Number(p.data.max_assets);
+  const supabase = await createClient();
+  const { data: version, error } = await supabase.rpc("platform_plan_version_save", {
+    p_plan: p.data.plan, p_display_name: p.data.display_name, p_monthly: monthly, p_annual: annual, p_setup: setup, p_max_assets: maxAssets, p_note: p.data.note || null,
+  });
+  if (error || typeof version !== "number") { if (message(error?.message).startsWith("Something")) logServerError("pricing_save_failed", error); back(message(error?.message)); }
+  if (p.data.intent === "draft") back(undefined, "Draft saved. It is private: the website does not change until you press Publish.");
+
+  const stored = (e: string) => (e === "reauth" ? e : `Your draft is saved but NOT published. ${e}`);
+  const prices = await ensureStripePrices(supabase, p.data.plan, version);
+  if (!prices.ok) back(stored(prices.error));
+  const reason = p.data.note.length >= 5 ? p.data.note : DEFAULT_REASON;
+  const { data: outcome, error: publishError } = await supabase.rpc("platform_plan_version_publish", {
+    p_plan: p.data.plan, p_version: version, p_effective_from: start.iso, p_livemode: false, p_reason: reason,
+  });
+  if (publishError) { if (message(publishError.message).startsWith("Something")) logServerError("pricing_publish_failed", publishError); back(stored(message(publishError.message))); }
+  back(undefined, outcome === "scheduled"
+    ? "Scheduled. The new price takes effect on that date; existing customers keep their price."
+    : "Published. The website shows the new price within about 10 seconds. Existing customers keep the price they signed up on.");
 }
 
 const publishSchema = versionSchema.extend({ when: z.string().trim().max(40), reason: z.string().trim().min(5).max(300) });
@@ -99,12 +151,9 @@ const publishSchema = versionSchema.extend({ when: z.string().trim().max(40), re
 export async function publishPlanVersionAction(formData: FormData) {
   const p = publishSchema.safeParse(Object.fromEntries(formData));
   if (!p.success) back("Give a reason (5 to 300 characters).");
-  let effective: string | null = null;
-  if (p.data.when) {
-    const t = Date.parse(`${p.data.when}T00:00:00+10:00`);   // the date is read as the start of that day in Sydney's standard time
-    if (!Number.isFinite(t)) back("Enter the start date as day, month and year.");
-    effective = new Date(t).toISOString();
-  }
+  const start = startOfDay(p.data.when);
+  if (!start) back("Enter the start date as day, month and year.");
+  const effective = start.iso;
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("platform_plan_version_publish", {
     p_plan: p.data.plan, p_version: p.data.version, p_effective_from: effective, p_livemode: false, p_reason: p.data.reason,
@@ -179,10 +228,10 @@ const PROMO_KNOWN = [/3 to 30/, /Give the promotion a name/, /reason/, /percenta
 const promoMessage = (m: string | undefined) => { const t = m ?? ""; return /authenticator code again/i.test(t) ? "reauth" : PROMO_KNOWN.some((r) => r.test(t)) ? t : "Something went wrong. Please try again."; };
 
 const promoSchema = z.object({
-  code: z.string().trim().min(3).max(30), name: z.string().trim().min(3).max(80), kind: z.enum(["percent", "fixed"]),
-  amount: z.string().trim().max(10), applies_to: z.enum(["recurring", "setup", "both"]), duration: z.enum(["once", "repeating", "forever"]),
-  months: z.string().trim().regex(/^\d{0,2}$/), max: z.string().trim().regex(/^\d{0,6}$/), expires: z.string().trim().max(10),
-  plans: z.array(PLAN).max(3), org: z.union([z.literal(""), z.string().uuid()]), reason: z.string().trim().min(5).max(300),
+  code: z.string().trim().min(3).max(30), name: z.string().trim().max(80).default(""), kind: z.enum(["percent", "fixed"]),
+  amount: z.string().trim().max(10), applies_to: z.enum(["recurring", "setup", "both"]), duration: z.enum(["once", "repeating", "forever"]).default("once"),
+  months: z.string().trim().regex(/^\d{0,2}$/).default(""), max: z.string().trim().regex(/^\d{0,6}$/).default(""), expires: z.string().trim().max(10).default(""),
+  plans: z.array(PLAN).max(3), org: z.union([z.literal(""), z.string().uuid()]).default(""), reason: z.string().trim().max(300).default(""),
 });
 
 /** Makes the promotion here first (pending), then mirrors it to Stripe in test mode; it becomes usable only when both are done. */
@@ -197,9 +246,9 @@ export async function createPromotionAction(formData: FormData) {
   if (d.expires) { const t = Date.parse(`${d.expires}T23:59:59+10:00`); if (!Number.isFinite(t)) back("Enter the expiry as day, month and year."); expires = new Date(t).toISOString(); }
   const supabase = await createClient();
   const { data: id, error } = await supabase.rpc("platform_promotion_create", {
-    p_code: d.code, p_name: d.name, p_kind: d.kind, p_percent: percent, p_amount_cents: cents, p_applies_to: d.applies_to, p_duration: d.duration,
+    p_code: d.code, p_name: d.name || d.code, p_kind: d.kind, p_percent: percent, p_amount_cents: cents, p_applies_to: d.applies_to, p_duration: d.duration,
     p_months: d.duration === "repeating" ? Number(d.months || 0) || null : null, p_max: d.max ? Number(d.max) : null, p_expires_at: expires,
-    p_plans: d.plans.length ? d.plans : null, p_org: d.org || null, p_reason: d.reason,
+    p_plans: d.plans.length ? d.plans : null, p_org: d.org || null, p_reason: d.reason.length >= 5 ? d.reason : "Created from the pricing page",
   });
   if (error || typeof id !== "string") { if (promoMessage(error?.message).startsWith("Something")) logServerError("promotion_create_failed", error); back(promoMessage(error?.message)); }
   const sent = await mirrorPromotion(supabase, id);
