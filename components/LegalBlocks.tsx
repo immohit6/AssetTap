@@ -26,7 +26,7 @@ export function LegalBlocks({ blocks }: { blocks: Block[] }) {
           case "p": return <p key={i}><Inlines parts={b.inline} /></p>;
           case "quote": return <blockquote key={i} className="border-l-4 border-slate-300 pl-4 text-slate-700"><Inlines parts={b.inline} /></blockquote>;
           case "ul": return <ul key={i} className="list-disc space-y-1 pl-6">{b.items.map((it, j) => <li key={j}><Inlines parts={it} /></li>)}</ul>;
-          case "ol": return <ol key={i} className="list-decimal space-y-1 pl-6">{b.items.map((it, j) => <li key={j}><Inlines parts={it} /></li>)}</ol>;
+          case "ol": return <ol key={i} start={b.start} className="list-decimal space-y-1 pl-6">{b.items.map((it, j) => <li key={j}><Inlines parts={it} /></li>)}</ol>;
           case "hr": return <hr key={i} className="my-6 border-slate-300" />;
         }
       })}

@@ -55,6 +55,11 @@ export function addressText(a: CompanyAddress | null | undefined): string | null
  * Midnight at the start of a calendar day in Sydney, as a UTC instant. Used for "effective from" dates, so a date chosen in the
  * owner portal means that day in Australia whatever the server clock says, including across daylight saving.
  */
+/** A version name the owner typed, made safe: spaces and slashes become dashes (the database allows letters, numbers, dots, dashes, underscores). */
+export function cleanVersionName(raw: string): string {
+  return raw.normalize("NFKC").trim().replace(/[\s/\\]+/g, "-").replace(/-{2,}/g, "-").replace(/^-+|-+$/g, "").slice(0, 40);
+}
+
 export function sydneyMidnightIso(date: string): string | null {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
   const probe = new Date(`${date}T12:00:00Z`);

@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { logServerError } from "@/lib/log";
-import { sydneyMidnightIso } from "@/lib/company-format";
+import { cleanVersionName, sydneyMidnightIso } from "@/lib/company-format";
 import { randomUUID } from "node:crypto";
 import { getContacts } from "@/lib/company";
 import { requirePlatform } from "@/lib/platform";
@@ -168,7 +168,7 @@ const publishSchema = z.object({
 export async function publishLegalAction(formData: FormData) {
   const doc = legalDocSchema.safeParse(formData.get("doc"));
   const path = `/platform/legal?doc=${doc.success ? doc.data : "terms"}`;
-  const parsed = publishSchema.safeParse({ doc: formData.get("doc"), version: formData.get("version"), date: formData.get("date"), requires: formData.get("requires") ?? "no", confirm: formData.get("confirm") });
+  const parsed = publishSchema.safeParse({ doc: formData.get("doc"), version: cleanVersionName(String(formData.get("version") ?? "")), date: formData.get("date"), requires: formData.get("requires") ?? "no", confirm: formData.get("confirm") });
   if (!parsed.success) back(path, "Fill in the version name and date, and tick the box to confirm.");
   const iso = sydneyMidnightIso(parsed.data.date);
   if (!iso) back(path, "That date was not understood.");

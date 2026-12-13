@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseInline, parseLegal, safeHref } from "@/lib/legal-blocks";
-import { addressText, formatAbn, formatAcn, formatPhone, mailHref, sydneyMidnightIso, telHref } from "@/lib/company-format";
+import { addressText, cleanVersionName, formatAbn, formatAcn, formatPhone, mailHref, sydneyMidnightIso, telHref } from "@/lib/company-format";
 
 describe("safe links", () => {
   it.each(["https://assettap.com.au/privacy", "https://example.com", "mailto:admin@assettap.com.au"])("keeps %s", (h) => expect(safeHref(h)).toBe(h));
@@ -9,6 +9,24 @@ describe("safe links", () => {
 });
 
 describe("parsing the owner's text", () => {
+  it("numbered section headings keep their own numbers instead of every one showing 1.", () => {
+    const b = parseLegal("1. Who these terms apply to\n\nThese terms are for the organisation.\n\n2. Acceptance and changes to these terms\n\nBy using it you agree.\n\n10. Confidentiality and intellectual property\n\nKeep it private.\n\n4.1 Customer information. You keep your rights.");
+    expect(b.map((x) => x.type)).toEqual(["h2", "p", "h2", "p", "h2", "p", "p"]);
+    expect(b.filter((x) => x.type === "h2").map((x) => "inline" in x ? x.inline[0]?.text : "")).toEqual(["1. Who these terms apply to", "2. Acceptance and changes to these terms", "10. Confidentiality and intellectual property"]);
+  });
+  it("a numbered heading with a bracket keeps its style, and a heading directly above its text still works", () => {
+    const b = parseLegal("3) Using Asset Tap\nYou must keep your sign-in private.");
+    expect(b[0]).toEqual({ type: "h2", inline: [{ text: "3) Using Asset Tap" }] });
+    expect(b[1]).toMatchObject({ type: "p" });
+  });
+  it("a real numbered list stays a list, starting at its own number", () => {
+    const a = parseLegal("1. Do this first.\n2. Then this.\n3. Finally this.");
+    expect(a).toEqual([{ type: "ol", items: [[{ text: "Do this first." }], [{ text: "Then this." }], [{ text: "Finally this." }]] }]);
+    const c = parseLegal("5. Keep going with this step.\n6. And this one.");
+    expect(c[0]).toMatchObject({ type: "ol", start: 5 });
+    const one = parseLegal("7. You must pay on time.");
+    expect(one[0]).toMatchObject({ type: "ol", start: 7 });   // a full sentence is not a heading
+  });
   it("never produces markup: tags, scripts and event handlers stay literal text", () => {
     const blocks = parseLegal('# Terms\n\n<script>alert(1)</script> and <img src=x onerror=alert(1)> and <b>bold</b>\n\n[click](javascript:alert(1))\n\n[ok](https://a.com)');
     const json = JSON.stringify(blocks);
@@ -51,4 +69,9 @@ describe("company formatting", () => {
     expect(sydneyMidnightIso("2027-02-30")).toBeNull();
     expect(sydneyMidnightIso("tomorrow")).toBeNull();
   });
+});
+
+describe("version names typed by the owner", () => {
+  it.each([["Version 1", "Version-1"], ["  2026 12  ", "2026-12"], ["v1/final", "v1-final"], ["2026-12-13", "2026-12-13"], ["a  b\\c", "a-b-c"], ["--x--", "x"]])("%j becomes %j", (raw, want) => expect(cleanVersionName(raw)).toBe(want));
+  it("never longer than 40 characters", () => expect(cleanVersionName("x".repeat(80)).length).toBe(40));
 });

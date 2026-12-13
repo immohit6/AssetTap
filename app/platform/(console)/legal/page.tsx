@@ -66,8 +66,8 @@ export default async function LegalPage({ searchParams }: { searchParams: Promis
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
                   <label htmlFor="version" className="label">Version name</label>
-                  <input id="version" name="version" required maxLength={40} placeholder="For example 2027-01" className="field" autoComplete="off" />
-                  <p className="mt-1 text-sm text-slate-600">Letters, numbers, dots and dashes. Each name can be used once.</p>
+                  <input id="version" name="version" required maxLength={40} defaultValue={today} placeholder="For example 2027-01" pattern="[A-Za-z0-9._ \-]{1,40}" title="Letters, numbers, dots and dashes" className="field" autoComplete="off" />
+                  <p className="mt-1 text-sm text-slate-600">Pre-filled with today\u2019s date. Letters, numbers, dots and dashes (spaces become dashes). Each name can be used once.</p>
                 </div>
                 <div>
                   <label htmlFor="date" className="label">Effective from</label>

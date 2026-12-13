@@ -8,7 +8,8 @@
 export type Inline = { text: string; bold?: boolean; italic?: boolean; href?: string };
 export type Block =
   | { type: "h1" | "h2" | "h3" | "p" | "quote"; inline: Inline[] }
-  | { type: "ul" | "ol"; items: Inline[][] }
+  | { type: "ul"; items: Inline[][] }
+  | { type: "ol"; items: Inline[][]; start?: number }
   | { type: "hr" };
 
 const MAX_BLOCKS = 4000;
@@ -46,11 +47,21 @@ export function parseLegal(source: string): Block[] {
   const blocks: Block[] = [];
   let para: string[] = [];
   let quote: string[] = [];
-  let list: { type: "ul" | "ol"; items: string[] } | null = null;
+  let list: { type: "ul" | "ol"; items: string[]; start?: number; marker?: string } | null = null;
   const flush = () => {
     if (para.length) { blocks.push({ type: "p", inline: parseInline(para.join(" ")) }); para = []; }
     if (quote.length) { blocks.push({ type: "quote", inline: parseInline(quote.join(" ")) }); quote = []; }
-    if (list) { blocks.push({ type: list.type, items: list.items.map(parseInline) }); list = null; }
+    if (list) {
+      // A lone numbered line that reads like a heading ("1. Who these terms apply to") is a section heading: keep the author's own number
+      // and show it as a heading. Left as a one-item list it would be numbered "1." every time.
+      const only = list.items.length === 1 ? list.items[0] ?? "" : "";
+      if (list.type === "ol" && only && only.length <= 120 && !/[.:;,!?]$/.test(only)) {
+        blocks.push({ type: "h2", inline: parseInline(`${list.start ?? 1}${list.marker ?? "."} ${only}`) });
+      } else if (list.type === "ol") {
+        blocks.push({ type: "ol", items: list.items.map(parseInline), ...(list.start && list.start !== 1 ? { start: list.start } : {}) });
+      } else blocks.push({ type: "ul", items: list.items.map(parseInline) });
+      list = null;
+    }
   };
   for (const raw of lines) {
     if (blocks.length >= MAX_BLOCKS) break;
@@ -62,12 +73,13 @@ export function parseLegal(source: string): Block[] {
     const q = /^>\s?(.*)$/.exec(line);
     if (q) { if (para.length || list) flush(); quote.push((q[1] ?? "").trim()); continue; }
     const ul = /^\s*[-*+]\s+(.+)$/.exec(line);
-    const ol = /^\s*\d{1,3}[.)]\s+(.+)$/.exec(line);
+    const ol = /^\s*(\d{1,3})([.)])\s+(.+)$/.exec(line);
     if (ul || ol) {
       const type = ul ? "ul" : "ol";
       if (para.length || quote.length || (list && list.type !== type)) flush();
       if (!list) list = { type, items: [] };
-      list.items.push(((ul ?? ol)?.[1] ?? "").trim());
+      if (ol && list.items.length === 0) { list.start = Number(ol[1]); list.marker = ol[2]; }
+      list.items.push((ul ? (ul[1] ?? "") : (ol?.[3] ?? "")).trim());
       continue;
     }
     if (quote.length || list) flush();
