@@ -58,8 +58,8 @@ export async function getPublicCompany(): Promise<PublicCompany | null> {
 }
 
 export interface Contacts {
-  support: string; sales: string; privacy: string; legalName: string | null; abn: string | null;
-  /** Where each kind of Asset Tap email is sent from (staff, admin, promotion). A kind is null until the owner enters an address for it. */
+  support: string; sales: string; privacy: string; /** The accounts address, when the owner entered one: replies to billing emails go here. */ accounts: string | null; legalName: string | null; abn: string | null;
+  /** Where each kind of Asset Tap email is sent from (staff, admin, billing, promotion). A kind is null until the owner enters an address for it. */
   senders: MailSenders;
 }
 
@@ -68,14 +68,14 @@ export interface Contacts {
  * Falls back to the built-in contact address, so a missing or unreachable record never leaves a screen without a way to get help.
  */
 export const getContacts = cache(async (): Promise<Contacts> => {
-  const fallback: Contacts = { support: CONTACT_EMAIL, sales: CONTACT_EMAIL, privacy: CONTACT_EMAIL, legalName: null, abn: null, senders: { staff: null, admin: null, promotion: null } };
+  const fallback: Contacts = { support: CONTACT_EMAIL, sales: CONTACT_EMAIL, privacy: CONTACT_EMAIL, accounts: null, legalName: null, abn: null, senders: { staff: null, admin: null, billing: null, promotion: null } };
   try {
     const { data, error } = await adminClient().rpc("company_contacts");
     if (error) { logServerError("company_contacts_failed", error); return fallback; }
-    const p = z.object({ sales_email: email, support_email: email, privacy_email: email, legal_name: str(120), abn: z.string().regex(/^\d{11}$/).optional(), staff_email: email, staff_name: str(80), admin_email: email, admin_name: str(80), promo_email: email, promo_name: str(80) }).safeParse(data ?? {});
+    const p = z.object({ sales_email: email, support_email: email, privacy_email: email, accounts_email: email, legal_name: str(120), abn: z.string().regex(/^\d{11}$/).optional(), staff_email: email, staff_name: str(80), admin_email: email, admin_name: str(80), promo_email: email, promo_name: str(80), billing_email: email, billing_name: str(80) }).safeParse(data ?? {});
     if (!p.success) return fallback;
     const d = p.data;
-    return { support: d.support_email ?? d.sales_email ?? CONTACT_EMAIL, sales: d.sales_email ?? CONTACT_EMAIL, privacy: d.privacy_email ?? d.sales_email ?? CONTACT_EMAIL,
+    return { support: d.support_email ?? d.sales_email ?? CONTACT_EMAIL, sales: d.sales_email ?? CONTACT_EMAIL, privacy: d.privacy_email ?? d.sales_email ?? CONTACT_EMAIL, accounts: d.accounts_email ?? null,
       legalName: d.legal_name ?? null, abn: d.abn ?? null, senders: pickSenders(d) };
   } catch (e) { logServerError("company_contacts_failed", e); return fallback; }
 });

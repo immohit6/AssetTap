@@ -346,6 +346,15 @@ export async function saveNotificationPrefsAction(formData: FormData) {
   backOk("/manage/settings", "prefs_saved");
 }
 
+/** Opt in or out of Asset Tap's own news and offers. Off unless the person turns it on; each change is recorded with the time. */
+export async function saveMarketingChoiceAction(formData: FormData) {
+  const { supabase } = await getManagerContext();
+  const on = formData.get("news") === "on";
+  const { error } = await supabase.rpc("my_marketing_set", { p_subscribed: on });
+  if (error) backError("/manage/settings", errorCodeFromDb(error.message));
+  backOk("/manage/settings", on ? "marketing_on" : "marketing_off");
+}
+
 // ----------------------------------------------------------- shifts and due times
 
 /** Same limit as set_facility_rules in the database. */

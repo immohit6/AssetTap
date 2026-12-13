@@ -5,9 +5,11 @@ export type NotificationKind = "overdue_manager" | "overdue_owner" | "fault" | "
 export interface Message {
   to: string; subject: string; text: string; idempotencyKey?: string;
   /** Set by `addressed()` in streams.ts, never by a template. A provider must send from `from`, reply to `replyTo`, and refuse a message that has no `from`. */
-  stream?: "staff" | "admin" | "promotion"; from?: { email: string; name: string }; replyTo?: string;
+  stream?: "staff" | "admin" | "billing" | "promotion"; from?: { email: string; name: string }; replyTo?: string;
   /** Promotional email only: the working unsubscribe link the provider must put in the message and its List-Unsubscribe header. */
   unsubscribeUrl?: string;
+  /** Promotional email only: the https address a mail program POSTs to for a one-tap unsubscribe (RFC 8058). Both links must be present. */
+  unsubscribeOneClickUrl?: string;
 }
 export interface QueuedNotification { id: string; kind: NotificationKind; recipient_email: string; payload: Record<string, unknown>; attempts: number }
 

@@ -6,6 +6,16 @@ One place for "I need something from the other side". Add a line, say who has it
 
 - **Ready for review in PR #35.** The organisation detail page mounts `DeleteCustomer` for the platform owner, calls Claude's eligibility check and binds the deletion action to the validated organisation ID. The Customers page shows the action's result after redirect. Staging verification is pending with a disposable pilot, a customer with a live subscription and a non-owner.
 
+## Backend to Design: billing sender, test-email buttons and "news and offers" choice (13 Dec 2026, branch `dev/email-extras`)
+
+Built as plain working screens; please polish, keeping every label and the `name`/`value` fields as they are.
+
+- **Company details** (`/platform/company`): a fourth group "Billing emails", and a "Send a test email to me" button under each of the four groups. The button is a `formAction` on the main form and ignores the other fields; it is disabled with an explanation while no email provider is connected. The result comes back through `?ok=` / `?error=` like every other action.
+- **Settings** (`/manage/settings`): a new card "News and offers from Asset Tap" with one unticked-by-default box. It is left out if the status cannot be read, so Settings never breaks.
+- **Unsubscribe page** (`/unsubscribe?t=...`, public, no sign-in): shows one button; opening the link changes nothing. States: confirm, done (`?done=1`), invalid link, busy, error. Uses `AccountFrame` with no photo.
+- **Sign-up (later, with your copy):** an optional, unticked "Send me news and offers" box. It must never be pre-ticked and must not block sign-up. I will wire it when you have the wording.
+- Nothing here sends a real email until an email provider is connected.
+
 ## Backend to Design: company details and Terms / Privacy editor built (12 Dec 2026, branch `dev/company-details`)
 The owner asked for these directly, so I built plain working pages. Please polish them; keep the structure, names and the checks.
 - **/platform/company** (owner only): one form for legal name, trading name, ABN, ACN, GST, four email addresses, phone and hours, address, governing-law state. Each public-able detail has a "Show on the public website" tick-box (`public_<field>` names). Saving needs a fresh authenticator code; an empty box clears a detail. Server action `saveCompanyAction`.

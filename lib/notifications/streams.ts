@@ -4,12 +4,13 @@ import type { Message, NotificationKind } from "./templates";
 /**
  * Which "from" address every email uses, decided in one place so the three kinds can never be mixed up.
  *  - staff:     operational alerts about equipment, shifts, tasks, inspections and faults.
- *  - admin:     account matters for managers and the owner: billing and plan notices, security notices, invitations.
+ *  - admin:     account matters for managers and the owner: plan notices, security notices, invitations.
+ *  - billing:   invoices, receipts and payment notices (nothing queued sends one yet; the address is ready for when they do).
  *  - promotion: marketing only.
  * The owner enters one address per kind (owner portal, Company details). Staff falls back to the admin address when empty
  * (see pickSenders); promotion never falls back, and nothing else may ever be sent from the promotion address.
  */
-export type MailStream = "staff" | "admin" | "promotion";
+export type MailStream = "staff" | "admin" | "billing" | "promotion";
 
 /** Every queued alert kind is an operational (staff) email. A Record, so adding a kind without choosing its stream is a type error. */
 export const STREAM_FOR_KIND: Record<NotificationKind, MailStream> = {
@@ -27,8 +28,8 @@ export interface MailRouting {
   replyTo: Record<MailStream, string>;
 }
 
-export function routingFor(c: { senders: MailSenders; support: string; sales: string }): MailRouting {
-  return { senders: c.senders, replyTo: { staff: c.support, admin: c.support, promotion: c.sales } };
+export function routingFor(c: { senders: MailSenders; support: string; sales: string; accounts?: string | null }): MailRouting {
+  return { senders: c.senders, replyTo: { staff: c.support, admin: c.support, billing: c.accounts || c.support, promotion: c.sales } };
 }
 
 export const identityFor = (r: MailRouting, stream: MailStream): MailIdentity | null => r.senders[stream];
@@ -46,10 +47,11 @@ export function addressed(message: Message, stream: MailStream, r: MailRouting):
 }
 
 /**
- * Marketing email. It needs the owner's promotion address, and a working https unsubscribe link, or it is refused (Spam Act 2003:
+ * Marketing email. It needs the owner's promotion address, and working https unsubscribe links (a page and a one-tap address), or it is refused (Spam Act 2003:
  * consent, a clear sender and an unsubscribe). Recording consent is the caller's job and is checked before this is called.
  */
-export function addressedPromotion(message: Message, r: MailRouting, opts: { unsubscribeUrl: string }): Message {
-  if (!/^https:\/\/[^\s/@]+(?:[/?#]\S*)?$/i.test(opts.unsubscribeUrl)) throw new Error("promotion_needs_unsubscribe");
-  return { ...addressed(message, "promotion", r), unsubscribeUrl: opts.unsubscribeUrl };
+const HTTPS_URL = /^https:\/\/[^\s/@]+(?:[/?#]\S*)?$/i;
+export function addressedPromotion(message: Message, r: MailRouting, opts: { unsubscribeUrl: string; oneClickUrl: string }): Message {
+  if (!HTTPS_URL.test(opts.unsubscribeUrl) || !HTTPS_URL.test(opts.oneClickUrl)) throw new Error("promotion_needs_unsubscribe");
+  return { ...addressed(message, "promotion", r), unsubscribeUrl: opts.unsubscribeUrl, unsubscribeOneClickUrl: opts.oneClickUrl };
 }

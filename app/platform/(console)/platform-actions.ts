@@ -4,6 +4,14 @@ import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { logServerError } from "@/lib/log";
 import { sydneyMidnightIso } from "@/lib/company-format";
+import { randomUUID } from "node:crypto";
+import { getContacts } from "@/lib/company";
+import { requirePlatform } from "@/lib/platform";
+import { serverEnv } from "@/lib/env";
+import { unsubscribeUrls } from "@/lib/marketing";
+import { configuredSender } from "@/lib/notifications/sender";
+import { NoSenderError, addressed, addressedPromotion, identityFor, routingFor, type MailStream } from "@/lib/notifications/streams";
+import { TEST_STREAM_LABEL, buildTestEmail } from "@/lib/notifications/test-email";
 
 /** Friendly messages from the database's own refusals. Anything unexpected becomes a generic message (never raw errors). */
 function short(message: string | undefined): string {
@@ -13,7 +21,8 @@ function short(message: string | undefined): string {
     /Give a reason/, /No account has that e-mail/, /change your own platform role/, /belongs to a customer organisation/, /remove yourself/,
     /Keep at least one platform owner/, /not platform staff/, /Unknown request/,
     /does not pass the (ABN|ACN) check/, /Australian phone number/, /not a valid email/, /cannot contain/, /is too long/, /can be changed but not removed/,
-    /Choose an effective date/, /version name can use/, /already used/, /Save the text first/, /Choose whether/];
+    /Choose an effective date/, /version name can use/, /already used/, /Save the text first/, /Choose whether/,
+    /Too many test emails/, /Unknown email type/];
   return known.some((r) => r.test(m)) ? m : "Something went wrong. Please try again.";
 }
 
@@ -81,7 +90,7 @@ export async function removePlatformAdminAction(formData: FormData) {
 // Company details and Terms / Privacy text (owner only; the database checks the role and a fresh authenticator code again)
 // ---------------------------------------------------------------------------------------------------------------------
 const TEXT_FIELDS = ["legal_name", "trading_name", "abn", "acn", "sales_email", "support_email", "privacy_email", "accounts_email", "phone", "phone_hours",
-  "address_line", "address_suburb", "address_state", "address_postcode", "governing_law_state", "staff_email", "staff_name", "admin_email", "admin_name", "promo_email", "promo_name"] as const;
+  "address_line", "address_suburb", "address_state", "address_postcode", "governing_law_state", "staff_email", "staff_name", "admin_email", "admin_name", "billing_email", "billing_name", "promo_email", "promo_name"] as const;
 const PUBLIC_KEYS = ["legal_name", "trading_name", "abn", "acn", "gst_registered", "sales_email", "support_email", "privacy_email", "phone", "phone_hours", "address", "governing_law_state"];
 
 /** Save every company field from the form. An empty box clears that detail. The database validates each value and audits each change. */
@@ -97,6 +106,44 @@ export async function saveCompanyAction(formData: FormData) {
   const { error } = await supabase.rpc("platform_set_company_profile", { p: patch });
   if (error) { const m = short(error.message); if (m.startsWith("Something")) logServerError("platform_company_save_failed", error); back("/platform/company", m); }
   back("/platform/company", undefined, "Saved. The website and the app pick this up within about a minute.");
+}
+
+const testStreamSchema = z.enum(["staff", "admin", "billing", "promotion"]);
+
+/**
+ * Send one test email of a kind, to the owner's OWN sign-in address only. The address cannot be chosen by anyone: the database returns it after checking
+ * the owner role and a fresh authenticator code, applying a limit of 10 an hour and writing the audit entry. It uses the SAVED sending address for that kind.
+ * Nothing is counted, audited or sent while no email provider is connected, or while no address is saved for the kind.
+ */
+export async function sendTestEmailAction(formData: FormData) {
+  const path = "/platform/company";
+  const stream = testStreamSchema.safeParse(formData.get("stream"));
+  if (!stream.success) back(path, "That kind of email was not understood.");
+  const kind: MailStream = stream.data;
+  const { supabase } = await requirePlatform("owner");
+  const label = TEST_STREAM_LABEL[kind];
+  const sender = configuredSender();
+  if (!sender) back(path, "No email provider is connected yet, so a test cannot be sent. Your saved addresses are ready for when one is.");
+  const routing = routingFor(await getContacts());
+  if (!identityFor(routing, kind)) back(path, `Save a sending address for ${label} emails first, then send the test.`);
+
+  const { data: to, error } = await supabase.rpc("platform_email_test_request", { p_stream: kind });
+  if (error || typeof to !== "string" || !to) { const m = short(error?.message); if (m.startsWith("Something")) logServerError("platform_test_email_request_failed", error); back(path, m); }
+  try {
+    let message = buildTestEmail(kind, to, randomUUID());
+    if (kind === "promotion") {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) back(path, "Something went wrong. Please try again.");
+      const u = unsubscribeUrls(serverEnv().APP_URL, user.id);
+      message = addressedPromotion(message, routing, { unsubscribeUrl: u.page, oneClickUrl: u.oneClick });
+    } else message = addressed(message, kind, routing);
+    await sender.send(message);
+  } catch (e) {
+    if (e instanceof NoSenderError) back(path, `Save a sending address for ${label} emails first, then send the test.`);
+    logServerError("platform_test_email_send_failed", e);
+    back(path, "The test email could not be sent. Check the email provider settings and try again.");
+  }
+  back(path, undefined, `Test ${label} email sent to your own sign-in address. Check your inbox, and your spam folder.`);
 }
 
 const legalDocSchema = z.enum(["terms", "privacy"]);

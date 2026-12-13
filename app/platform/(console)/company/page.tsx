@@ -4,7 +4,8 @@ import { Alert, Card, Field, PageHeader } from "@/components/ui";
 import { PUBLIC_FIELDS } from "@/lib/company-format";
 import { platformWhen, requirePlatform } from "@/lib/platform";
 import { Notice } from "../Notice";
-import { saveCompanyAction } from "../platform-actions";
+import { configuredSender } from "@/lib/notifications/sender";
+import { saveCompanyAction, sendTestEmailAction } from "../platform-actions";
 
 export const metadata: Metadata = { title: "Company details", robots: { index: false, follow: false } };
 
@@ -13,7 +14,7 @@ interface Profile {
   legal_name?: string | null; trading_name?: string | null; abn?: string | null; acn?: string | null;
   sales_email?: string | null; support_email?: string | null; privacy_email?: string | null; accounts_email?: string | null;
   phone?: string | null; phone_hours?: string | null; address_line?: string | null; address_suburb?: string | null; address_state?: string | null;
-  address_postcode?: string | null; governing_law_state?: string | null; staff_email?: string | null; staff_name?: string | null; admin_email?: string | null; admin_name?: string | null; promo_email?: string | null; promo_name?: string | null;
+  address_postcode?: string | null; governing_law_state?: string | null; staff_email?: string | null; staff_name?: string | null; admin_email?: string | null; admin_name?: string | null; billing_email?: string | null; billing_name?: string | null; promo_email?: string | null; promo_name?: string | null;
 }
 const STATES = ["ACT", "NSW", "NT", "QLD", "SA", "TAS", "VIC", "WA"];
 
@@ -25,6 +26,17 @@ export default async function CompanyPage({ searchParams }: { searchParams: Prom
   if (error) return <Alert tone="danger">Could not load the company details. Please try again.</Alert>;
   const p = (data ?? { version: 0, gst_registered: false, public_fields: [] }) as Profile;
   const pub = new Set(p.public_fields ?? []);
+  const canSend = configuredSender() !== null;
+  const testButton = (stream: string) => (
+    <div className="mt-3">
+      <button type="submit" name="stream" value={stream} formAction={sendTestEmailAction} disabled={!canSend} className="btn btn-secondary">Send a test email to me</button>
+      <p className="mt-1 text-sm text-slate-600">
+        {canSend
+          ? "Sends one email, to your own sign-in address only, from the address you last saved (save first if you just changed it). Needs a fresh authenticator code, and is limited to 10 an hour."
+          : "Available once an email provider is connected. Nothing is sent until then."}
+      </p>
+    </div>
+  );
   const show = (key: string) => (
     <label className="mt-2 flex min-h-11 items-center gap-2 text-sm text-slate-700">
       <input type="checkbox" name={`public_${key}`} defaultChecked={pub.has(key)} className="h-5 w-5" /> Show on the public website
@@ -89,6 +101,7 @@ export default async function CompanyPage({ searchParams }: { searchParams: Prom
                 {text("staff_email", "Send staff emails from", { hint: "For example alerts@assettap.com.au.", type: "email", maxLength: 254 })}
                 {text("staff_name", "Sender name", { hint: "For example Asset Tap alerts.", maxLength: 80 })}
               </div>
+              {testButton("staff")}
             </fieldset>
             <fieldset>
               <legend className="text-lg font-semibold">Admin emails</legend>
@@ -97,6 +110,18 @@ export default async function CompanyPage({ searchParams }: { searchParams: Prom
                 {text("admin_email", "Send admin emails from", { hint: "For example no-reply@assettap.com.au.", type: "email", maxLength: 254 })}
                 {text("admin_name", "Sender name", { hint: "For example Asset Tap.", maxLength: 80 })}
               </div>
+              {testButton("admin")}
+            </fieldset>
+            <fieldset>
+              <legend className="text-lg font-semibold">Billing emails</legend>
+              <p className="mb-3 text-sm text-slate-600">
+                Invoices, receipts and payment notices. Uses the admin address until you enter one here. Replies go to your accounts email if you set one under Contact details, otherwise to support.
+              </p>
+              <div className="grid gap-4 sm:grid-cols-2">
+                {text("billing_email", "Send billing emails from", { hint: "For example billing@assettap.com.au.", type: "email", maxLength: 254 })}
+                {text("billing_name", "Sender name", { hint: "For example Asset Tap billing.", maxLength: 80 })}
+              </div>
+              {testButton("billing")}
             </fieldset>
             <fieldset>
               <legend className="text-lg font-semibold">Promotional emails</legend>
@@ -108,6 +133,7 @@ export default async function CompanyPage({ searchParams }: { searchParams: Prom
                 {text("promo_email", "Send promotional emails from", { hint: "For example hello@news.assettap.com.au.", type: "email", maxLength: 254 })}
                 {text("promo_name", "Sender name", { hint: "For example Asset Tap news.", maxLength: 80 })}
               </div>
+              {testButton("promotion")}
             </fieldset>
           </div>
           <p className="mt-4 text-sm text-slate-600">

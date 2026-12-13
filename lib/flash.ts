@@ -59,6 +59,8 @@ export const OK_MESSAGES = {
   warranty_saved: "Warranty date saved.",
   alerts_saved: "Alert settings saved.",
   prefs_saved: "Your email choices were saved.",
+  marketing_on: "Thanks. You will get occasional news and offers from Asset Tap. Every email has an unsubscribe link.",
+  marketing_off: "Done. You will not get news and offers from Asset Tap.",
   rules_saved: "Saved. New collections use these rules; equipment already out keeps its due time.",
 } as const;
 

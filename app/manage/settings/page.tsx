@@ -6,7 +6,7 @@ import { storedClockTime } from "@/components/shift-schedule";
 import { SubmitButton } from "@/components/SubmitButton";
 import { Alert, Card, PageHeader } from "@/components/ui";
 import { getManagerContext } from "@/lib/auth";
-import { saveAlertSettingsAction, saveAutoMissingAction, saveNotificationPrefsAction, setBadgeSigninAction } from "../actions";
+import { saveAlertSettingsAction, saveAutoMissingAction, saveMarketingChoiceAction, saveNotificationPrefsAction, setBadgeSigninAction } from "../actions";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Settings" };
@@ -24,6 +24,9 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   const canEdit = can("manage_shifts");
   const { data: prefRows } = await supabase.from("notification_prefs").select("kind, enabled");
   const pref = (kind: string) => (prefRows ?? []).find((p) => p.kind === kind)?.enabled ?? true;
+  // News and offers: if the status cannot be read (for example an older database), the card is left out rather than breaking Settings.
+  const { data: marketing, error: marketingError } = await supabase.rpc("my_marketing_status");
+  const newsOn = !marketingError && (marketing as { subscribed?: boolean } | null)?.subscribed === true;
 
   return (
     <>
@@ -88,6 +91,21 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           <SubmitButton pendingText="Saving…">Save my choices</SubmitButton>
         </form>
       </Card>
+
+      {!marketingError && (
+        <Card title="News and offers from Asset Tap" className="mt-6">
+          <p className="mb-3 text-sm text-slate-700">
+            Optional, and off unless you turn it on. Occasional news, tips and offers from Asset Tap, with an unsubscribe link in every email.
+            It never changes the alerts above, and these emails are always sent whatever you choose here: security notices, billing and plan notices, and safety alerts.
+          </p>
+          <form action={saveMarketingChoiceAction} className="space-y-3">
+            <label className="flex min-h-11 items-center gap-2">
+              <input type="checkbox" name="news" defaultChecked={newsOn} className="h-5 w-5" /> Email me news and offers
+            </label>
+            <SubmitButton pendingText="Saving…">Save</SubmitButton>
+          </form>
+        </Card>
+      )}
     </>
   );
 }

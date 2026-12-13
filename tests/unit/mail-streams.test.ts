@@ -19,6 +19,7 @@ import type { Message, NotificationKind, QueuedNotification } from "@/lib/notifi
 
 const STAFF = { email: "alerts@assettap.com.au", name: "Asset Tap alerts" };
 const ADMIN = { email: "no-reply@assettap.com.au", name: "Asset Tap" };
+const BILLING = { email: "billing@assettap.com.au", name: "Asset Tap billing" };
 const PROMO = { email: "hello@news.assettap.com.au", name: "Asset Tap news" };
 const routing = (s: Parameters<typeof pickSenders>[0]) => routingFor({ senders: pickSenders(s), support: "help@assettap.com.au", sales: "hello@assettap.com.au" });
 const ALL = routing({ staff_email: STAFF.email, staff_name: STAFF.name, admin_email: ADMIN.email, admin_name: ADMIN.name, promo_email: PROMO.email, promo_name: PROMO.name });
@@ -48,12 +49,21 @@ describe("the three kinds are kept apart", () => {
     const staff = addressed(base, "staff", ALL), admin = addressed(base, "admin", ALL);
     expect([staff.from, staff.stream, staff.replyTo]).toEqual([STAFF, "staff", "help@assettap.com.au"]);
     expect([admin.from, admin.stream, admin.replyTo]).toEqual([ADMIN, "admin", "help@assettap.com.au"]);
-    const promo = addressedPromotion(base, ALL, { unsubscribeUrl: "https://assettap.com.au/unsubscribe?t=abc" });
+    const promo = addressedPromotion(base, ALL, { unsubscribeUrl: "https://assettap.com.au/unsubscribe?t=abc", oneClickUrl: "https://assettap.com.au/api/unsubscribe?t=abc" });
     expect([promo.from, promo.stream, promo.replyTo]).toEqual([PROMO, "promotion", "hello@assettap.com.au"]);
   });
   it("a caller cannot choose the address: whatever 'from' it puts on a message is replaced", () => {
     const sneaky = addressed({ ...base, from: PROMO, stream: "promotion", replyTo: "x@evil.test" }, "staff", ALL);
     expect([sneaky.from, sneaky.stream, sneaky.replyTo]).toEqual([STAFF, "staff", "help@assettap.com.au"]);
+  });
+  it("billing mail has its own sender, replies to the accounts address, and borrows only the admin address, never the staff or promotional one", () => {
+    const r = routingFor({ senders: pickSenders({ admin_email: ADMIN.email, billing_email: BILLING.email, billing_name: BILLING.name, staff_email: STAFF.email, promo_email: PROMO.email }), support: "help@assettap.com.au", sales: "hello@assettap.com.au", accounts: "accounts@assettap.com.au" });
+    const m = addressed(base, "billing", r);
+    expect([m.from, m.stream, m.replyTo]).toEqual([BILLING, "billing", "accounts@assettap.com.au"]);
+    const noBilling = routing({ admin_email: ADMIN.email, staff_email: STAFF.email, promo_email: PROMO.email });
+    expect(addressed(base, "billing", noBilling).from).toEqual({ email: ADMIN.email, name: "Asset Tap" });
+    expect(addressed(base, "billing", noBilling).replyTo).toBe("help@assettap.com.au");   // no accounts address: replies go to support
+    expect(() => addressed(base, "billing", routing({ staff_email: STAFF.email, promo_email: PROMO.email }))).toThrow(NoSenderError);
   });
   it("staff alerts use the admin address until a staff address is entered, and never the promotional one", () => {
     const r = routing({ admin_email: ADMIN.email, admin_name: ADMIN.name, promo_email: PROMO.email });
@@ -64,10 +74,13 @@ describe("the three kinds are kept apart", () => {
   });
   it("promotions never borrow another address, and need an https unsubscribe link", () => {
     const noPromo = routing({ staff_email: STAFF.email, admin_email: ADMIN.email });
-    expect(() => addressedPromotion(base, noPromo, { unsubscribeUrl: "https://assettap.com.au/u" })).toThrow(NoSenderError);
+    expect(() => addressedPromotion(base, noPromo, { unsubscribeUrl: "https://assettap.com.au/u", oneClickUrl: "https://assettap.com.au/o" })).toThrow(NoSenderError);
     for (const bad of ["", "http://assettap.com.au/u", "javascript:alert(1)", "mailto:a@b.co", "https://", "//assettap.com.au/u", "https://a.com/ x"])
-      expect(() => addressedPromotion(base, ALL, { unsubscribeUrl: bad }), bad).toThrow(/unsubscribe/);
-    expect(addressedPromotion(base, ALL, { unsubscribeUrl: "https://assettap.com.au/u?t=1" }).unsubscribeUrl).toBe("https://assettap.com.au/u?t=1");
+      expect(() => addressedPromotion(base, ALL, { unsubscribeUrl: bad, oneClickUrl: "https://assettap.com.au/o" }), bad).toThrow(/unsubscribe/);
+    for (const bad of ["", "http://assettap.com.au/o", "javascript:alert(1)", "https://"])   // the one-tap address is checked just the same
+      expect(() => addressedPromotion(base, ALL, { unsubscribeUrl: "https://assettap.com.au/u", oneClickUrl: bad }), bad).toThrow(/unsubscribe/);
+    const ok = addressedPromotion(base, ALL, { unsubscribeUrl: "https://assettap.com.au/u?t=1", oneClickUrl: "https://assettap.com.au/o?t=1" });
+    expect([ok.unsubscribeUrl, ok.unsubscribeOneClickUrl]).toEqual(["https://assettap.com.au/u?t=1", "https://assettap.com.au/o?t=1"]);
   });
   it("nothing but a promotion is ever sent from the promotional address", () => {
     for (const stream of ["staff", "admin"] as const) expect(addressed(base, stream, ALL).from?.email).not.toBe(PROMO.email);
