@@ -17,7 +17,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
     <AccountFrame title="Create manager account">
       {summary && (
         <p className="mb-4 rounded-lg bg-brand-50 p-3 text-center font-medium text-brand-900" role="note">
-          {summary} You choose a plan and pay after confirming your email.
+          {summary} After you confirm your email you go straight to payment. We ask for your organisation details once it is confirmed.
         </p>
       )}
       <p className="mb-4 text-sm text-slate-700">

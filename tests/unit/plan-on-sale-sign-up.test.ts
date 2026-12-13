@@ -12,7 +12,7 @@ const pending: Record<string, unknown>[] = [];
 vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({
     auth: { getUser: async () => ({ data: { user: { id: "u1", user_metadata: { plan_intent: intent } } } }) },
-    rpc: async (fn: string, args: Record<string, unknown>) => { if (fn === "create_organization_with_facility") created.push(args); if (fn === "set_pending_plan") pending.push(args); return { data: null, error: null }; },
+    rpc: async (fn: string, args: Record<string, unknown>) => { if (fn === "set_pending_plan") pending.push(args); return { data: null, error: null }; },
   }),
 }));
 
@@ -31,11 +31,10 @@ vi.mock("@/lib/billing/checkout", () => ({
 }));
 vi.mock("@/lib/billing/plan-change", () => ({ changePlan: vi.fn() }));
 
-import { onboardingAction } from "@/app/onboarding/actions";
+import { startPendingOrganisation } from "@/lib/onboarding";
 import { checkoutAction } from "@/app/manage/billing/actions";
 
 const form = (o: Record<string, string>) => { const f = new FormData(); for (const [k, v] of Object.entries(o)) f.set(k, v); return f; };
-const ONBOARD = { orgName: "Care Co", facilityName: "North Ward" };
 const wanted = (plan: string) => ({ plan, interval: "annual", at: new Date().toISOString() });
 const redirected = async (fn: () => Promise<unknown>) => { try { await fn(); return "no redirect"; } catch (e) { return (e as Error).message.replace("REDIRECT:", ""); } };
 
@@ -44,23 +43,23 @@ beforeEach(() => { created.length = 0; pending.length = 0; catalogue = null; sal
 describe("signing up for a plan that has since been switched off", () => {
   it("starts on a plan that is on sale instead, keeping the billing period the customer chose", async () => {
     intent = wanted("business"); catalogue = { plans: [{ key: "starter" }, { key: "professional" }] };
-    await onboardingAction({}, form(ONBOARD)).catch(() => undefined);
+    await startPendingOrganisation({ rpc: async (fn, args) => { created.push({ fn, ...args }); return { error: null }; } }, intent);
     expect(created).toHaveLength(1);
     expect(created[0]).toMatchObject({ p_plan: "starter", p_interval: "annual" });
   });
   it("falls back to the first plan on sale when Essential is the one switched off", async () => {
     intent = wanted("starter"); catalogue = { plans: [{ key: "professional" }, { key: "business" }] };
-    await onboardingAction({}, form(ONBOARD)).catch(() => undefined);
+    await startPendingOrganisation({ rpc: async (fn, args) => { created.push({ fn, ...args }); return { error: null }; } }, intent);
     expect(created[0]).toMatchObject({ p_plan: "professional" });
   });
   it("keeps the chosen plan when it is on sale", async () => {
     intent = wanted("business"); catalogue = { plans: [{ key: "starter" }, { key: "business" }] };
-    await onboardingAction({}, form(ONBOARD)).catch(() => undefined);
+    await startPendingOrganisation({ rpc: async (fn, args) => { created.push({ fn, ...args }); return { error: null }; } }, intent);
     expect(created[0]).toMatchObject({ p_plan: "business" });
   });
   it("keeps the chosen plan when the list cannot be read (the payment page checks again before any money is taken)", async () => {
     intent = wanted("business"); catalogue = null;
-    await onboardingAction({}, form(ONBOARD)).catch(() => undefined);
+    await startPendingOrganisation({ rpc: async (fn, args) => { created.push({ fn, ...args }); return { error: null }; } }, intent);
     expect(created[0]).toMatchObject({ p_plan: "business" });
   });
 });

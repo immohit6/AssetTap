@@ -6,6 +6,15 @@ One place for "I need something from the other side". Add a line, say who has it
 
 - **Ready for review in PR #35.** The organisation detail page mounts `DeleteCustomer` for the platform owner, calls Claude's eligibility check and binds the deletion action to the validated organisation ID. The Customers page shows the action's result after redirect. Staging verification is pending with a disposable pilot, a customer with a live subscription and a non-owner.
 
+## Backend to Design: pay first, organisation details after (13 Dec 2026, branch `dev/pay-first`)
+
+A new customer now goes sign-up, email confirmation, **straight to payment**; the organisation and facility names are asked for once the payment is confirmed. Plain screens exist; polish them, keep the behaviour.
+
+- `/onboarding` is no longer a form. It creates the pending organisation and redirects to `/account/payment`. It only shows a screen if that fails ("We could not set up your account" plus Try again).
+- **New screen `/account/details`** (`app/account/details/page.tsx`, `components/DetailsForm.tsx`): "Payment received. Thanks" then organisation name, first facility name, time zone, button "Open my dashboard". Keep the field names `orgName`, `facilityName`, `timezone` and the action `detailsAction`. The "overdue after (hours)" field was removed from sign-up; it starts at 12 and is changed in the facility's alert settings.
+- The sign-up page note now says: after you confirm your email you go straight to payment, and organisation details are asked once it is confirmed. Please check the wording and the payment page's intro ("Review your subscription before you pay") still read well for someone who has not named their organisation yet.
+- Not owner: a member of a pending organisation sees "Waiting for the account owner".
+
 ## Backend to Design: plan on/off switch (13 Dec 2026, branch `dev/plan-visibility`)
 
 The owner can switch each public plan (Essential, Standard, Plus) off and on from the pricing page. I built a plain working version: each plan card on `/platform/pricing` has an **"On the website: Shown / Switched off"** row with one button (`setPlanOnSaleAction`). It shows how many customers are on a switched-off plan ("keep it"). Please polish the look only. **Keep:** the hidden fields `plan` and `on` (`"true"`/`"false"`), the single submit, and the wording that customers already on a plan keep it. **New API error code** `plan_unavailable` ("That plan is not available at the moment. Please choose another plan.") can now appear as `?problem=plan_unavailable` on `/account/payment` and `/manage/billing`; it needs no new screen, the existing problem banner shows it. The public website (repository `ASSET-TAP`) is mine to keep in step: its pricing cards now re-flow for one, two or three plans (branch `claude/plan-cards-reflow`, not published).

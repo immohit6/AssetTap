@@ -28,6 +28,7 @@ export const AUDIT_LABEL: Record<string, string> = {
   staff_passkeys_revoked: "Switched off a staff member's passkeys",
   upgrade_requested: "Asked the plan owner to upgrade",
   alert_route_changed: "Changed who gets a kind of alert",
+  organisation_details_confirmed: "Confirmed the organisation details after payment",
   assets_plan_selection: "Chose which equipment stays active on the plan", asset_plan_return: "Recorded a return of equipment outside the plan", staff_designations_imported: "Imported staff designations",
 };
 
