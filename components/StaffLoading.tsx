@@ -6,8 +6,12 @@ export function StaffLoading({ label }: { label: string }) {
     <StaffScreen>
       <div className="mx-auto max-w-md space-y-4 px-4 py-7">
         <LoadingRegion label={label}>
-          <Skeleton className="mb-5 h-16 w-4/5" />
-          <Skeleton className="h-56" />
+          <div className="mb-6 flex items-center gap-4">
+            <Skeleton className="size-16 shrink-0 rounded-[20px]" />
+            <Skeleton className="h-14 flex-1 rounded-2xl" />
+          </div>
+          <Skeleton className="h-64 rounded-[28px]" />
+          <Skeleton className="mt-4 h-16 rounded-2xl" />
         </LoadingRegion>
       </div>
     </StaffScreen>

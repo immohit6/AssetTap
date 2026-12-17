@@ -1,4 +1,5 @@
 import type { ReactNode, Ref } from "react";
+import Link from "next/link";
 import { formatInTimeZone } from "@/lib/time";
 
 /**
@@ -12,7 +13,7 @@ export const staffQuiet = "inline-flex min-h-12 w-full items-center justify-cent
 export const staffInput = "field h-16 rounded-2xl! border-2! bg-brand-paper! px-4! text-xl!";
 
 const ICON = "size-7 shrink-0";
-export function Icon({ name, className = ICON }: { name: "scan" | "tablet" | "check" | "alert" | "info" | "swap" | "flag" | "clock" | "arrow"; className?: string }) {
+export function Icon({ name, className = ICON }: { name: "scan" | "tablet" | "check" | "alert" | "info" | "swap" | "flag" | "clock" | "arrow" | "tasks" | "inspect" | "key"; className?: string }) {
   const p = { className, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, "aria-hidden": true };
   switch (name) {
     case "scan": return <svg {...p}><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2" /><path d="M7 12h10" /></svg>;
@@ -24,14 +25,17 @@ export function Icon({ name, className = ICON }: { name: "scan" | "tablet" | "ch
     case "flag": return <svg {...p}><path d="M5 21V4M5 4h11l-2 4 2 4H5" /></svg>;
     case "clock": return <svg {...p}><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>;
     case "arrow": return <svg {...p} strokeWidth={3}><path d="m9 5 7 7-7 7" /></svg>;
+    case "tasks": return <svg {...p}><path d="m4 6.5 1.8 1.8L9 5M4 12.5l1.8 1.8L9 11M4 18.5l1.8 1.8L9 17" /><path d="M13 7h7M13 13h7M13 19h7" /></svg>;
+    case "inspect": return <svg {...p}><rect x="5" y="4" width="14" height="17" rx="2.5" /><path d="M9 4V3h6v1M9 13l2 2 4-4" /></svg>;
+    case "key": return <svg {...p}><circle cx="8" cy="15" r="4" /><path d="m11 12 8-8M16 7l3 3" /></svg>;
   }
 }
 
-export function StaffHeading({ facility, title, tablet = false }: { facility: string; title: string; tablet?: boolean }) {
+export function StaffHeading({ facility, title, tablet = false, icon }: { facility: string; title: string; tablet?: boolean; icon?: "scan" | "tablet" | "tasks" | "inspect" | "key" }) {
   return (
     <header className="mb-6 flex items-center gap-4 sm:mb-8">
       <span aria-hidden="true" className="grid size-16 shrink-0 place-items-center rounded-[20px] bg-brand-900 text-brand-100 shadow-[0_14px_28px_-16px_rgba(18,43,69,.9)] sm:size-18">
-        <Icon name={tablet ? "tablet" : "scan"} className="size-8" />
+        <Icon name={icon ?? (tablet ? "tablet" : "scan")} className="size-8" />
       </span>
       <div className="min-w-0">
         <p className="wrap-anywhere text-base font-semibold text-brand-muted">{facility}</p>
@@ -132,4 +136,22 @@ export function StaffConfirmation({ action, asset, at, dueAt, timezone, heading,
       </div>
     </section>
   );
+}
+
+/** A full-screen message for a label or tablet that cannot be used (invalid label, tablet not set up). The heading and text are passed in unchanged. */
+export function StaffMessage({ title, children, icon = "alert" }: { title: string; children?: ReactNode; icon?: "alert" | "tablet" | "info" }) {
+  return (
+    <div className="mx-auto max-w-md px-4 py-12">
+      <section className={`${staffPanel} text-center`}>
+        <span aria-hidden="true" className="mx-auto grid size-20 place-items-center rounded-full bg-brand-100 text-brand-900"><Icon name={icon} className="size-10" /></span>
+        <h1 className="text-3xl leading-tight font-extrabold tracking-tight text-brand-900">{title}</h1>
+        {children && <div className="space-y-3 text-lg text-slate-800">{children}</div>}
+      </section>
+    </div>
+  );
+}
+
+/** The quiet "back" link at the foot of a staff page. */
+export function StaffBackLink({ href, children }: { href: string; children: ReactNode }) {
+  return <p className="mt-6 text-center"><Link className="inline-flex min-h-14 items-center justify-center rounded-2xl px-5 text-lg font-semibold text-brand-700 underline underline-offset-4" href={href}>{children}</Link></p>;
 }
