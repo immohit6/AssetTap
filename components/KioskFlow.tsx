@@ -8,6 +8,9 @@ import { SignInEntry, type Who } from "@/components/SignInEntry";
 import { useIdleReset } from "@/components/useIdle";
 import { formatDuration } from "@/lib/time";
 import { firstName } from "@/lib/first-name";
+import { TaskNotice } from "@/components/TaskNotice";
+import { summariseTasks, type TaskCounts } from "@/lib/task-summary";
+import { kioskTasksList } from "@/app/kiosk/tasks/actions";
 import type { StaffActionResult } from "@/lib/staff-api";
 
 type TapAction = "collect" | "return" | "offer_transfer" | "accept_transfer" | "decline_transfer" | "cancel_transfer";
@@ -49,8 +52,17 @@ function EquipmentTile({ name, detail, action, disabled, pending, onClick }: {
   );
 }
 
-export function KioskFlow({ facilityName, timezone, badgeSignin }: { facilityName: string; timezone: string; badgeSignin?: boolean }) {
+export function KioskFlow({ facilityName, timezone, badgeSignin, tasks: initialTasks = null }: { facilityName: string; timezone: string; badgeSignin?: boolean; tasks?: TaskCounts | null }) {
+  const [taskCounts, setTaskCounts] = useState<TaskCounts | null>(initialTasks);
   const [data, setData] = useState<StaffActionResult | null>(null);
+  // The tablet stays on all day, so refresh the count once someone is signed in. Never blocks, never shown as an error.
+  const hasSession = !!data;
+  useEffect(() => {
+    if (!hasSession) return;
+    let live = true;
+    kioskTasksList().then((list) => { if (live) setTaskCounts(summariseTasks(list)); }).catch(() => undefined);
+    return () => { live = false; };
+  }, [hasSession]);
   const [done, setDone] = useState<StaffActionResult | null>(null);
   const [shift, setShift] = useState<{ name: string; double: boolean }>({ name: "", double: false });
   const [busy, setBusy] = useState(false);
@@ -224,6 +236,7 @@ export function KioskFlow({ facilityName, timezone, badgeSignin }: { facilityNam
             <button className="btn btn-secondary min-h-14! rounded-2xl! px-8! text-lg! font-bold!" onClick={clear}>Finish</button>
           </div>
           <GuestNotice returnOnly={data.return_only} expiresAt={data.access_expires_at} timezone={timezone} />
+          <TaskNotice counts={taskCounts} href="/kiosk/tasks" large />
           <StaffError message={error} />
           <p role="status" className="sr-only">{busy ? "Waiting for confirmation…" : ""}</p>
 

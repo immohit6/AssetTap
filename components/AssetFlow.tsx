@@ -4,6 +4,9 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "
 import { Icon, StaffActionTile, StaffConfirmation, StaffError, StaffHeading, StaffNotice, StatusPill, staffPanel, staffPrimary, staffQuiet, staffSecondary } from "@/components/StaffPresentation";
 import { SetupPin } from "@/components/SetupPin";
 import { shouldOfferAnother, TryAnotherPhone } from "@/components/TryAnotherPhone";
+import { TaskNotice } from "@/components/TaskNotice";
+import { summariseTasks, type TaskCounts } from "@/lib/task-summary";
+import { labelTasksList } from "@/app/a/[token]/tasks/actions";
 import { ShiftPicker, shiftChoiceValue } from "@/components/ShiftPicker";
 import { SignInEntry, type Who } from "@/components/SignInEntry";
 import { passkeyPromptMessage, StaffPasskeys } from "@/components/StaffPasskeys";
@@ -31,12 +34,13 @@ const ACTION_NOTE: Partial<Record<StaffAction, string>> = {
   accept_transfer: "This item is now yours. Return it when you are done.",
 };
 
-export function AssetFlow({ token, assetName, facilityName, timezone, badgeSignin, faultCategories = [], passkeysEnabled = false }: {
-  token: string; assetName: string; facilityName: string; timezone: string; badgeSignin?: boolean; faultCategories?: FaultCategory[]; passkeysEnabled?: boolean;
+export function AssetFlow({ token, assetName, facilityName, timezone, badgeSignin, faultCategories = [], passkeysEnabled = false, tasks: initialTasks = null }: {
+  tasks?: TaskCounts | null; token: string; assetName: string; facilityName: string; timezone: string; badgeSignin?: boolean; faultCategories?: FaultCategory[]; passkeysEnabled?: boolean;
 }) {
   const [step, setStep] = useState<Step>("pin");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [taskCounts, setTaskCounts] = useState<TaskCounts | null>(initialTasks);
   const [refused, setRefused] = useState(false); // this item was refused for this person: offer a different one
   const [lookup, setLookup] = useState<StaffActionResult | null>(null);
   const [result, setResult] = useState<StaffActionResult | null>(null);
@@ -205,6 +209,14 @@ export function AssetFlow({ token, assetName, facilityName, timezone, badgeSigni
     } finally { if (s === session.current) setBusy(false); }
   }
 
+  // Refresh the count once someone is signed in (the page may have been open a while). Never blocks, never shown as an error.
+  const signedIn = !!lookup;
+  useEffect(() => {
+    if (!signedIn) return;
+    let live = true;
+    labelTasksList(token).then((list) => { if (live) setTaskCounts(summariseTasks(list)); }).catch(() => undefined);
+    return () => { live = false; };
+  }, [signedIn, token]);
   const state = lookup?.state;
   const canUse = state === "available" || state === "held_by_you";
   const action = state === "held_by_you" ? "return" : "collect";
@@ -253,6 +265,7 @@ export function AssetFlow({ token, assetName, facilityName, timezone, badgeSigni
         <section aria-labelledby="hi" className={staffPanel}>
           <h2 id="hi" ref={heading} tabIndex={-1} className="wrap-anywhere text-2xl font-extrabold outline-none">Hi {firstName(lookup.staff_name)}</h2>
           <GuestNotice returnOnly={lookup.return_only} expiresAt={lookup.access_expires_at} timezone={timezone} />
+          <TaskNotice counts={taskCounts} href={`/a/${token}/tasks`} />
           {canUse && <StatusPill tone={state === "available" ? "good" : "mine"}>{state === "available" ? "Available" : "With you"}</StatusPill>}
           <StaffError message={error} />
           <p role="status" className="sr-only">{busy ? "Waiting for confirmation…" : ""}</p>

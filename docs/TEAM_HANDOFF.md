@@ -547,3 +547,14 @@ Done (first-pass screen, for Codex to restyle):
 - The page cannot open the camera itself. A real in-app scanner needs a new scanning library (iPhone Safari cannot scan QR codes natively); deferred until the owner asks.
 - No backend change. Tests: `tests/unit/try-another-phone.test.tsx` (4, including a wiring check on `AssetFlow`). Not covered by tests: the tap interaction in a real browser.
 - Not done: the shared tablet (`KioskFlow.tsx`) is unchanged; its refusals still show the message only.
+
+## "Tasks due" notice on the staff welcome screens (Claude, 17 Dec 2026)
+
+Owner asked: how do staff know which tasks are due today? Chosen: a one-line notice after sign-in, with overdue called out.
+
+Done (first-pass screen, for Codex to restyle):
+- New `components/TaskNotice.tsx`, shown on the phone welcome screen (`AssetFlow`) and the shared tablet's (`KioskFlow`, large). It reads like "3 tasks to do, 1 overdue" and links to the task list; amber when anything is overdue; hidden when nothing is due. Counts only: no task titles or names reach it.
+- `lib/task-summary.ts` holds the counting and wording. The pages pass the counts from the server render (`tasks={summariseTasks(openTasks)}`); once someone is signed in both screens quietly refresh them (`labelTasksList` / `kioskTasksList`, existing actions) so a tablet left on all day is not stale. A failed refresh keeps the earlier count and shows no error.
+- The existing task list already marks overdue items in red and orders them by due time, so no change there. The old "Tasks to do (N)" link before sign-in is unchanged.
+- No database or backend change. Tests: `tests/unit/task-notice.test.tsx` (6). Not covered: the tap and the background refresh in a real browser.
+- Not done: reminders to managers about tasks left open near their due time (needs email), and a start-of-shift checklist.
