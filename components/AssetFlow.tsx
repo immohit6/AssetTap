@@ -8,6 +8,7 @@ import { SignInEntry, type Who } from "@/components/SignInEntry";
 import { passkeyPromptMessage, StaffPasskeys } from "@/components/StaffPasskeys";
 import { useIdleReset } from "@/components/useIdle";
 import { formatInTimeZone } from "@/lib/time";
+import { firstName } from "@/lib/first-name";
 import type { StaffAction, StaffActionResult } from "@/lib/staff-api";
 import { assetAction, setupPinAction } from "@/app/a/[token]/actions";
 import { passkeySignInOptionsAction, passkeySignInVerifyAction } from "@/app/a/[token]/passkey-actions";
@@ -248,7 +249,7 @@ export function AssetFlow({ token, assetName, facilityName, timezone, badgeSigni
 
       {step === "choose" && lookup && (
         <section aria-labelledby="hi" className={staffPanel}>
-          <h2 id="hi" ref={heading} tabIndex={-1} className="wrap-anywhere text-2xl font-extrabold outline-none">Hi {lookup.staff_name}</h2>
+          <h2 id="hi" ref={heading} tabIndex={-1} className="wrap-anywhere text-2xl font-extrabold outline-none">Hi {firstName(lookup.staff_name)}</h2>
           <GuestNotice returnOnly={lookup.return_only} expiresAt={lookup.access_expires_at} timezone={timezone} />
           {canUse && <StatusPill tone={state === "available" ? "good" : "mine"}>{state === "available" ? "Available" : "With you"}</StatusPill>}
           <StaffError message={error} />
