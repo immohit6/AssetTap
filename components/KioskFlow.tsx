@@ -7,6 +7,7 @@ import { ShiftPicker, shiftChoiceValue } from "@/components/ShiftPicker";
 import { SignInEntry, type Who } from "@/components/SignInEntry";
 import { useIdleReset } from "@/components/useIdle";
 import { formatDuration } from "@/lib/time";
+import { firstName } from "@/lib/first-name";
 import type { StaffActionResult } from "@/lib/staff-api";
 
 type TapAction = "collect" | "return" | "offer_transfer" | "accept_transfer" | "decline_transfer" | "cancel_transfer";
@@ -219,7 +220,7 @@ export function KioskFlow({ facilityName, timezone, badgeSignin }: { facilityNam
       {data && (
         <div className="space-y-7">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 ref={heading} tabIndex={-1} className="min-w-0 wrap-anywhere text-4xl font-extrabold tracking-tight outline-none">Hi {data.staff_name}</h2>
+            <h2 ref={heading} tabIndex={-1} className="min-w-0 wrap-anywhere text-4xl font-extrabold tracking-tight outline-none">Hi {firstName(data.staff_name)}</h2>
             <button className="btn btn-secondary min-h-14! rounded-2xl! px-8! text-lg! font-bold!" onClick={clear}>Finish</button>
           </div>
           <GuestNotice returnOnly={data.return_only} expiresAt={data.access_expires_at} timezone={timezone} />
