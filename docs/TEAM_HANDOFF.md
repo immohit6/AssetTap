@@ -558,3 +558,12 @@ Done (first-pass screen, for Codex to restyle):
 - The existing task list already marks overdue items in red and orders them by due time, so no change there. The old "Tasks to do (N)" link before sign-in is unchanged.
 - No database or backend change. Tests: `tests/unit/task-notice.test.tsx` (6). Not covered: the tap and the background refresh in a real browser.
 - Not done: reminders to managers about tasks left open near their due time (needs email), and a start-of-shift checklist.
+
+## "Set designation" on each Staff list row (Claude, 17 Dec 2026)
+
+Owner asked for a button on each staff row so existing people can be given (or moved to) a designation without going to Dock hardware.
+
+Done (first-pass screen, for Codex to restyle):
+- Each active person's row has a **Set designation** (or **Change designation** when they have one) disclosure with a dropdown of the facility's professional roles and a Save button (`SetDesignationForm` in `components/ManageForms.tsx`). Shown only to managers who hold `manage_allocation`.
+- New `setStaffDesignationAction` in `app/manage/actions.ts` calls the existing `dock_staff_designation_set` (replaces the previous designation, audited, with the reason "Set from the Staff list"). No database change.
+- Tests: `tests/unit/set-designation-action.test.ts` (5). Not covered: the click in a real browser.

@@ -85,6 +85,21 @@ export async function createStaffAction(_prev: FormState, formData: FormData): P
   return { ok: true, message: `${parsed.data.displayName} added.${roleNote} Give them this code so they can choose their own PIN.`, secret: { label: `Setup code for ${parsed.data.displayName} (valid 7 days)`, value: r.code } };
 }
 
+/** Sets or changes a person's professional designation from the Staff list. The database re-checks permission, the role, and that the person is active. */
+export async function setStaffDesignationAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const staff = uuidSchema.safeParse(formData.get("staffId"));
+  const role = uuidSchema.safeParse(formData.get("roleId"));
+  if (!staff.success || !role.success) return { error: "Choose a designation from the list." };
+  const { supabase, can } = await getManagerContext();
+  if (!can("manage_allocation")) return { error: "You don't have access to set a designation." };
+  const { data, error } = await supabase.rpc("dock_staff_designation_set", { p_staff: staff.data, p_role: role.data, p_reason: "Set from the Staff list" });
+  if (error) return { error: friendlyDbError(error.message) };
+  if ((data as { ok?: boolean; message?: string } | null)?.ok === false) return { error: "That could not be saved. Please try again." };
+  revalidatePath("/manage/staff");
+  const changed = (data as { changed?: boolean } | null)?.changed;
+  return { ok: true, message: changed === false ? "They already have that designation." : "Designation saved." };
+}
+
 /** Ends the person's current PIN (if any) and creates a new one-time setup code. Also how a missing Employee ID is added. */
 export async function issueSetupCodeAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const id = uuidSchema.safeParse(formData.get("staffId"));

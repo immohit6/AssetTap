@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { BadgeField } from "@/components/BadgeField";
-import { AddStaffForm, SetupCodeForm } from "@/components/ManageForms";
+import { AddStaffForm, SetDesignationForm, SetupCodeForm } from "@/components/ManageForms";
 import { Flash } from "@/components/Flash";
 import { SubmitButton } from "@/components/SubmitButton";
 import { Badge, type Tone } from "@/components/ui";
@@ -90,6 +90,15 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
                   {showPasskeys && <p className="mt-2 text-sm text-slate-700"><strong>Passkeys</strong> · {passkeyCount === undefined ? "Count unavailable" : `${passkeyCount} active`}</p>}
                 </div>
                 {canManage && <div className="flex flex-wrap items-start gap-2">
+                  {canAllocate && s.active && designations.length > 0 && (() => {
+                    const current = (rolesByStaff.get(s.id) ?? []).find((r) => r.assignment === "primary");
+                    return (
+                      <details className="min-w-0 max-w-full rounded-lg border border-slate-300 px-2">
+                        <summary className="min-h-11 cursor-pointer content-center font-medium">{current ? "Change designation" : "Set designation"}<span className="sr-only"> for {s.display_name}</span></summary>
+                        <SetDesignationForm staffId={s.id} name={s.display_name} designations={designations} currentId={designations.find((d) => d.label === current?.label)?.id} />
+                      </details>
+                    );
+                  })()}
                   {showPasskeys && person?.employee_ref && passkeyCount !== 0 && (
                     <details className="min-w-0 max-w-full rounded-lg border border-slate-300 px-2">
                       <summary className="min-h-11 cursor-pointer content-center font-medium">Switch off passkeys<span className="sr-only"> for {s.display_name}</span></summary>
