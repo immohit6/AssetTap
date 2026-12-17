@@ -3,6 +3,7 @@ import { GuestNotice } from "@/components/GuestNotice";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Icon, StaffActionTile, StaffConfirmation, StaffError, StaffHeading, StaffNotice, StatusPill, staffPanel, staffPrimary, staffQuiet, staffSecondary } from "@/components/StaffPresentation";
 import { SetupPin } from "@/components/SetupPin";
+import { shouldOfferAnother, TryAnotherPhone } from "@/components/TryAnotherPhone";
 import { ShiftPicker, shiftChoiceValue } from "@/components/ShiftPicker";
 import { SignInEntry, type Who } from "@/components/SignInEntry";
 import { passkeyPromptMessage, StaffPasskeys } from "@/components/StaffPasskeys";
@@ -35,6 +36,7 @@ export function AssetFlow({ token, assetName, facilityName, timezone, badgeSigni
   const [step, setStep] = useState<Step>("pin");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [refused, setRefused] = useState(false); // this item was refused for this person: offer a different one
   const [lookup, setLookup] = useState<StaffActionResult | null>(null);
   const [result, setResult] = useState<StaffActionResult | null>(null);
   const [note, setNote] = useState("");
@@ -65,7 +67,7 @@ export function AssetFlow({ token, assetName, facilityName, timezone, badgeSigni
   const reset = useCallback(() => {
     session.current += 1;
     resume.current = null; keys.current.clear(); setSignIn(null);
-    setStep("pin"); setSetupDone(false); setShift({ name: "", double: false }); setLookup(null); setResult(null); setError(null); setNote(""); setCategory(""); setSeverity(""); setToRef(""); setBusy(false);
+    setStep("pin"); setSetupDone(false); setShift({ name: "", double: false }); setLookup(null); setResult(null); setError(null); setRefused(false); setNote(""); setCategory(""); setSeverity(""); setToRef(""); setBusy(false);
     setSessionEnded(false); setOfferPasskey(false); setCheckingPasskey(false); setPasskeyMessage(""); setPasskeyError("");
   }, []);
   const secondsLeft = useIdleReset(60_000, reset, step !== "pin" && signIn?.type !== "passkey", 10_000);
@@ -183,7 +185,7 @@ export function AssetFlow({ token, assetName, facilityName, timezone, badgeSigni
     if (busy || !signIn) return;
     if (signIn.type === "passkey" && Date.parse(signIn.expiresAt) <= Date.now()) { expirePasskey(); return; }
     const s = session.current;
-    setBusy(true); setError(null);
+    setBusy(true); setError(null); setRefused(false);
     // Reused only when the same action is retried, so a double tap or flaky signal never doubles up,
     // while a different action never inherits an earlier key.
     const key = keys.current.get(action) ?? crypto.randomUUID();
@@ -196,7 +198,7 @@ export function AssetFlow({ token, assetName, facilityName, timezone, badgeSigni
       if (r.ok) { setResult(r); setStep("done"); setSignIn(null); }
       else if (r.code === "session_expired") expirePasskey();
       else if (r.code === "rate_limited" || r.code === "invalid_pin" || r.code === "label_invalid") { reset(); setError(r.message ?? "That didn't work."); }
-      else { setError(r.message ?? "That didn't work."); setStep(action === "offer_transfer" ? "handover" : "choose"); }
+      else { setError(r.message ?? "That didn't work."); setRefused(shouldOfferAnother(r.code)); setStep(action === "offer_transfer" ? "handover" : "choose"); }
     } catch {
       if (s === session.current) setError("No connection. Tap the button again to retry. It won't be counted twice.");
     } finally { if (s === session.current) setBusy(false); }
@@ -256,7 +258,8 @@ export function AssetFlow({ token, assetName, facilityName, timezone, badgeSigni
           {state === "available" && !!lookup.shift_options?.length && (
             <ShiftPicker options={lookup.shift_options} timezone={timezone} name={shift.name} double={shift.double} disabled={busy} onChange={(name, double) => setShift({ name, double })} />
           )}
-          {canUse && (
+          {refused && <TryAnotherPhone onSignOut={reset} />}
+          {canUse && !refused && (
             <div className="staff-dock">
               <button type="button" className={`${staffPrimary} justify-between! px-6! text-2xl!`} disabled={busy} onClick={() => run(action)}>
                 <span>{busy ? "Working…" : action === "return" ? "Return" : "Collect"}</span>

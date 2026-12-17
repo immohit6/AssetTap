@@ -537,3 +537,13 @@ Done (backend and a first-pass screen, for Codex to restyle):
 - `app/manage/staff/page.tsx` shows each person's designation (or "None yet") and a yellow notice counting people with none.
 - Tests: `tests/unit/add-staff-designation.test.ts` (6).
 - Not done: the Excel/CSV staff import already has its own Designation column. Moving the allocation controls out of "Dock hardware" into a plain "Phone allocation" section is a separate step.
+
+## "Scan a different phone" after a refused collect (Claude, 17 Dec 2026)
+
+Owner asked: when staff are refused a phone (for example a role-reserved phone), give them a way to try again with a QR code. Owner chose the simple version (no in-app camera scanner).
+
+Done (first-pass screen, for Codex to restyle):
+- New `components/TryAnotherPhone.tsx`, used in `components/AssetFlow.tsx`. After a refusal with code `not_allocated`, `phone_not_set_up`, `reserved`, `busy` or `out_of_service` the Collect button is hidden and a large **Scan a different phone** button opens three plain steps (open camera, point at the label on your phone, tap the link and sign in again), plus **Not you? Sign out** (resets the page for the next person). Sign-in problems and system errors keep the old behaviour.
+- The page cannot open the camera itself. A real in-app scanner needs a new scanning library (iPhone Safari cannot scan QR codes natively); deferred until the owner asks.
+- No backend change. Tests: `tests/unit/try-another-phone.test.tsx` (4, including a wiring check on `AssetFlow`). Not covered by tests: the tap interaction in a real browser.
+- Not done: the shared tablet (`KioskFlow.tsx`) is unchanged; its refusals still show the message only.
