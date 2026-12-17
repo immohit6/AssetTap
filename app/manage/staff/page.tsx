@@ -30,12 +30,21 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
   const canUnlock = can("unlock_pin");
   const showPasskeys = canManage && passkeysOffered();
   // Independent lookups run side by side, not one after the other
-  const [pin, { data }, { data: peopleData }, passkeys] = await Promise.all([
+  const canAllocate = can("manage_allocation");
+  const [pin, { data }, { data: peopleData }, passkeys, rolesRes, staffRolesRes] = await Promise.all([
     getPinStatus(),
     supabase.from("staff").select("id, display_name, active, person_id").eq("facility_id", facility.id).order("active", { ascending: false }).order("display_name"),
     supabase.from("people").select("id, employee_ref, credential_state, setup_expires_at, badge_set_at").range(0, 4999),
     showPasskeys ? loadStaffPasskeys(supabase, facility.id) : [],
+    canAllocate ? supabase.rpc("dock_roles_list", { p_facility: facility.id }) : Promise.resolve({ data: null }),
+    canAllocate ? supabase.rpc("dock_staff_roles", { p_facility: facility.id }) : Promise.resolve({ data: null }),
   ]);
+  // Professional designations (a person's job). Acting responsibilities are shown too, but are set elsewhere.
+  const designations = ((rolesRes.data ?? []) as unknown as { id: string; label: string; group: string; kind: string; active: boolean }[])
+    .filter((r) => r.active && r.kind === "professional").map((r) => ({ id: r.id, label: r.label, group: r.group }));
+  const roleRows = (staffRolesRes.data ?? []) as unknown as { staff_id: string; roles: { label: string; assignment: string; live: boolean }[] }[];
+  const rolesByStaff = new Map(roleRows.map((r) => [r.staff_id, r.roles]));
+  const missingDesignation = canAllocate ? (data ?? []).filter((x) => x.active && !(rolesByStaff.get(x.id) ?? []).some((r) => r.assignment === "primary")).length : 0;
   const staff = data ?? [];
   const people = new Map((peopleData ?? []).map((p) => [p.id as string, p as Person]));
   const passkeyCounts = new Map(passkeys.map((p) => [p.staff_id, p.active_passkeys]));
@@ -58,7 +67,12 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
         </section>
       )}
       {canManage && <p className="mb-3"><Link className="btn btn-secondary" href="/manage/staff/import">Import many from a spreadsheet</Link></p>}
-      {canManage && <AddStaffForm />}
+      {canManage && <AddStaffForm designations={canAllocate && designations.length > 0 ? designations : undefined} />}
+      {canAllocate && missingDesignation > 0 && (
+        <p className="card mt-3 border-amber-300 bg-amber-50 text-amber-900" role="status">
+          {missingDesignation} {missingDesignation === 1 ? "person has" : "people have"} no designation yet. Phones set aside by job role can&apos;t be collected by them until you set one under <Link className="underline" href="/manage/equipment/hardware">Dock hardware and who is what</Link>.
+        </p>
+      )}
       <h2 className="mb-3 mt-8 text-xl font-semibold">Everyone ({staff.length})</h2>
       {showPasskeys && <p className="mb-3 max-w-3xl text-sm text-slate-700">Use this for a lost phone or someone who has left. They can still sign in with their Employee ID and PIN.</p>}
       {staff.length === 0 ? <p className="card text-slate-700">No staff yet. Add the first person above.</p> : (
@@ -71,6 +85,7 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
               <li key={s.id} className="card flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0">
                   <p className="wrap-anywhere text-lg font-semibold">{s.display_name}{person?.employee_ref && <span className="ml-2 font-mono text-sm font-normal text-slate-600">ID {person.employee_ref}</span>}</p>
+                  {canAllocate && s.active && (() => { const primary = (rolesByStaff.get(s.id) ?? []).find((r) => r.assignment === "primary"); return <p className="mt-1 text-sm text-slate-700"><strong>Designation</strong> · {primary ? primary.label : "None yet"}</p>; })()}
                   {s.active ? <p className="mt-1 flex flex-wrap gap-2"><Badge tone={st.tone}>{st.label}</Badge>{person?.badge_set_at && <Badge tone="info">Has a badge</Badge>}</p> : <p className="text-slate-600">Deactivated: can&apos;t sign in</p>}
                   {showPasskeys && <p className="mt-2 text-sm text-slate-700"><strong>Passkeys</strong> · {passkeyCount === undefined ? "Count unavailable" : `${passkeyCount} active`}</p>}
                 </div>

@@ -67,11 +67,22 @@ export async function manageAssetAction(formData: FormData) {
 export async function createStaffAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const parsed = staffSchema.safeParse({ displayName: formData.get("displayName"), employeeRef: formData.get("employeeRef") });
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Enter a name and an Employee ID." };
-  const { supabase, facility, orgId } = await getManagerContext();
+  const { supabase, facility, orgId, can } = await getManagerContext();
+  // Optional designation. Only managers allowed to allocate equipment may set one; the database re-checks this.
+  const rawRole = String(formData.get("roleId") ?? "");
+  const role = rawRole ? uuidSchema.safeParse(rawRole) : null;
+  if (rawRole && !role?.success) return { error: "Choose a designation from the list." };
+  if (role?.success && !can("manage_allocation")) return { error: "You don't have access to set a designation." };
   const r = await createStaffWithSetupCode(supabase, orgId, facility.id, parsed.data.displayName, parsed.data.employeeRef);
   if (!r.ok) return { error: /duplicate key|unique/i.test(r.error) ? "That Employee ID is already used in your organisation." : friendlyDbError(r.error) };
+  let roleNote = "";
+  if (role?.success && r.staffId) {
+    const { data, error } = await supabase.rpc("dock_staff_designation_set", { p_staff: r.staffId, p_role: role.data, p_reason: "Set when the staff member was added" });
+    const failed = error || (data as { ok?: boolean } | null)?.ok === false;
+    roleNote = failed ? " Their designation could not be saved: set it under Equipment, Dock hardware and who is what." : " Designation saved.";
+  }
   revalidatePath("/manage/staff");
-  return { ok: true, message: `${parsed.data.displayName} added. Give them this code so they can choose their own PIN.`, secret: { label: `Setup code for ${parsed.data.displayName} (valid 7 days)`, value: r.code } };
+  return { ok: true, message: `${parsed.data.displayName} added.${roleNote} Give them this code so they can choose their own PIN.`, secret: { label: `Setup code for ${parsed.data.displayName} (valid 7 days)`, value: r.code } };
 }
 
 /** Ends the person's current PIN (if any) and creates a new one-time setup code. Also how a missing Employee ID is added. */

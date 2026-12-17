@@ -526,3 +526,14 @@ Staff actions now return `{ ok: false, code: "subscription_ended", message }` wh
 - Needs `ENQUIRY_ALLOWED_ORIGINS` (comma separated exact https origins, for example the marketing site address) on the app project. Empty = closed.
 - **Codex (owner console):** an "Enquiries" page under `/platform` using `platform_list_website_enquiries(p_limit)` and `platform_set_website_enquiry_status(p_id, p_status)` (`new|read|replied|spam`). Platform owner and service administrator only. No e-mail goes out until the e-mail provider is chosen.
 
+
+## Staff designation on the Add staff form (Claude, 17 Dec 2026)
+
+Owner asked: the Add staff screen must ask for the person's designation, because that decides which phones they may collect (role-based phone allocation, D-048).
+
+Done (backend and a first-pass screen, for Codex to restyle):
+- `components/ManageForms.tsx` `AddStaffForm` takes an optional `designations` list and shows an optional **Designation** dropdown ("Choose later" by default). It is only shown to managers who hold `manage_allocation` (the same people who can set designations on the Dock hardware screen), and only when the facility has designations to choose from.
+- `createStaffAction` saves the choice with the existing `dock_staff_designation_set` function straight after the person is created. No database change. If saving fails the person is still added and the manager is told where to set it.
+- `app/manage/staff/page.tsx` shows each person's designation (or "None yet") and a yellow notice counting people with none.
+- Tests: `tests/unit/add-staff-designation.test.ts` (6).
+- Not done: the Excel/CSV staff import already has its own Designation column. Moving the allocation controls out of "Dock hardware" into a plain "Phone allocation" section is a separate step.

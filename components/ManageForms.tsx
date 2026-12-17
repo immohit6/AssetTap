@@ -69,16 +69,31 @@ export function EditAssetForm({ id, name, category }: { id: string; name: string
   );
 }
 
-export function AddStaffForm() {
+export interface DesignationOption { id: string; label: string; group: string }
+
+/** `designations` is only passed to managers who may set them (allocation permission); without it the field is left out. */
+export function AddStaffForm({ designations }: { designations?: DesignationOption[] }) {
   const [state, action] = useActionState<FormState, FormData>(createStaffAction as Action, EMPTY);
   const ref = useRef<HTMLFormElement>(null);
   useEffect(() => { if (state.ok) ref.current?.reset(); }, [state]);
   return (
-    <form ref={ref} action={action} className="card grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+    <form ref={ref} action={action} className={`card grid gap-3 sm:items-end ${designations ? "sm:grid-cols-[1fr_1fr_1fr_auto]" : "sm:grid-cols-[1fr_1fr_auto]"}`}>
       <div><label className="label" htmlFor="s-name">Staff member&apos;s name</label><input id="s-name" name="displayName" required maxLength={80} className="field" placeholder="e.g. Alex Demo" /></div>
       <div><label className="label" htmlFor="s-ref">Employee ID</label><input id="s-ref" name="employeeRef" required maxLength={40} className="field" autoComplete="off" autoCapitalize="none" spellCheck={false} placeholder="e.g. 10442 or A-1001" /></div>
+      {designations && (
+        <div>
+          <label className="label" htmlFor="s-role">Designation</label>
+          <select id="s-role" name="roleId" className="field" defaultValue="">
+            <option value="">Choose later</option>
+            {[...new Set(designations.map((d) => d.group))].map((g) => (
+              <optgroup key={g} label={g}>{designations.filter((d) => d.group === g).map((d) => <option key={d.id} value={d.id}>{d.label}</option>)}</optgroup>
+            ))}
+          </select>
+          <p className="mt-1 text-sm text-slate-600">Decides which phones they can collect.</p>
+        </div>
+      )}
       <SubmitButton pendingText="Adding…">Add and create setup code</SubmitButton>
-      <div className="sm:col-span-3"><Feedback state={state} /></div>
+      <div className={designations ? "sm:col-span-4" : "sm:col-span-3"}><Feedback state={state} /></div>
     </form>
   );
 }
