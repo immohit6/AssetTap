@@ -89,11 +89,11 @@ export function AddStaffForm({ designations }: { designations?: DesignationOptio
               <optgroup key={g} label={g}>{designations.filter((d) => d.group === g).map((d) => <option key={d.id} value={d.id}>{d.label}</option>)}</optgroup>
             ))}
           </select>
-          <p className="mt-1 text-sm text-slate-600">Decides which phones they can collect.</p>
         </div>
       )}
       <SubmitButton pendingText="Adding…">Add and create setup code</SubmitButton>
-      <div className={designations ? "sm:col-span-4" : "sm:col-span-3"}><Feedback state={state} /></div>
+      {designations && <p className="text-sm text-slate-600 sm:col-span-4 sm:-mt-1">The designation decides which phones they can collect. You can also choose it later.</p>}
+      {(state.ok || state.error) && <div className={designations ? "sm:col-span-4" : "sm:col-span-3"}><Feedback state={state} /></div>}
     </form>
   );
 }
