@@ -14,7 +14,8 @@ await p.goto(B + "/login"); await p.getByLabel(/email/i).fill(email); await p.ge
 await p.waitForLoadState("networkidle"); await p.goto(B + "/manage"); await p.waitForLoadState("networkidle");
 if (/\/mfa/.test(p.url())) { await p.getByRole("button", { name: "Set up later" }).click(); await p.waitForURL(/\/manage/, { timeout: 30000 }); }
 const locked = process.env.LOCKED ?? "quarantine,operations";
+const textHas = process.env.TEXT_HAS ? new RegExp(process.env.TEXT_HAS) : null;
 const expect = { quarantine: ["/manage/quarantine", /not part of your plan/i], operations: ["/manage/reports/operations", /not part of your plan/i], all: ["/manage/reports/all-facilities", /not part of your plan/i] };
-for (const k of locked.split(",")) await step(`locked: ${k} shows the upgrade notice`, async () => { await open(expect[k][0]); const t = await text(); if (!expect[k][1].test(t)) throw new Error(t.slice(0, 200)); await axe(); });
-for (const k of (process.env.OPEN ?? "tasks").split(",")) await step(`open: ${k} still works`, async () => { await open("/manage/" + k); const t = await text(); if (/not part of your plan/i.test(t)) throw new Error("wrongly locked"); await axe(); });
+for (const k of locked.split(",").filter(Boolean)) await step(`locked: ${k} shows the upgrade notice`, async () => { await open(expect[k][0]); const t = await text(); if (!expect[k][1].test(t)) throw new Error(t.slice(0, 200)); await axe(); });
+for (const k of (process.env.OPEN ?? "tasks").split(",")) await step(`open: ${k} still works`, async () => { await open("/manage/" + k); const t = await text(); if (/not part of your plan/i.test(t)) throw new Error("wrongly locked"); if (textHas && !textHas.test(t)) throw new Error("missing text: " + t.slice(0, 200)); await axe(); });
 console.log(failed ? `${failed} FAILED` : "ALL PASSED"); await b.close(); process.exit(failed ? 1 : 0);

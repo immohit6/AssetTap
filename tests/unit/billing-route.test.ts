@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const env = { STRIPE_WEBHOOK_SECRET: "whsec_test_0123456789abcdef" as string | undefined, STRIPE_ALLOW_LIVE: false };
+const env = { STRIPE_WEBHOOK_SECRET: "whsec_test_0123456789abcdef" as string | undefined, STRIPE_ALLOW_LIVE: false, STRIPE_SECRET_KEY: "sk_test_x" as string | undefined };
 const rpc = vi.fn();
 vi.mock("@/lib/env", () => ({ serverEnv: () => env }));
 vi.mock("@/lib/supabase/admin", () => ({ adminClient: () => ({ rpc }) }));
@@ -63,18 +63,81 @@ describe("stripe webhook route", () => {
       dbBehaviour("applied");
       expect((await call(make(priced("price_portal_business")))).status).toBe(200);
       expect(rpc).toHaveBeenCalledWith("apply_billing_event", expect.objectContaining({ p_plan: "business" }));   // metadata said starter
-      expect(rpc).toHaveBeenCalledWith("stamp_plan_version", { p_org: ORG, p_price_id: "price_portal_business" });
+      // the version is stamped inside the same database transaction as the plan (audit finding 9), not by a second call that could be lost
+      expect(rpc).toHaveBeenCalledWith("apply_billing_event", expect.objectContaining({ p_price_id: "price_portal_business" }));
+      expect(rpc.mock.calls.map((c) => c[0])).not.toContain("stamp_plan_version");
     });
     it("does not stamp a version for a duplicate or ignored event", async () => {
       dbBehaviour("duplicate");
       await call(make(priced("price_portal_business")));
       expect(rpc.mock.calls.map((c) => c[0])).not.toContain("stamp_plan_version");
     });
-    it("does not stamp a version for a price that is not one of ours", async () => {
-      rpc.mockImplementation(async (fn: string) => (fn === "apply_billing_event" ? { data: "applied", error: null } : { data: null, error: null }));
-      expect((await call(make(priced("price_something_else")))).status).toBe(200);
-      expect(rpc).toHaveBeenCalledWith("apply_billing_event", expect.objectContaining({ p_plan: "starter" }));   // falls back to the metadata we set
-      expect(rpc.mock.calls.map((c) => c[0])).not.toContain("stamp_plan_version");
+    it("a subscription on a price AssetTap does not know never grants or changes a plan, even if its metadata claims one (audit finding 10)", async () => {
+      rpc.mockImplementation(async () => ({ data: null, error: null }));
+      const res = await call(make(priced("price_something_else", "business")));
+      expect(res.status).toBe(200);
+      expect(await res.json()).toMatchObject({ ignored: true, reason: "unknown_price" });
+      expect(rpc.mock.calls.map((c) => c[0])).not.toContain("apply_billing_event");
+      expect(rpc).toHaveBeenCalledWith("record_billing_notice", expect.objectContaining({ p_type: "unknown_price:customer.subscription.updated" }));
+    });
+    it("a failed price lookup makes Stripe retry and records nothing, instead of being treated as an unknown price (audit finding 10)", async () => {
+      rpc.mockImplementation(async (fn: string) => (fn === "plan_for_stripe_price" ? { data: null, error: { message: "database unavailable" } } : { data: null, error: null }));
+      expect((await call(make(priced("price_portal_business")))).status).toBe(500);
+      expect(rpc.mock.calls.map((c) => c[0])).toEqual(["plan_for_stripe_price"]);
+    });
+  });
+  describe("a second subscription for the same customer (audit finding 5)", () => {
+    const priced = (id = "evt_dup") => event({ id, data: { object: { id: "sub_extra", customer: "cus_1", status: "active", metadata: { org_id: ORG, plan_key: "business" }, items: { data: [{ price: { id: "price_portal_business" }, plan: { interval: "month" } }] } } } });
+    let stripe: { method: string; url: string }[] = [];
+    let stripeSub: Record<string, unknown> | null = { id: "sub_extra", status: "active", metadata: { org_id: ORG } };
+    let deleteFails = false;
+    beforeEach(() => {
+      stripe = []; stripeSub = { id: "sub_extra", status: "active", metadata: { org_id: ORG } }; deleteFails = false;
+      vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+        const method = init?.method ?? "GET"; stripe.push({ method, url });
+        if (method === "DELETE" && deleteFails) return new Response("{}", { status: 500 });
+        if (!stripeSub) return new Response("{}", { status: 404 });
+        return new Response(JSON.stringify(stripeSub), { status: 200 });
+      }));
+    });
+    const db = (applied: string, stored: string | null = null) => rpc.mockImplementation(async (fn: string) => {
+      if (fn === "plan_for_stripe_price") return { data: { plan_key: "business", version: 2 }, error: null };
+      if (fn === "apply_billing_event") return { data: applied, error: null };
+      if (fn === "billing_event_outcome") return { data: stored, error: null };
+      if (fn === "billing_current_subscription") return { data: "sub_current", error: null };
+      return { data: true, error: null };
+    });
+    it("cancels the extra subscription and keeps the current one", async () => {
+      db("duplicate_subscription");
+      expect((await call(make(priced()))).status).toBe(200);
+      expect(stripe.filter((c) => c.method === "DELETE").map((c) => c.url)).toEqual(["https://api.stripe.com/v1/subscriptions/sub_extra"]);
+    });
+    it("a replay of that event finishes the cancellation if the first attempt failed", async () => {
+      db("duplicate_subscription"); deleteFails = true;
+      expect((await call(make(priced()))).status).toBe(500);   // Stripe will send it again
+      deleteFails = false; stripe = [];
+      db("duplicate", "duplicate_subscription");
+      expect((await call(make(priced()))).status).toBe(200);
+      expect(stripe.some((c) => c.method === "DELETE")).toBe(true);
+    });
+    it("a replay of an ordinary duplicate cancels nothing", async () => {
+      db("duplicate", "applied");
+      expect((await call(make(priced()))).status).toBe(200);
+      expect(stripe).toHaveLength(0);
+    });
+    it("is safe to repeat when the extra subscription is already gone", async () => {
+      db("duplicate_subscription"); stripeSub = null;
+      expect((await call(make(priced()))).status).toBe(200);
+      expect(stripe.some((c) => c.method === "DELETE")).toBe(false);
+    });
+    it("never cancels a subscription that belongs to another organisation, and never the current one", async () => {
+      db("duplicate_subscription"); stripeSub = { id: "sub_extra", status: "active", metadata: { org_id: "99999999-2222-4333-8444-555555555555" } };
+      expect((await call(make(priced()))).status).toBe(500);
+      expect(stripe.some((c) => c.method === "DELETE")).toBe(false);
+      rpc.mockImplementation(async (fn: string) => (fn === "plan_for_stripe_price" ? { data: { plan_key: "business", version: 2 }, error: null } : fn === "apply_billing_event" ? { data: "duplicate_subscription", error: null } : fn === "billing_current_subscription" ? { data: "sub_extra", error: null } : { data: true, error: null }));
+      stripeSub = { id: "sub_extra", status: "active", metadata: { org_id: ORG } }; stripe = [];
+      expect((await call(make(priced("evt_dup2")))).status).toBe(500);
+      expect(stripe.some((c) => c.method === "DELETE")).toBe(false);
     });
   });
   describe("money events for the revenue view", () => {

@@ -12,7 +12,14 @@ const schema = z.object({
   STRIPE_WEBHOOK_SECRET: z.string().min(16).optional(),
   /** Stripe secret key. TEST keys only (sk_test_...): a live key is refused until the owner approves live payments. */
   STRIPE_SECRET_KEY: z.string().min(16).optional(),
-  /** Stripe price ids, one per plan and interval (test mode). Never taken from the browser. */
+  /** Stripe price ids, one per plan and interval (test mode), named after the plans customers see. Never taken from the browser. */
+  STRIPE_PRICE_ESSENTIAL_MONTHLY: z.string().min(3).optional(),
+  STRIPE_PRICE_ESSENTIAL_ANNUAL: z.string().min(3).optional(),
+  STRIPE_PRICE_STANDARD_MONTHLY: z.string().min(3).optional(),
+  STRIPE_PRICE_STANDARD_ANNUAL: z.string().min(3).optional(),
+  STRIPE_PRICE_PLUS_MONTHLY: z.string().min(3).optional(),
+  STRIPE_PRICE_PLUS_ANNUAL: z.string().min(3).optional(),
+  /** The earlier names (internal plan keys). Still accepted; the names above win when both are set. */
   STRIPE_PRICE_STARTER_MONTHLY: z.string().min(3).optional(),
   STRIPE_PRICE_STARTER_ANNUAL: z.string().min(3).optional(),
   STRIPE_PRICE_PROFESSIONAL_MONTHLY: z.string().min(3).optional(),
@@ -26,6 +33,12 @@ const schema = z.object({
   /** Set to "1" only when live Stripe has been approved by the owner. Until then live events are refused. */
   STRIPE_ALLOW_LIVE: z.string().optional().transform((v) => v === "1"),
   APP_URL: z.string().url().transform((u) => u.replace(/\/+$/, "")),
+  /** Set to "1" to let staff add and use passkeys on their own phones. Off by default: nothing ships to production without the owner's approval. */
+  STAFF_PASSKEYS_ENABLED: z.string().optional().transform((v) => v === "1"),
+  /** Passkey relying-party id: the site's host name (no scheme or port). Defaults to the host of APP_URL. A passkey only works on this host and its subdomains. */
+  WEBAUTHN_RP_ID: z.string().min(1).max(253).optional(),
+  /** Comma-separated exact origins (https://host) a passkey may be used from. Defaults to the origin of APP_URL. */
+  WEBAUTHN_ORIGINS: z.string().min(1).max(1000).optional(),
 });
 
 export type ServerEnv = z.infer<typeof schema>;

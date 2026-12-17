@@ -58,6 +58,13 @@ export const onboardingSchema = z.object({
   overdueHours: z.coerce.number().int().min(1).max(720).default(12),
 });
 
+/** The one short page a customer completes after their first payment is confirmed. */
+export const detailsSchema = z.object({
+  orgName: text(120),
+  facilityName: text(120),
+  timezone: timezoneSchema,
+});
+
 export const assetSchema = z.object({
   name: text(120),
   category: z.string().trim().max(60).default(""),

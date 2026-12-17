@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { BrandWordmark } from "@/components/BrandWordmark";
 import { Alert, Badge, Button, Card, EmptyState, Field, LinkButton, PageHeader, Skeleton, type Tone } from "@/components/ui";
 import { StatusBadge } from "@/components/StatusBadge";
+import { ManageNav } from "@/components/ManageNav";
+import { buildNav } from "@/lib/manage-nav";
 
 export const metadata: Metadata = { title: "Design system", robots: { index: false, follow: false } };
 
@@ -14,8 +16,8 @@ const SWATCHES = [
 export default function DesignSystem() {
   return (
     <main id="main" className="mx-auto max-w-4xl space-y-8 px-4 py-8">
-      <p><Link href="/" className="font-bold text-brand-700">AssetTap</Link></p>
-      <PageHeader title="Design system" intro="Every building block used in the AssetTap app, in every state. If a screen needs something that is not here, add it here first." />
+      <BrandWordmark href="/" />
+      <PageHeader title="Design system" intro="Every building block used in the Asset Tap app, in every state. If a screen needs something that is not here, add it here first." />
 
       <Card title="Colour">
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -71,6 +73,13 @@ export default function DesignSystem() {
           <EmptyState title="No equipment yet" action={<Button>Add the first item</Button>}>Add a phone, radio or set of keys, then print its QR label.</EmptyState>
           <Skeleton className="h-8 w-48" />
           <Skeleton className="h-16" />
+        </div>
+      </Card>
+
+      <Card title="Manager menu">
+        <p className="mb-3 text-sm text-slate-700">Seven groups. A side column from 1024 px wide; a Menu button below that. Items a person has no permission for are not shown.</p>
+        <div data-testid="nav-sample" className="rounded-lg border border-slate-200 bg-slate-50 p-3">
+          <ManageNav sample groups={buildNav({ can: () => true, facilityCount: 2 })}><p className="text-sm text-slate-700">Page content appears here.</p></ManageNav>
         </div>
       </Card>
 

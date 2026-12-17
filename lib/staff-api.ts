@@ -3,7 +3,7 @@ import { headers } from "next/headers";
 import { adminClient } from "@/lib/supabase/admin";
 import type { DockHolding, DockReminder, DockReservation } from "@/lib/dock";
 import { serverEnv } from "@/lib/env";
-import { hashBadge, hashSetupCode, hashSignIn } from "@/lib/pin";
+import { hashBadge, hashSetupCode, hashSignIn, hashStaffRef } from "@/lib/pin";
 import { pinProblem } from "@/lib/pin-rules";
 import { clientIpFromHeaders } from "@/lib/ip";
 import { logServerError } from "@/lib/log";
@@ -23,6 +23,8 @@ export interface StaffActionResult {
   timezone?: string;
   facility_name?: string;
   staff_name?: string;
+  /** Successful lookups only: an opaque, stable reference to this person (same for PIN and passkey sign-in). A label for restoring a draft; it grants nothing. */
+  staff_ref?: string;
   /** Guests only: true once their access has ended, so they can only return what they hold. */
   return_only?: boolean;
   /** Guests only: when their current access ends (or ended). */
@@ -138,6 +140,7 @@ export async function performAssetAction(input: {
       return GENERIC;
     }
     const r = data as StaffActionResult;
+    if (input.action === "lookup" && r.ok) r.staff_ref = hashStaffRef(serverEnv().PIN_PEPPER, input.orgId, employeeRef);
     // Same words whether the badge was unknown or the PIN was wrong, so nobody can use the message to test badges.
     return input.badge && r.code === "invalid_pin" ? { ...r, message: BADGE_FAILED } : r;
   } catch (e) {

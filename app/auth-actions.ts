@@ -8,8 +8,11 @@ import type { FormState } from "@/lib/form-state";
 import { forgotPasswordSchema, loginSchema, newPasswordSchema, signUpSchema } from "@/lib/validators";
 import { makeIntent, parseIntentParams } from "@/lib/billing/plans";
 import { requestIp, withinLimits } from "@/lib/throttle";
+import { recordLegalAcceptance } from "@/lib/legal";
+import { checkLegalAgreement } from "@/lib/consent";
 
 const TOO_MANY = "Too many attempts. Please wait a few minutes and try again.";
+const isSendRateLimit = (e: { code?: string; status?: number; message?: string }) => e.code === "over_email_send_rate_limit" || e.status === 429 || /rate limit|too soon|security purposes/i.test(e.message ?? "");
 
 export async function loginAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const parsed = loginSchema.safeParse(Object.fromEntries(formData));
@@ -61,9 +64,20 @@ export async function signUpAction(_prev: FormState, formData: FormData): Promis
   }
   if (existing === "unconfirmed") {
     const { error } = await supabase.auth.resend({ type: "signup", email, options: { emailRedirectTo: `${base}/auth/confirm?next=/onboarding` } });
-    if (error) logServerError("signup_resend_failed", { code: error.code, message: error.message });
+    if (error) {
+      logServerError("signup_resend_failed", { code: error.code, message: error.message });
+      // Never say a link was sent when it was not. A "too soon" answer means one went out a moment ago.
+      return isSendRateLimit(error)
+        ? { message: "We sent a confirmation link a moment ago. Please check your email (and your junk folder), or wait a minute and try again." }
+        : { error: "We couldn't send the confirmation email just now. Please try again in a few minutes." };
+    }
     return { message: "This email address is registered but not yet confirmed. We've sent a new confirmation link. Open it, then log in to carry on where you left off." };
   }
+  // The agreement box must be ticked for the Terms and Privacy versions in force now. Checked here, not just in the browser.
+  const agreement = await checkLegalAgreement(formData);
+  if (agreement === "missing") return { error: "Please tick the box to agree to the Terms of Service and Privacy Policy." };
+  if (agreement === "changed") return { error: "Our Terms were just updated. Please read them again, then tick the box." };
+  if (agreement === "unreadable") return { error: "We couldn't check the Terms just now. Please try again in a few minutes." };
   // The website's plan choice is only a hint, kept with the new account through e-mail verification. Anything off the allow-list is dropped.
   const choice = parseIntentParams(formData.get("plan"), formData.get("interval"));
   const { data, error } = await supabase.auth.signUp({
@@ -77,6 +91,8 @@ export async function signUpAction(_prev: FormState, formData: FormData): Promis
     logServerError("signup_failed", { code: error.code, message: error.message });
     return { error: /password/i.test(error.message) ? "Choose a stronger password (at least 10 characters, not a common one)." : "We couldn't create that account. Please try again." };
   }
+  // The sign-up box records which versions were in force. Checkout asks again if this could not be recorded, so a failure here never blocks sign-up.
+  if (agreement === "agreed" && data.user?.id) await recordLegalAcceptance(data.user.id, "signup");
   if (data.session) redirect("/onboarding");
   return { message: "Check your email for a confirmation link, then log in to choose your plan and pay." };
 }
@@ -93,7 +109,11 @@ export async function forgotPasswordAction(_prev: FormState, formData: FormData)
   ]))) return done;
   const supabase = await createClient();
   const { error } = await supabase.auth.resetPasswordForEmail(parsed.data.email, { redirectTo: `${serverEnv().APP_URL}/auth/confirm?next=/reset-password` });
-  if (error) logServerError("password_reset_request_failed", { code: error.code, message: error.message });
+  if (error) {
+    logServerError("password_reset_request_failed", { code: error.code, message: error.message });
+    // A "too soon" answer only exists for real accounts, so it gets the same reply as success (nothing about the account is revealed); any other failure is not hidden.
+    if (!isSendRateLimit(error)) return { error: "We couldn't send the email just now. Please try again in a few minutes." };
+  }
   return done;
 }
 

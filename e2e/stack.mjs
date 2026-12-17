@@ -159,14 +159,16 @@ const server = http.createServer(async (req, res) => {
       const { off } = JSON.parse((await readBody(req)) || "{}");
       if (off) {
         await pool.query(`delete from public.shifts where facility_id = $1`, [facilityId]);
-        await pool.query(`update public.facilities set due_rule = 'hours' where id = $1`, [facilityId]);
+        await pool.query(`update public.facilities set due_rule = 'hours', double_shift_pairs = default where id = $1`, [facilityId]);
         return send(res, 200, { ok: true });
       }
       const local = (min) => new Intl.DateTimeFormat("en-GB", { timeZone: "Australia/Melbourne", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(Date.now() + min * 60000));
       await pool.query(`delete from public.shifts where facility_id = $1`, [facilityId]);
       await pool.query(`insert into public.shifts (org_id, facility_id, name, starts_at, ends_at) values ($1, $2, 'Outgoing', $3, $4), ($1, $2, 'Incoming', $5, $6)`,
         [orgId, facilityId, local(-120), local(30), local(-5), local(480)]);
-      await pool.query(`update public.facilities set due_rule = 'end_of_shift' where id = $1`, [facilityId]);
+      // The test's custom shift names replace the usual schedule and need their own approved pair.
+      await pool.query(`update public.facilities set due_rule = 'end_of_shift', double_shift_pairs = $2::jsonb where id = $1`,
+        [facilityId, JSON.stringify([["Outgoing", "Incoming"]])]);
       return send(res, 200, { ok: true, outgoingEnds: local(30), incomingEnds: local(480) });
     }
     if (req.method === "POST" && url.pathname === "/__badge") {

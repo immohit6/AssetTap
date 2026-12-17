@@ -51,13 +51,15 @@ const dbHas = (byPlan: Record<string, object | null>) => rpc.mockImplementation(
   fn === "stripe_price_ids" ? { data: byPlan[args.p_plan as string] ?? null, error: null } : { data: null, error: null });
 
 describe("where prices come from", () => {
-  it("uses the prices created in the portal first, then the settings, never the browser", async () => {
+  it("uses the prices created in the portal first; the settings only for the original version, never the browser", async () => {
     env.STRIPE_PRICE_STARTER_MONTHLY = "price_env_m";
     env.STRIPE_PRICE_STARTER_ANNUAL = "price_env_a";
-    dbHas({ starter: published({ annual: null }) });
+    dbHas({ starter: published({ annual: null }), professional: published({ version: 1, annual: null, monthly: null }) });
     expect(await resolvePriceId("starter", "monthly")).toBe("price_m");      // portal price wins over the old setting
-    expect(await resolvePriceId("starter", "annual")).toBe("price_env_a");   // nothing in the database for this slot: settings
-    expect(await resolvePriceId("professional", "monthly")).toBeNull();      // neither: not available
+    expect(await resolvePriceId("starter", "annual")).toBeNull();            // a later version with no price of its own never uses an older price (audit finding 4)
+    env.STRIPE_PRICE_PROFESSIONAL_ANNUAL = "price_env_pa";
+    expect(await resolvePriceId("professional", "annual")).toBe("price_env_pa");   // the original version (1) uses the settings
+    expect(await resolvePriceId("business", "monthly")).toBeNull();          // no published version and no setting: not available
   });
   it("asks the database for the mode of the configured key", async () => {
     dbHas({});
@@ -68,18 +70,18 @@ describe("where prices come from", () => {
     await resolvePriceId("starter", "monthly");
     expect(rpc).toHaveBeenCalledWith("stripe_price_ids", { p_plan: "starter", p_livemode: true });
   });
-  it("falls back to settings, not to a guess, when the database cannot be reached", async () => {
+  it("offers no price at all when the database cannot be reached: never an old one (audit finding 4)", async () => {
     env.STRIPE_PRICE_BUSINESS_MONTHLY = "price_env_b";
     rpc.mockRejectedValue(new Error("down"));
-    expect(await resolvePriceId("business", "monthly")).toBe("price_env_b");
+    expect(await resolvePriceId("business", "monthly")).toBeNull();
     expect(await resolvePriceId("starter", "monthly")).toBeNull();
   });
-  it("charges the setup fee of the published version, and never an old shared fee when this version's fee price is missing", async () => {
+  it("charges the setup fee of the published version, and never an old shared fee over it (audit finding 3)", async () => {
     env.STRIPE_PRICE_SETUP_FEE = "price_env_setup";
     dbHas({ starter: published(), professional: published({ setup: null }), business: published({ setup_fee_cents: 0, setup: null }) });
     expect(await resolveSetupPriceId("starter")).toBe("price_s");
-    expect(await resolveSetupPriceId("professional")).toBeNull();            // fee exists but its price does not: charge nothing, do not guess
-    expect(await resolveSetupPriceId("business")).toBe("price_env_setup");   // an original version with no fee of its own: the old shared setting
+    await expect(resolveSetupPriceId("professional")).rejects.toThrow(/setup fee/i);   // a fee is published but its price is missing: checkout must refuse, not drop it
+    expect(await resolveSetupPriceId("business")).toBeNull();                          // a published zero fee charges nothing, whatever the old setting says
   });
   it("online purchase is on once every plan has both prices, from the portal or settings, and off if any is missing", async () => {
     dbHas({ starter: published(), professional: published(), business: published() });
@@ -87,7 +89,9 @@ describe("where prices come from", () => {
     dbHas({ starter: published(), professional: published(), business: published({ annual: null }) });
     expect(await currentBillingMode()).toBe("enquiry");
     env.STRIPE_PRICE_BUSINESS_ANNUAL = "price_env_ba";
-    expect(await currentBillingMode()).toBe("test");
+    expect(await currentBillingMode()).toBe("enquiry");   // a later version's missing price is not rescued by an old setting
+    dbHas({ starter: published(), professional: published(), business: published({ version: 1, annual: null }) });
+    expect(await currentBillingMode()).toBe("test");      // the original version may use the settings
     delete env.STRIPE_WEBHOOK_SECRET;
     expect(await currentBillingMode()).toBe("enquiry");
   });

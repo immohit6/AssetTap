@@ -47,7 +47,8 @@ import { POST as checkoutPOST } from "@/app/api/billing/checkout/route";
 import { GET as statusGET } from "@/app/api/billing/status/route";
 import { POST as webhookPOST } from "@/app/api/stripe/webhook/route";
 
-interface Seen { path: string; form: URLSearchParams }
+interface Seen { path: string; method: string; form: URLSearchParams }
+let orgOfExtra = "";
 let stripe: http.Server; let seen: Seen[] = []; let sessions = 0;
 const SECRET = "whsec_0123456789abcdef";
 const origin = { origin: "https://app.example.test" };
@@ -58,8 +59,10 @@ beforeAll(async () => {
   stripe = http.createServer((req, res) => {
     let raw = ""; req.on("data", (c) => (raw += c));
     req.on("end", () => {
-      seen.push({ path: req.url ?? "", form: new URLSearchParams(raw) });
+      seen.push({ path: req.url ?? "", method: req.method ?? "", form: new URLSearchParams(raw) });
       res.writeHead(200, { "content-type": "application/json" });
+      if (req.method === "GET" && /^\/v1\/subscriptions\/sub_/.test(req.url ?? "")) { res.end(JSON.stringify({ id: (req.url ?? "").split("/").pop(), status: "active", metadata: { org_id: orgOfExtra } })); return; }
+      if (req.method === "DELETE") { res.end(JSON.stringify({ id: (req.url ?? "").split("/").pop(), status: "canceled" })); return; }
       sessions++;
       res.end(JSON.stringify({ id: `cs_test_${sessions}`, url: `https://checkout.stripe.com/c/pay/cs_test_${sessions}` }));
     });
@@ -209,8 +212,11 @@ describe("failure and attack paths", () => {
     await send(subEvent("evt_d1", acct.org_id, "starter", "active", "month", t));
     const other = subEvent("evt_d2", acct.org_id, "business", "active", "month", t + 1);
     (other.data.object as { id: string }).id = "sub_second_one";
+    orgOfExtra = acct.org_id;
     const r = await (await send(other)).json();
     expect(r.outcome).toBe("duplicate_subscription");
+    // the extra subscription is cancelled at the provider (and only that one), so the customer is not billed twice
+    expect(seen.filter((x) => x.method === "DELETE").map((x) => x.path)).toEqual(["/v1/subscriptions/sub_second_one"]);
     expect((await status()).status).toMatchObject({ state: "active", plan_key: "starter" });
   });
   it("payment failure, grace and recovery are driven by verified events and never remove a suspension", async () => {

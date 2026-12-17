@@ -44,6 +44,15 @@ export function hashBadge(pepper: string, orgId: string, badge: string): string 
   return createHmac("sha256", pepper).update(`badge:v${CURRENT_PEPPER_VERSION}:${orgId}:${clean}`).digest("hex");
 }
 
+/**
+ * An opaque, stable reference to one member of staff, for restoring a half-finished screen (for example a fault note) after the same person
+ * signs in again, by PIN or by passkey. HMAC of the organisation and Employee ID under a different domain from PINs and badges, so it
+ * cannot stand in for either and does not reveal the Employee ID. It is a label only and grants nothing.
+ */
+export function hashStaffRef(pepper: string, orgId: string, employeeRef: string): string {
+  return mac(pepper, "staffref", orgId, employeeRef, "").slice(0, 32);
+}
+
 /** Random one-time code from an alphabet without look-alike characters (no 0/O, 1/I/L). About 40 bits. */
 export function generateSetupCode(): string {
   let out = "";

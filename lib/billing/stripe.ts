@@ -1,4 +1,5 @@
 import "server-only";
+import { randomUUID } from "node:crypto";
 import { serverEnv } from "@/lib/env";
 
 /**
@@ -43,8 +44,41 @@ async function get(path: string): Promise<Record<string, unknown>> {
   return json;
 }
 
+async function del(path: string): Promise<Record<string, unknown>> {
+  const env = serverEnv();
+  if (!env.STRIPE_SECRET_KEY) throw new StripeError(503, "not_configured");
+  const res = await fetch(`${base()}${path}`, { method: "DELETE", headers: { Authorization: `Bearer ${env.STRIPE_SECRET_KEY}` }, signal: AbortSignal.timeout(15_000) });
+  const json = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+  if (!res.ok) throw new StripeError(res.status, "stripe_error");
+  return json;
+}
+
+/**
+ * Cancels a SECOND subscription that the same customer ended up with (two tabs, or a delayed confirmation). Only ever a subscription whose own
+ * metadata names this organisation, and only when it is not the one AssetTap treats as current. Safe to repeat: a subscription that is already
+ * gone counts as done. Returns "cancelled" or "already_gone". Any refund of what it charged is an operator decision, not automatic.
+ */
+export async function cancelExtraSubscription(subscriptionId: string, orgId: string, keepSubscriptionId: string | null): Promise<"cancelled" | "already_gone"> {
+  if (!/^sub_[A-Za-z0-9_]{4,200}$/.test(subscriptionId)) throw new StripeError(400, "bad_subscription");
+  if (keepSubscriptionId && subscriptionId === keepSubscriptionId) throw new StripeError(409, "would_cancel_current");
+  let current: Record<string, unknown>;
+  try { current = await get(`/v1/subscriptions/${subscriptionId}`); }
+  catch (e) { if (e instanceof StripeError && e.status === 404) return "already_gone"; throw e; }
+  const meta = current.metadata as Record<string, unknown> | undefined;
+  if (meta?.org_id !== orgId) throw new StripeError(409, "wrong_subscription");   // never cancel someone else's subscription
+  if (current.status === "canceled") return "already_gone";
+  try { await del(`/v1/subscriptions/${subscriptionId}`); }
+  catch (e) { if (e instanceof StripeError && e.status === 404) return "already_gone"; throw e; }
+  return "cancelled";
+}
+
 export interface PlanChangeInput {
   subscriptionId: string; priceId: string; planKey: string; interval: string; quantity: number; orgId: string; idempotencyKey: string;
+  /**
+   * An upgrade is charged now: Stripe invoices the prorated difference immediately and refuses the change if that payment fails,
+   * so a bigger plan is never unlocked unpaid. Without it (a downgrade or a same-level change) the credit or charge goes on the next invoice.
+   */
+  chargeNow?: boolean;
 }
 
 /**
@@ -63,12 +97,49 @@ export async function updateSubscriptionPlan(i: PlanChangeInput): Promise<{ stat
     "items[0][id]": itemId,
     "items[0][price]": i.priceId,
     "items[0][quantity]": String(i.quantity),
-    proration_behavior: "create_prorations",
+    proration_behavior: i.chargeNow ? "always_invoice" : "create_prorations",
+    ...(i.chargeNow ? { payment_behavior: "error_if_incomplete" } : {}),
     "metadata[org_id]": i.orgId,
     "metadata[plan_key]": i.planKey,
     "metadata[interval]": i.interval,
   }, i.idempotencyKey);
   return { status: typeof r.status === "string" ? r.status : "unknown" };
+}
+
+/** What an upgrade would cost today. Cents, in the subscription's currency, as Stripe works it out; nothing is created or charged. */
+export interface PlanChangeQuote { dueTodayCents: number; creditCents: number; chargeCents: number; currency: string; renewsAt: string | null }
+
+type Line = { amount?: unknown; proration?: unknown; parent?: { subscription_item_details?: { proration?: unknown } | null } | null; period?: { end?: unknown } | null };
+
+/** Reads Stripe's invoice preview. Throws (never guesses) if the amounts are not whole numbers. Handles both the older and newer line layouts. */
+export function parsePlanChangeQuote(inv: Record<string, unknown>): PlanChangeQuote {
+  const due = inv.amount_due;
+  const lines = ((inv.lines as { data?: Line[] } | undefined)?.data ?? []);
+  if (typeof due !== "number" || !Number.isSafeInteger(due) || due < 0 || typeof inv.currency !== "string") throw new StripeError(502, "bad_quote");
+  let credit = 0, charge = 0, ends = 0;
+  for (const l of lines) {
+    if (typeof l.amount !== "number" || !Number.isSafeInteger(l.amount)) throw new StripeError(502, "bad_quote");
+    if (l.proration === true || l.parent?.subscription_item_details?.proration === true) { if (l.amount < 0) credit += -l.amount; else charge += l.amount; }
+    const end = l.period?.end;
+    if (typeof end === "number" && end > ends) ends = end;
+  }
+  return { dueTodayCents: due, creditCents: credit, chargeCents: charge, currency: inv.currency.toUpperCase(), renewsAt: ends > 0 ? new Date(ends * 1000).toISOString() : null };
+}
+
+export async function previewPlanChange(i: { subscriptionId: string; priceId: string; quantity: number; orgId: string }): Promise<PlanChangeQuote> {
+  if (!/^sub_[A-Za-z0-9_]{4,200}$/.test(i.subscriptionId)) throw new StripeError(400, "bad_subscription");
+  const current = await get(`/v1/subscriptions/${i.subscriptionId}`);
+  const items = (current.items as { data?: { id?: unknown }[] } | undefined)?.data ?? [];
+  const itemId = items[0]?.id;
+  if (typeof itemId !== "string" || items.length !== 1) throw new StripeError(409, "unexpected_items");
+  if ((current.metadata as Record<string, unknown> | undefined)?.org_id !== i.orgId) throw new StripeError(409, "wrong_subscription");
+  if (typeof current.customer !== "string") throw new StripeError(409, "no_customer");
+  const inv = await post("/v1/invoices/create_preview", {
+    customer: current.customer, subscription: i.subscriptionId,
+    "subscription_details[items][0][id]": itemId, "subscription_details[items][0][price]": i.priceId, "subscription_details[items][0][quantity]": String(i.quantity),
+    "subscription_details[proration_behavior]": "always_invoice",
+  }, randomUUID());
+  return parsePlanChangeQuote(inv);
 }
 
 export interface CheckoutInput {
@@ -215,4 +286,31 @@ export async function deactivatePromotionCode(id: string): Promise<void> {
   if (!/^promo_[A-Za-z0-9_]{4,100}$/.test(id)) throw new StripeError(400, "bad_promotion");
   try { await post(`/v1/promotion_codes/${id}`, { active: "false" }, `deactivate-${id}`); }
   catch (e) { if (e instanceof StripeError && e.status === 404) return; throw e; }
+}
+
+export interface RemoteSubscriptionRow { id: string; status: string; current_period_end: number | null; org_id: string | null; interval: string | null; plan_key: string | null }
+
+/** Read-only: every subscription Stripe holds (all statuses), newest first, up to `max`. Used only to compare with our records; never writes. */
+export async function listSubscriptions(max = 1000): Promise<RemoteSubscriptionRow[]> {
+  const rows: RemoteSubscriptionRow[] = [];
+  let after: string | null = null;
+  while (rows.length < max) {
+    const page = await get(`/v1/subscriptions?status=all&limit=100${after ? `&starting_after=${encodeURIComponent(after)}` : ""}`);
+    const data = Array.isArray(page.data) ? (page.data as Record<string, unknown>[]) : [];
+    for (const s of data) {
+      const meta = (s.metadata ?? {}) as Record<string, unknown>;
+      const item = (((s.items as { data?: Record<string, unknown>[] } | undefined)?.data ?? [])[0] ?? {}) as Record<string, unknown>;
+      const plan = (item.plan ?? {}) as Record<string, unknown>;
+      rows.push({
+        id: String(s.id), status: String(s.status),
+        current_period_end: typeof s.current_period_end === "number" ? s.current_period_end : typeof item.current_period_end === "number" ? (item.current_period_end as number) : null,
+        org_id: typeof meta.org_id === "string" ? meta.org_id : null,
+        interval: plan.interval === "month" ? "monthly" : plan.interval === "year" ? "annual" : null,
+        plan_key: typeof meta.plan_key === "string" ? meta.plan_key : null,
+      });
+    }
+    if (page.has_more !== true || data.length === 0) break;
+    after = String(data[data.length - 1]!.id);
+  }
+  return rows.slice(0, max);
 }

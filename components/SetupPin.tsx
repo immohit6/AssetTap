@@ -29,7 +29,7 @@ export function SetupPin({ onSubmit, onBack, disabled, error, done }: {
       <div className="mx-auto w-full max-w-sm space-y-3 text-center">
         <p ref={status} tabIndex={-1} role="status" className="text-xl font-bold outline-none">Your PIN is set.</p>
         <p className="text-slate-700">Next time, enter your Employee ID and this PIN. Keep your PIN to yourself.</p>
-        <button type="button" onClick={onBack} className="btn btn-primary h-14 w-full text-xl">Sign in now</button>
+        <button type="button" onClick={onBack} className="btn btn-primary min-h-16! w-full rounded-2xl! text-xl! font-bold!">Sign in now</button>
       </div>
     );
   }
@@ -50,15 +50,15 @@ export function SetupPin({ onSubmit, onBack, disabled, error, done }: {
         onSubmit(v);
       }}
     >
-      <h2 className="text-center text-xl font-semibold">Set up your PIN</h2>
-      <p className="text-center text-sm text-slate-600">Ask your manager for a setup code. It works once and expires after 7 days.</p>
+      <h2 className="text-center text-3xl font-extrabold">Set up your PIN</h2>
+      <p className="text-center text-base text-slate-700">Ask your manager for a setup code. It works once and expires after 7 days.</p>
       <div>
         <label htmlFor="s-ref" className="label">Employee ID</label>
-        <input ref={first} id="s-ref" required maxLength={60} value={ref} onChange={(e) => setRef(e.target.value)} className="field" autoComplete="off" autoCapitalize="none" spellCheck={false} />
+        <input ref={first} id="s-ref" required maxLength={60} value={ref} onChange={(e) => setRef(e.target.value)} className="field h-16 rounded-2xl! border-2! bg-brand-paper! px-4! text-xl!" autoComplete="off" autoCapitalize="none" spellCheck={false} />
       </div>
       <div>
         <label htmlFor="s-code" className="label">Setup code (8 characters)</label>
-        <input id="s-code" required maxLength={12} value={code} onChange={(e) => setCode(e.target.value)} className="field font-mono uppercase tracking-widest" autoComplete="off" autoCapitalize="characters" spellCheck={false} />
+        <input id="s-code" required maxLength={12} value={code} onChange={(e) => setCode(e.target.value)} className="field h-16 rounded-2xl! border-2! bg-brand-paper! px-4! font-mono text-xl! uppercase tracking-widest" autoComplete="off" autoCapitalize="characters" spellCheck={false} />
       </div>
       <div>
         <label htmlFor="s-pin" className="label">Choose a 6-digit PIN</label>
@@ -69,8 +69,8 @@ export function SetupPin({ onSubmit, onBack, disabled, error, done }: {
         <input id="s-pin2" required inputMode="numeric" pattern="[0-9]*" maxLength={6} type="password" value={again} onChange={(e) => setAgain(e.target.value.replace(/\D/g, ""))} className="field tracking-[0.4em]" autoComplete="new-password" data-lpignore="true" data-1p-ignore="true" />
       </div>
       <p ref={status} tabIndex={-1} role="status" className="min-h-6 text-center font-medium text-red-700 outline-none">{disabled ? <span className="text-slate-600">Saving…</span> : (local ?? error ?? "")}</p>
-      <button type="submit" disabled={disabled} className="btn btn-primary h-14 w-full text-xl">Save my PIN</button>
-      <button type="button" onClick={onBack} disabled={disabled} className="btn btn-secondary w-full">Back</button>
+      <button type="submit" disabled={disabled} className="btn btn-primary min-h-16! w-full rounded-2xl! text-xl! font-bold!">Save my PIN</button>
+      <button type="button" onClick={onBack} disabled={disabled} className="btn btn-secondary min-h-14! w-full rounded-2xl! text-lg!">Back</button>
     </form>
   );
 }

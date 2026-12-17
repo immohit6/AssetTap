@@ -1,18 +1,20 @@
-import Link from "next/link";
+import type { Metadata } from "next";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { LegalDocument } from "@/components/LegalDocument";
+import { getPublishedLegal } from "@/lib/company";
 
-export const metadata = { title: "Terms of service (draft)" };
+/** Marked as a draft and kept out of search results until the owner publishes the text in the owner portal. */
+export async function generateMetadata(): Promise<Metadata> {
+  const published = await getPublishedLegal("terms");
+  return published
+    ? { title: "Terms of service", description: "Terms covering subscriptions, billing and use of Asset Tap.", robots: { index: true, follow: true } }
+    : { title: "Terms of service (draft)", description: "Terms covering subscriptions, billing and use of Asset Tap.", robots: { index: false, follow: true } };
+}
 
-export default function Page() {
-  return (
-    <main id="main" className="mx-auto max-w-2xl px-4 py-10">
-      <p role="note" className="rounded-lg border-2 border-amber-500 bg-amber-50 p-3 font-bold text-amber-900">
-        DRAFT: placeholder only. Not legal advice and not yet reviewed by a lawyer.
-      </p>
-      <h1 className="mt-6 text-3xl font-bold">Terms of service</h1>
-      <div className="mt-4 space-y-3 text-slate-700">
-        <p>The terms that apply to AssetTap pilot customers are being prepared. Pilot participants will receive written terms directly. This page is a placeholder and has no legal effect.</p>
-      </div>
-      <p className="mt-8"><Link className="underline" href="/">Back to home</Link></p>
-    </main>
-  );
+export const dynamic = "force-dynamic";
+
+export default async function Page() {
+  const source = readFileSync(join(process.cwd(), "docs/legal/TERMS_OF_SERVICE.md"), "utf8");
+  return <LegalDocument source={source} current="terms" published={await getPublishedLegal("terms")} />;
 }

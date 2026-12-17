@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { TEST_ROUTING } from "./_routing";
 
 const rpc = vi.fn();
 vi.mock("server-only", () => ({}));
@@ -64,7 +65,7 @@ describe("MFA reset e-mail", () => {
       ? { data: [{ id: "a", kind: "mfa_reset", email: "a@x.test" }, { id: "b", kind: "mfa_reset", email: "b@x.test" }], error: null }
       : { data: null, error: null });
     const send = vi.fn().mockRejectedValueOnce(new Error("smtp down")).mockResolvedValueOnce(undefined);
-    expect(await drainAccountNotices({ send }, "https://app.example.test", "help@example.test")).toEqual({ sent: 1, failed: 1 });
+    expect(await drainAccountNotices({ send }, "https://app.example.test", "help@example.test", TEST_ROUTING)).toEqual({ sent: 1, failed: 1 });
     expect(rpc).toHaveBeenCalledWith("finish_account_notice", { p_id: "a", p_sent: false, p_error: "Error: smtp down" });
     expect(rpc).toHaveBeenCalledWith("finish_account_notice", { p_id: "b", p_sent: true, p_error: null });
   });

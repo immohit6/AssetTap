@@ -4,7 +4,8 @@ import { logServerError } from "@/lib/log";
 import { adminClient } from "@/lib/supabase/admin";
 import { parseEnvelope, subscriptionPriceId, toBillingNotice, toBillingPayment, toBillingUpdate, toPromotionRedemption } from "@/lib/billing/events";
 import { verifyStripeSignature } from "@/lib/billing/webhook";
-import { planForStripePrice } from "@/lib/billing/pricing";
+import { lookupStripePrice } from "@/lib/billing/pricing";
+import { cancelExtraSubscription } from "@/lib/billing/stripe";
 import { sendOwnerNoticesNow } from "@/lib/notifications/owner-notices";
 
 export const dynamic = "force-dynamic";
@@ -30,8 +31,17 @@ export async function POST(request: NextRequest) {
   if (env.data.livemode && !serverEnv().STRIPE_ALLOW_LIVE) return NextResponse.json({ ok: false, note: "Live events are not enabled." }, { status: 400 });
   // Which of our plans the price belongs to: prices made in the operator portal first, then the original settings.
   const priceId = subscriptionPriceId(env.data);
-  const known = priceId ? await planForStripePrice(priceId) : null;
+  const lookup = priceId ? await lookupStripePrice(priceId) : null;
+  if (lookup?.status === "error") { logServerError("stripe_webhook_price_lookup_failed", { code: "lookup_failed" }); return NextResponse.json({ ok: false }, { status: 500 }); }   // Stripe will retry; nothing is recorded
+  const known = lookup?.status === "known" ? { plan: lookup.plan, version: lookup.version } : null;
   const update = toBillingUpdate(env.data, (id) => (id === priceId ? known?.plan ?? null : null));
+  if (update && lookup?.status === "unknown") {
+    // A subscription on a price AssetTap did not create (or does not know) never grants or changes a plan. It is kept for the operator to look at.
+    logServerError("stripe_webhook_unknown_price", { code: "unknown_price" });
+    const { error: unknownError } = await adminClient().rpc("record_billing_notice", { p_event_id: update.eventId, p_type: `unknown_price:${update.type}`, p_org: update.orgId });
+    if (unknownError) { logServerError("stripe_webhook_notice_failed", unknownError); return NextResponse.json({ ok: false }, { status: 500 }); }
+    return NextResponse.json({ ok: true, ignored: true, reason: "unknown_price" });
+  }
   if (!update) {
     // Failed payments, refunds, disputes and completed checkouts are recorded for the operator; they never unlock anything.
     const notice = toBillingNotice(env.data);
@@ -66,12 +76,25 @@ export async function POST(request: NextRequest) {
     p_event_id: update.eventId, p_type: update.type, p_org: update.orgId, p_plan: update.planKey, p_status: update.status,
     p_interval: update.interval, p_customer: update.customer, p_subscription: update.subscription,
     p_period_end: update.periodEnd?.toISOString() ?? null, p_event_created: update.createdAt.toISOString(),
+    p_price_id: priceId,   // the price version is recorded in the same database transaction as the plan itself
   });
   if (error) { logServerError("stripe_webhook_apply_failed", error); return NextResponse.json({ ok: false }, { status: 500 }); } // Stripe will retry
-  // Remember which price version the subscription is on, so it stays on it when the plan's price later changes (grandfathering).
-  if (data === "applied" && priceId && known?.version != null) {
-    const { error: stampError } = await adminClient().rpc("stamp_plan_version", { p_org: update.orgId, p_price_id: priceId });
-    if (stampError) logServerError("stripe_webhook_stamp_failed", stampError);   // not worth failing the webhook: the plan itself is applied
+  // A second paid subscription for the same customer (two tabs, or a delayed confirmation) is cancelled. A replay of that event retries the
+  // cancellation, because the first attempt may have failed after the event was recorded. Cancelling twice is harmless.
+  let outcome: unknown = data;
+  if (data === "duplicate") {
+    const { data: stored } = await adminClient().rpc("billing_event_outcome", { p_event_id: update.eventId });
+    if (stored === "duplicate_subscription") outcome = "duplicate_subscription";
+  }
+  if (outcome === "duplicate_subscription" && update.subscription) {
+    try {
+      const { data: current } = await adminClient().rpc("billing_current_subscription", { p_org: update.orgId });
+      const done = await cancelExtraSubscription(update.subscription, update.orgId, typeof current === "string" ? current : null);
+      logServerError("stripe_webhook_extra_subscription", { code: done });   // an operator reviews any refund
+    } catch (e) {
+      logServerError("stripe_webhook_extra_subscription_failed", e);
+      return NextResponse.json({ ok: false }, { status: 500 });   // Stripe will retry the event, which retries the cancellation
+    }
   }
   await sendOwnerNoticesNow();   // a plan change e-mails the AssetTap owner straight away (never fails the webhook)
   return NextResponse.json({ ok: true, outcome: data });

@@ -13,7 +13,8 @@ import { purgeEvidence, uploadEvidence } from "@/lib/evidence-storage";
 const seg = (marker: number, payload: number[]) => [0xff, marker, (payload.length + 2) >> 8, (payload.length + 2) & 255, ...payload];
 const ascii = (s: string) => [...s].map((c) => c.charCodeAt(0));
 const jpeg = (...segments: number[][]) => new Uint8Array([0xff, 0xd8, ...segments.flat(), 0xff, 0xda, 0x00, 0x02, 1, 2, 3, 0xff, 0xd9]);
-const plain = () => jpeg(seg(0xe0, ascii("JFIF\0")), seg(0xdb, [0, 1, 2, 3]));
+const sof = (w = 640, h = 480, marker = 0xc0) => seg(marker, [8, h >> 8, h & 255, w >> 8, w & 255, 1, 1, 0x11, 0]);
+const plain = () => jpeg(seg(0xe0, ascii("JFIF\0")), seg(0xdb, [0, 1, 2, 3]), sof());
 const TOKEN = "a".repeat(64);
 
 describe("checking a photo", () => {
@@ -27,6 +28,25 @@ describe("checking a photo", () => {
   it("refuses embedded location and camera details (EXIF) and XMP", () => {
     expect(checkPhoto(jpeg(seg(0xe1, [...ascii("Exif\0\0"), 1, 2, 3])))).toMatchObject({ ok: false, message: expect.stringContaining("location or camera") });
     expect(checkPhoto(jpeg(seg(0xe0, ascii("JFIF\0")), seg(0xe1, ascii("http://ns.adobe.com/xap/1.0/\0<x/>"))))).toMatchObject({ ok: false });
+  });
+  it("requires a real frame header with believable dimensions, so a file that only starts like a JPEG is refused (audit finding 13)", () => {
+    expect(checkPhoto(jpeg(seg(0xe0, ascii("JFIF\0")), seg(0xdb, [0, 1, 2, 3])))).toMatchObject({ ok: false });   // no frame header at all
+    expect(checkPhoto(jpeg(seg(0xe0, ascii("JFIF\0")), sof(8, 8)))).toMatchObject({ ok: false });                    // too small to be a photo
+    expect(checkPhoto(jpeg(sof(65535, 65535)))).toMatchObject({ ok: false });                                          // decompression bomb
+    expect(checkPhoto(jpeg(sof(8000, 4000)))).toMatchObject({ ok: false });                                            // 32 megapixels: over the limit
+    expect(checkPhoto(jpeg(sof(640, 480), sof(640, 480)))).toMatchObject({ ok: false });                               // two frame headers
+    expect(checkPhoto(jpeg(sof(4000, 3000)))).toEqual({ ok: true });
+    expect(checkPhoto(jpeg(sof(640, 480, 0xc2)))).toEqual({ ok: true });                                              // progressive is fine
+    expect(checkPhoto(jpeg(sof(640, 480, 0xc3)))).toMatchObject({ ok: false });                                        // lossless: not what a phone makes
+  });
+  it("refuses a file that is cut short, has bytes added after the end, or carries comments or other hidden blocks (audit finding 13)", () => {
+    const good = plain();
+    expect(checkPhoto(good.subarray(0, good.length - 2))).toMatchObject({ ok: false });
+    expect(checkPhoto(new Uint8Array([...good, ...ascii("<script>alert(1)</script>")]))).toMatchObject({ ok: false });
+    expect(checkPhoto(jpeg(sof(), seg(0xfe, ascii("hidden note"))))).toMatchObject({ ok: false });                    // comment
+    expect(checkPhoto(jpeg(sof(), seg(0xed, ascii("Photoshop 3.0\0"))))).toMatchObject({ ok: false });                // other application data
+    expect(checkPhoto(jpeg(sof(), seg(0xe1, ascii("anything else"))))).toMatchObject({ ok: false });                   // any APP1, not only EXIF/XMP
+    expect(checkPhoto(jpeg(seg(0xe0, ascii("JFIF\0")), seg(0xe2, ascii("ICC_PROFILE\0")), sof()))).toEqual({ ok: true });
   });
   it("refuses a broken header and a length that runs past the end", () => {
     expect(checkPhoto(new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0xff, 0xff, 1, 2]))).toMatchObject({ ok: false });

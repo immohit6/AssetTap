@@ -1,5 +1,6 @@
 "use server";
 import QRCode from "qrcode";
+import { PERSONAL_ALERT_KINDS } from "@/lib/notification-kinds";
 import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
@@ -14,14 +15,11 @@ import { assetSchema, badgeSchema, kioskSchema, staffSchema, uuidSchema } from "
 import { serverEnv } from "@/lib/env";
 import { parseChecklistText } from "@/lib/maintenance";
 import { ACTIVE_FACILITY_COOKIE } from "@/lib/facility-select";
+import { safeManageReturn, withQueryParam } from "@/lib/safe-return";
 
-/** Only same-site /manage paths are valid return targets (no open redirects). */
-function safeReturn(value: FormDataEntryValue | null, fallback: string): string {
-  const v = typeof value === "string" ? value : "";
-  return /^\/manage(\/[A-Za-z0-9_\-/]*)?$/.test(v) ? v : fallback;
-}
-function backOk(path: string, code: OkCode): never { redirect(`${path}?ok=${code}`); }
-function backError(path: string, code: ErrorCode): never { redirect(`${path}?error=${code}`); }
+const safeReturn = safeManageReturn;
+function backOk(path: string, code: OkCode): never { redirect(withQueryParam(path, "ok", code)); }
+function backError(path: string, code: ErrorCode): never { redirect(withQueryParam(path, "error", code)); }
 
 // ------------------------------------------------------------------ assets
 
@@ -69,11 +67,37 @@ export async function manageAssetAction(formData: FormData) {
 export async function createStaffAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const parsed = staffSchema.safeParse({ displayName: formData.get("displayName"), employeeRef: formData.get("employeeRef") });
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Enter a name and an Employee ID." };
-  const { supabase, facility, orgId } = await getManagerContext();
+  const { supabase, facility, orgId, can } = await getManagerContext();
+  // Optional designation. Only managers allowed to allocate equipment may set one; the database re-checks this.
+  const rawRole = String(formData.get("roleId") ?? "");
+  const role = rawRole ? uuidSchema.safeParse(rawRole) : null;
+  if (rawRole && !role?.success) return { error: "Choose a designation from the list." };
+  if (role?.success && !can("manage_allocation")) return { error: "You don't have access to set a designation." };
   const r = await createStaffWithSetupCode(supabase, orgId, facility.id, parsed.data.displayName, parsed.data.employeeRef);
   if (!r.ok) return { error: /duplicate key|unique/i.test(r.error) ? "That Employee ID is already used in your organisation." : friendlyDbError(r.error) };
+  let roleNote = "";
+  if (role?.success && r.staffId) {
+    const { data, error } = await supabase.rpc("dock_staff_designation_set", { p_staff: r.staffId, p_role: role.data, p_reason: "Set when the staff member was added" });
+    const failed = error || (data as { ok?: boolean } | null)?.ok === false;
+    roleNote = failed ? " Their designation could not be saved: set it under Equipment, Dock hardware and who is what." : " Designation saved.";
+  }
   revalidatePath("/manage/staff");
-  return { ok: true, message: `${parsed.data.displayName} added. Give them this code so they can choose their own PIN.`, secret: { label: `Setup code for ${parsed.data.displayName} (valid 7 days)`, value: r.code } };
+  return { ok: true, message: `${parsed.data.displayName} added.${roleNote} Give them this code so they can choose their own PIN.`, secret: { label: `Setup code for ${parsed.data.displayName} (valid 7 days)`, value: r.code } };
+}
+
+/** Sets or changes a person's professional designation from the Staff list. The database re-checks permission, the role, and that the person is active. */
+export async function setStaffDesignationAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const staff = uuidSchema.safeParse(formData.get("staffId"));
+  const role = uuidSchema.safeParse(formData.get("roleId"));
+  if (!staff.success || !role.success) return { error: "Choose a designation from the list." };
+  const { supabase, can } = await getManagerContext();
+  if (!can("manage_allocation")) return { error: "You don't have access to set a designation." };
+  const { data, error } = await supabase.rpc("dock_staff_designation_set", { p_staff: staff.data, p_role: role.data, p_reason: "Set from the Staff list" });
+  if (error) return { error: friendlyDbError(error.message) };
+  if ((data as { ok?: boolean; message?: string } | null)?.ok === false) return { error: "That could not be saved. Please try again." };
+  revalidatePath("/manage/staff");
+  const changed = (data as { changed?: boolean } | null)?.changed;
+  return { ok: true, message: changed === false ? "They already have that designation." : "Designation saved." };
 }
 
 /** Ends the person's current PIN (if any) and creates a new one-time setup code. Also how a missing Employee ID is added. */
@@ -153,6 +177,22 @@ export async function setStaffActiveAction(formData: FormData) {
   if (error) backError("/manage/staff", errorCodeFromDb(error.message));
   revalidatePath("/manage/staff");
   backOk("/manage/staff", active ? "staff_reactivated" : "staff_deactivated");
+}
+
+/**
+ * Lost phone or someone who has left: switches off a person's passkeys, one (passkeyId) or all of them. A passkey belongs to the person, so this
+ * applies at every facility they work at. Their Employee ID and PIN still work. Audited.
+ */
+export async function revokeStaffPasskeysAction(formData: FormData) {
+  const id = uuidSchema.safeParse(formData.get("staffId"));
+  const rawPasskey = formData.get("passkeyId");
+  const passkey = rawPasskey === null || rawPasskey === "" ? null : uuidSchema.safeParse(rawPasskey);
+  if (!id.success || (passkey !== null && !passkey.success)) backError("/manage/staff", "unknown_person");
+  const { supabase } = await getManagerContext();
+  const { error } = await supabase.rpc("revoke_staff_passkeys", { p_staff_id: id.data!, p_passkey_id: passkey === null ? null : passkey.data! });
+  if (error) backError("/manage/staff", errorCodeFromDb(error.message));
+  revalidatePath("/manage/staff");
+  backOk("/manage/staff", "staff_passkeys_revoked");
 }
 
 // ----------------------------------------------------------------- kiosks
@@ -325,35 +365,89 @@ export async function saveAlertSettingsAction(formData: FormData) {
 
 export async function saveNotificationPrefsAction(formData: FormData) {
   const { supabase } = await getManagerContext();
-  for (const kind of ["overdue", "fault", "maintenance"] as const) {
+  for (const { kind } of PERSONAL_ALERT_KINDS) {
     const { error } = await supabase.rpc("set_notification_pref", { p_kind: kind, p_enabled: formData.get(kind) === "on" });
     if (error) backError("/manage/settings", errorCodeFromDb(error.message));
   }
   backOk("/manage/settings", "prefs_saved");
 }
 
+const routeUsers = z.array(z.string().uuid()).max(25);
+
+/**
+ * Who gets which kind of alert at this facility. Each kind lists the managers ticked for it; none ticked means everyone who manages the
+ * facility, as before. The database checks the role, that the facility is the manager's own, and that everyone chosen manages it too.
+ */
+export async function saveAlertRoutesAction(formData: FormData) {
+  const { supabase, facility } = await getManagerContext();
+  const chosen = PERSONAL_ALERT_KINDS.map(({ kind }) => ({ kind, users: routeUsers.safeParse(formData.getAll(`route_${kind}`)) }));
+  if (chosen.some((c) => !c.users.success)) backError("/manage/settings", "route_invalid");
+  for (const c of chosen) {
+    const { error } = await supabase.rpc("set_alert_route", { p_facility_id: facility.id, p_kind: c.kind, p_users: c.users.data });
+    if (error) backError("/manage/settings", errorCodeFromDb(error.message));
+  }
+  backOk("/manage/settings", "routes_saved");
+}
+
+/** Opt in or out of Asset Tap's own news and offers. Off unless the person turns it on; each change is recorded with the time. */
+export async function saveMarketingChoiceAction(formData: FormData) {
+  const { supabase } = await getManagerContext();
+  const on = formData.get("news") === "on";
+  const { error } = await supabase.rpc("my_marketing_set", { p_subscribed: on });
+  if (error) backError("/manage/settings", errorCodeFromDb(error.message));
+  backOk("/manage/settings", on ? "marketing_on" : "marketing_off");
+}
+
 // ----------------------------------------------------------- shifts and due times
+
+/** Same limit as set_facility_rules in the database. */
+const MAX_SHIFT_ROWS = 6;
 
 const rulesSchema = z.object({
   dueRule: z.enum(["hours", "end_of_shift"]),
-  hours: z.coerce.number().int().min(1).max(720),
+  // The number of hours is only needed for the fixed-hours rule. With end-of-shift returns it may be left blank (the saved value is kept).
+  hours: z.preprocess((v) => (v === "" || v == null ? undefined : v), z.coerce.number().int().min(1).max(720).optional()),
   grace: z.coerce.number().int().min(0).max(1440),
-});
+}).refine((v) => v.dueRule === "end_of_shift" || v.hours !== undefined, { path: ["hours"], message: "Enter the number of hours" });
 
 export async function saveRulesAction(formData: FormData) {
   const parsed = rulesSchema.safeParse({ dueRule: formData.get("dueRule"), hours: formData.get("hours"), grace: formData.get("grace") });
   if (!parsed.success) backError("/manage/settings", "rules_invalid");
+  // The database allows up to MAX_SHIFT_ROWS shifts. Never drop a row silently: anything filled in beyond that is refused.
   const shifts: { name: string; start: string; end: string }[] = [];
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < MAX_SHIFT_ROWS + 10; i++) {
     const name = String(formData.get(`name${i}`) ?? "").trim();
     const start = String(formData.get(`start${i}`) ?? "").trim();
     const end = String(formData.get(`end${i}`) ?? "").trim();
     if (!name && !start && !end) continue;
+    if (i >= MAX_SHIFT_ROWS) redirect(`/manage/settings?error=rules_invalid&detail=${encodeURIComponent("Use at most 6 shifts")}`);
     shifts.push({ name, start, end });
   }
   const { supabase, facility } = await getManagerContext();
   const { error } = await supabase.rpc("set_facility_rules", {
-    p_facility_id: facility.id, p_due_rule: parsed.data!.dueRule, p_hours: parsed.data!.hours, p_grace_minutes: parsed.data!.grace, p_shifts: shifts,
+    p_facility_id: facility.id, p_due_rule: parsed.data!.dueRule, p_hours: parsed.data!.hours ?? null, p_grace_minutes: parsed.data!.grace, p_shifts: shifts,
+  });
+  if (error) {
+    const friendly = ruleMessage(error.message);
+    if (friendly) redirect(`/manage/settings?error=rules_invalid&detail=${encodeURIComponent(friendly)}`);
+    backError("/manage/settings", errorCodeFromDb(error.message));
+  }
+  revalidatePath("/manage", "layout");
+  backOk("/manage/settings", "rules_saved");
+}
+
+const policySchema = z.object({
+  early: z.coerce.number().int().min(0).max(60),
+  outOfShift: z.enum(["block", "fixed_hours"]),
+});
+
+/** Early-collection allowance and what happens when nobody's shift is running. Manager-only, audited by the database function. */
+export async function saveShiftPolicyAction(formData: FormData) {
+  const parsed = policySchema.safeParse({ early: formData.get("early"), outOfShift: formData.get("outOfShift") });
+  if (!parsed.success) backError("/manage/settings", "rules_invalid");
+  const { supabase, facility } = await getManagerContext();
+  const { error } = await supabase.rpc("set_facility_shift_policy", {
+    p_facility_id: facility.id, p_early_minutes: parsed.data!.early, p_out_of_shift_policy: parsed.data!.outOfShift,
   });
   if (error) {
     const friendly = ruleMessage(error.message);
@@ -369,7 +463,7 @@ function ruleMessage(message: string): string | null {
   const known = [
     "Shifts must not overlap", "At most two shifts can overlap at the same time", "Two shifts can overlap by at most 2 hours (a handover)", "Shift names cannot contain |", "Shift times must look like 07:00", "A shift must start and end at different times", "Shift names must be different",
     "Each shift needs a name of up to 40 characters", "Add at least one shift to use end-of-shift due times", "Hours must be between 1 and 720",
-    "Grace must be between 0 and 1440 minutes", "Use at most 6 shifts",
+    "Grace must be between 0 and 1440 minutes", "Use at most 6 shifts", "Early collection must be between 0 and 60 minutes", "Unknown out-of-shift rule",
   ];
   return known.find((k) => message.includes(k)) ?? null;
 }

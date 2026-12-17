@@ -75,7 +75,7 @@ export default async function HandoverPage({ searchParams }: { searchParams: Pro
             return (
               <Link key={s.name} href={`/manage/handover?shift=${encodeURIComponent(s.name)}`} aria-current={active ? "page" : undefined}
                 className={`btn min-h-11 ${active ? "btn-primary" : "btn-secondary"}`}>
-                {s.name} <span className="ml-1 text-sm opacity-80">{s.starts_at}–{s.ends_at}</span>
+                {s.name} <span className="ml-1 text-sm">{s.starts_at}–{s.ends_at}</span>
               </Link>
             );
           })}

@@ -1,5 +1,11 @@
 > **HISTORICAL log of the pilot build (1 to 2 Dec 2026).** Current status is in `docs/PROGRESS.md`; decisions are in `docs/DECISION_LOG.md`.
 
+> Homepage follow-up (12 Dec 2026). The public site leads with a fictional hospital shift, with a scroll-linked example screen on wide displays and inline screens on phones. It reuses the existing sample shift states. The interactive hospital and aged-care demo remains available from the hero.
+
+> Wordmark follow-up (12 Dec 2026). The shared AssetTap logo text uses locally hosted Instrument Sans Semibold with more letter spacing. The four-tile mark and page type are unchanged. The browser test fixture now defines its fictional double-shift pair explicitly, in line with the existing shift rules.
+
+> Customer deletion follow-up (11 Dec 2026). The customer detail page mounts the exact-name confirmation for the platform owner and uses the backend eligibility check. The Customers page displays the result after redirect. The action contract is in `docs/TEAM_HANDOFF.md`.
+
 # AssetTap build log (pilot MVP)
 
 Branch: `feat/pilot-mvp`. Repo state at start: only `README.md` and `AGENTS.md` on `main`; `docs/PRODUCT_SPEC.md` was referenced but missing, so it was written from the handover. `AGENTS.md` mentions Stripe test mode; the handover says no Stripe in this scope and wins.
@@ -117,3 +123,90 @@ Stripe test-mode subscriptions with server-side plan limits, custody transfers, 
 - The owner console at `/admin` manages public website content, facility names, time zones and overdue thresholds, and organisation manager access. A manager must have a confirmed account before assignment. Membership changes and website and facility edits are audited without adding direct data access to app roles.
 - To enable the console, apply migration `20261203000100_platform_admin.sql` through the project's normal migration process and set `ASSETTAP_PLATFORM_OWNER_ID` to the confirmed owner's Auth user ID in the server environment. Without an owner ID, the console returns 404. Ordinary managers continue using `/login`.
 - Local lint, typecheck, production build and tests passed (175 tests passed, six real-Postgres concurrency tests skipped). Browser checks covered all five public pages, current-page navigation, mobile pricing and the enquiry and manager-login links. Owner access and platform mutations were tested locally without changing the live Supabase project.
+
+## Platform console and guest form (8 Dec 2026)
+
+- The platform console shares the manager area's responsive grouped navigation. Each role sees the same destinations it had before. Console forms use the shared colours and clearer field styling.
+- The guest form explains that AssetTap assigns the Employee ID and displays it with the setup code. The guest page shows a retry message if guest staff or equipment information could not load.
+
+## Shift walkthrough (8 Dec 2026)
+
+- The public website follows a fictional radio through collection, overdue handover and return. The example is interactive and uses fixed sample information.
+- The Live board puts overdue, faulty and missing counts before the equipment list. Narrow displays stack the item, holder and due time in the same row.
+- The staff QR and tablet screens bring the equipment and next action forward. Confirmation uses the recorded time in the facility's time zone.
+
+## Assets and History on phones (9 Dec 2026)
+
+- Both pages use stacked equipment and event rows on narrow screens and retain their desktop tables. Search, filters, QR label selection and CSV links use their existing routes.
+- The pages distinguish a failed load from an empty result. The signed-in staging audit is the remaining recheck.
+
+## Shared frontend design (9 Dec 2026)
+
+- Unified the public, account, staff, manager and platform areas with a shared wordmark, lighter workspace surfaces, and consistent form and heading styles. The public navigation opens from a compact menu on phones.
+- Applied the staff frame to inspections, tasks and tablet setup. Added loading views for staff and platform routes and a retry view for the console.
+- Stacked wider reports, inspection history, admin records and platform lists into labelled rows on narrow screens. Existing queries, permissions, forms and links are retained.
+
+## Public website interactions (9 Dec 2026)
+
+- Visitors can collect a fictional radio, see it at handover, return it on the sample shared tablet and replay the shift. The example runs in the browser.
+- Pricing shows the smallest listed plan with room for a visitor's equipment count, using the existing public catalogue. All plans and the monthly and annual options remain available for comparison.
+
+## Public healthcare positioning (9 Dec 2026)
+
+- The homepage, search descriptions, manager overview and pricing now identify hospitals and aged care as the equipment tracking audiences. Contact, demo and onboarding wording refers to healthcare facilities.
+
+## Homepage navigation polish (9 Dec 2026)
+
+- Made the sample shift the main homepage action, kept contact beside it, and tightened the layout on phones.
+- Clarified which links lead to staff workflows, the manager view and plan sizing. The lower contact button now identifies the pilot enquiry.
+
+## Ink blue and sea glass (9 Dec 2026)
+
+- Applied the selected colour direction to the public website. Ink blue carries headings and the wordmark, teal marks primary actions, and sea glass frames the shift demo and pricing. Amber continues to identify overdue equipment in the demo.
+
+## Hospital and aged care sample shifts (9 Dec 2026)
+
+- The homepage demo follows a ward phone at a sample hospital or a floor radio at a sample aged care facility. Staff and manager views share the same shift, so visitors can compare collection, overdue handover and return without restarting. All sample data and interactions stay in the browser.
+
+## Commercial frontend completion pass (9 Dec 2026)
+
+- Kept the current integration implementations after comparing the PR #31 squash on main. Used the existing action contracts for shift settings, staff transactions and plan publishing. Recorded remaining contract and staging checks in the team handoff.
+
+## Ink-blue public header (10 Dec 2026)
+
+- Applied the selected ink-blue header to the public website. Enlarged the AssetTap mark and wordmark and used sea glass for the manager login button. The phone menu keeps the same links and larger touch targets.
+
+## Plan feature controls (10 Dec 2026)
+
+- Moved plan feature editing ahead of price comparison. Added text-labelled on/off switches, visible plan names on save buttons and a separate location for changes that apply to every public plan. Current feature locks, permission checks and save actions still apply.
+
+## Stable plan feature layout (10 Dec 2026)
+
+- Kept the feature editor's status in a consistent, full-width row. On and Off labels take equal space, and feature cards size to the space inside the editor.
+
+## Shared AssetTap palette (10 Dec 2026)
+
+- Applied the public site’s ink blue, sea glass, teal and cool white across account, manager, owner, staff and shared-tablet screens. Consolidated colour values in the shared stylesheet and kept operational status colours distinct.
+- Made the workspace sidebar group labels larger and extra bold, including Today, Equipment and People in the manager area.
+- Added ink-blue backgrounds with bold white text to workspace navigation group headings on desktop and mobile.
+- Updated public hover, focus and selected states, buttons and icons to use blues. Replaced the green background in the For managers equipment photo with blue-grey and kept all equipment visible in the crop.
+
+## Checkout, plan changes and staff passkeys (10 Dec 2026)
+
+- Added a checkout order summary and secure Stripe hand-off for owners, including billing period, setup fee and renewal. Plan upgrades display Stripe’s amount due today and hold confirmation if the quote is unavailable.
+- Added inline plan hints, limits, team requests and restricted-account payment guidance. Preserved the selected Live board status, enabled six shift rows and improved shift selector contrast.
+- Built phone passkey sign-in, setup, removal and recovery with Employee ID and PIN available. Added manager counts and switch-off confirmation. Recorded signing limits and device tests in the team handoff.
+
+- Fixed the manager welcome page’s Get started button. It uses ink-blue text on white and a white keyboard focus outline against the dark panel.
+- Fixed text reflow on the manager welcome page. Checklist controls move beneath their descriptions when the column is narrow, and the welcome links can wrap inside the panel.
+
+## Legal website pages (10 Dec 2026)
+
+- Replaced the website’s Privacy Policy and Terms of Service placeholders with full, table-free review drafts. The pages render the source Markdown and show a draft notice.
+- Checked customer-facing wording against the repository’s data handling and payment flows. Documented unresolved decisions about provider locations, retention, GST, contracting details and versioned acceptance in the legal publication review.
+- Added separate legal agreement and optional promotional-email checkboxes to signup and pre-Stripe checkout. Both show a preview while recording is pending. The backend contract is in the team handoff.
+
+## Locked-feature upgrade dialog (10 Dec 2026)
+
+- Added a dismissible dialog with a blurred backdrop for locked manager features. The plan and interval links lead to the existing price review. Equipment safety controls remain directly accessible.
+- Clarified the next-invoice credit on downgrades and recorded the card-refund policy questions for backend and the owner.

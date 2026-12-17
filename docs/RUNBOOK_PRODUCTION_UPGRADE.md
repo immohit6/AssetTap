@@ -4,6 +4,8 @@
 
 **Update 6 Dec 2026: this runbook was written when 23-25 migrations were pending. The count is now 35 (production has the first 5 of 40; the newest is `20261231000800_dock_security_review`). The latest rehearsal (`scripts/rehearse-upgrade.mjs`, local) passes 56 of 56 checks. The release-gate wrapper is `PRODUCTION_RELEASE_PLAN.md`; where numbers below disagree, that file and `LAUNCH_READINESS.md` win.**
 
+**Update 8 Dec 2026: the rehearsal was re-run on real Postgres against the current code. Production is still at the first 5 migrations and 72 are now pending (77 in total, newest `20270110000400_emergency_controls`). Result: all 72 applied in order (slowest 184 ms), 93 of 93 checks passed (every row kept, owner role kept, legacy-credential and name-scrubbing effects as described below, row-level security and pinned search paths intact, no direct app writes, history tables still append-only). Still not proven: hosted Supabase behaviour on production itself. Nothing has been applied to production.**
+
 Plain-English summary: production is five migrations behind the code (older text said twenty-three; it is now thirty-five). It holds almost nothing real: 1 organisation, 1 facility, 1 staff member, 6 assets, 6 history rows (checked 3 Dec 2026, read-only). That is why this is low risk, and why it is best done **now, before real customers exist**.
 
 ## What the rehearsal showed (`node scripts/rehearse-upgrade.mjs`, 3 Dec 2026)

@@ -4,7 +4,8 @@ import { Alert, Card, PageHeader } from "@/components/ui";
 import { UpgradeNotice } from "@/components/UpgradeNotice";
 import { getManagerContext } from "@/lib/auth";
 import { loadOperations, percent } from "@/lib/operations-report";
-import { parseReportRange } from "@/lib/utilisation";
+import { ReportRange } from "@/components/ReportRange";
+import { localToday, parseReportRange } from "@/lib/utilisation";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Operations report" };
@@ -15,19 +16,16 @@ function Stat({ label, value, note }: { label: string; value: string | number; n
 
 export default async function OperationsReportPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { supabase, facility, facilities, can } = await getManagerContext();
-  const range = parseReportRange(await searchParams, facility.timezone);
+  const sp = await searchParams;
+  const range = parseReportRange(sp, facility.timezone);
+  const today = localToday(facility.timezone);
   const { report: r, error } = await loadOperations(supabase, facility.id, range);
-  if (error && /is not included in your/i.test(error.message)) return (<><PageHeader title="Operations report" /><UpgradeNotice feature="Operations report" what="The operations report counts inspections, tasks, quarantine and repair jobs for a facility, with a CSV download." canUpgrade={can("manage_billing")} /></>);
+  if (error && /is not included in your/i.test(error.message)) return (<><PageHeader title="Operations report" /><UpgradeNotice featureKey="operations_report" returnTo="/manage/reports/operations" flash={sp} feature="Operations report" what="The operations report counts inspections, tasks, quarantine and repair jobs for a facility, with a CSV download." canUpgrade={can("manage_billing")} /></>);
   return (
     <>
       <PageHeader title="Operations report" intro={`Inspections, recurring tasks, quarantine and repair jobs at ${facility.name}. These are counts, not rankings of people. Days follow ${facility.timezone}.`} />
       <p className="mb-3"><Link className="underline" href="/manage/reports">Back to the equipment use report</Link>{facilities.length > 1 && <> · <Link className="underline" href="/manage/reports/all-facilities">All facilities (owners and administrators)</Link></>}</p>
-      <form method="get" className="card mb-4 flex flex-wrap items-end gap-3">
-        <div><label htmlFor="from" className="label">From</label><input id="from" name="from" type="date" defaultValue={range.from} className="field" /></div>
-        <div><label htmlFor="to" className="label">To (included)</label><input id="to" name="to" type="date" defaultValue={range.to} className="field" /></div>
-        <button className="btn btn-primary">Show</button>
-        <a className="btn btn-secondary" href={`/manage/reports/operations/export?from=${range.from}&to=${range.to}`}>Download CSV</a>
-      </form>
+      <ReportRange range={range} today={today} exportHref={`/manage/reports/operations/export?from=${range.from}&to=${range.to}`} />
       {error || !r ? <Alert tone="danger">The report could not be loaded. Choose a range of up to 400 days and try again.</Alert> : (
         <div className="space-y-6">
           <section aria-labelledby="h-insp"><h2 id="h-insp" className="mb-2 text-lg font-semibold">Inspections</h2>
@@ -38,9 +36,9 @@ export default async function OperationsReportPage({ searchParams }: { searchPar
               <Stat label="With review items" value={r.inspections.flagged_runs} note={`${r.inspections.verified} verified, ${r.inspections.not_accepted} not accepted`} />
             </div>
             {r.inspections.by_plan.length > 0 && (
-              <div className="mt-3 overflow-x-auto"><table className="w-full min-w-[24rem] text-left text-sm"><caption className="sr-only">Inspections by plan</caption>
-                <thead className="bg-slate-100"><tr><th scope="col" className="p-2">Plan</th><th scope="col" className="p-2">Kind</th><th scope="col" className="p-2">Finished</th><th scope="col" className="p-2">Passed</th><th scope="col" className="p-2">Failed</th></tr></thead>
-                <tbody className="divide-y divide-slate-200">{r.inspections.by_plan.map((p) => <tr key={`${p.title}-${p.plan_type}`}><th scope="row" className="p-2 font-semibold">{p.title}</th><td className="p-2">{p.plan_type}</td><td className="p-2 tabular-nums">{p.runs}</td><td className="p-2 tabular-nums">{p.passed}</td><td className="p-2 tabular-nums">{p.failed}</td></tr>)}</tbody>
+              <div className="record-table-frame mt-3"><table role="table" className="record-table w-full text-left text-sm"><caption className="sr-only">Inspections by plan</caption>
+                <thead role="rowgroup" className="bg-slate-100"><tr role="row"><th role="columnheader" scope="col" className="p-2">Plan</th><th role="columnheader" scope="col" className="p-2">Kind</th><th role="columnheader" scope="col" className="p-2">Finished</th><th role="columnheader" scope="col" className="p-2">Passed</th><th role="columnheader" scope="col" className="p-2">Failed</th></tr></thead>
+                <tbody role="rowgroup" className="divide-y divide-slate-200">{r.inspections.by_plan.map((p) => <tr role="row" key={`${p.title}-${p.plan_type}`}><th role="rowheader" scope="row" className="p-2 font-semibold">{p.title}</th><td role="cell" className="p-2"><span className="record-label" aria-hidden="true">Kind</span>{p.plan_type}</td><td role="cell" className="p-2 tabular-nums"><span className="record-label" aria-hidden="true">Finished</span>{p.runs}</td><td role="cell" className="p-2 tabular-nums"><span className="record-label" aria-hidden="true">Passed</span>{p.passed}</td><td role="cell" className="p-2 tabular-nums"><span className="record-label" aria-hidden="true">Failed</span>{p.failed}</td></tr>)}</tbody>
               </table></div>
             )}
           </section>
@@ -53,9 +51,9 @@ export default async function OperationsReportPage({ searchParams }: { searchPar
               <Stat label="Skipped by a manager" value={r.tasks.skipped} />
             </div>
             {r.tasks.by_schedule.length > 0 && (
-              <div className="mt-3 overflow-x-auto"><table className="w-full min-w-[28rem] text-left text-sm"><caption className="sr-only">Tasks by schedule</caption>
-                <thead className="bg-slate-100"><tr><th scope="col" className="p-2">Task</th><th scope="col" className="p-2">Due</th><th scope="col" className="p-2">Done</th><th scope="col" className="p-2">Late</th><th scope="col" className="p-2">Missed</th><th scope="col" className="p-2">Skipped</th></tr></thead>
-                <tbody className="divide-y divide-slate-200">{r.tasks.by_schedule.map((s) => <tr key={s.title}><th scope="row" className="p-2 font-semibold">{s.title}</th><td className="p-2 tabular-nums">{s.total}</td><td className="p-2 tabular-nums">{s.done}</td><td className="p-2 tabular-nums">{s.done_late}</td><td className="p-2 tabular-nums">{s.missed}</td><td className="p-2 tabular-nums">{s.skipped}</td></tr>)}</tbody>
+              <div className="record-table-frame mt-3"><table role="table" className="record-table w-full text-left text-sm"><caption className="sr-only">Tasks by schedule</caption>
+                <thead role="rowgroup" className="bg-slate-100"><tr role="row"><th role="columnheader" scope="col" className="p-2">Task</th><th role="columnheader" scope="col" className="p-2">Due</th><th role="columnheader" scope="col" className="p-2">Done</th><th role="columnheader" scope="col" className="p-2">Late</th><th role="columnheader" scope="col" className="p-2">Missed</th><th role="columnheader" scope="col" className="p-2">Skipped</th></tr></thead>
+                <tbody role="rowgroup" className="divide-y divide-slate-200">{r.tasks.by_schedule.map((s) => <tr role="row" key={s.title}><th role="rowheader" scope="row" className="p-2 font-semibold">{s.title}</th><td role="cell" className="p-2 tabular-nums"><span className="record-label" aria-hidden="true">Due</span>{s.total}</td><td role="cell" className="p-2 tabular-nums"><span className="record-label" aria-hidden="true">Done</span>{s.done}</td><td role="cell" className="p-2 tabular-nums"><span className="record-label" aria-hidden="true">Late</span>{s.done_late}</td><td role="cell" className="p-2 tabular-nums"><span className="record-label" aria-hidden="true">Missed</span>{s.missed}</td><td role="cell" className="p-2 tabular-nums"><span className="record-label" aria-hidden="true">Skipped</span>{s.skipped}</td></tr>)}</tbody>
               </table></div>
             )}
           </section>
