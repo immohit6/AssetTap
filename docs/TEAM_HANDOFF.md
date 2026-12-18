@@ -2,6 +2,36 @@
 
 One place for "I need something from the other side". Add a line, say who has it, tick it off when done. Newest at the top of each list. See `docs/TEAM_WORKFLOW.md` for who owns what.
 
+## Public website rebuild in the AssetTap repo
+
+**Assigned to Claude Code by the owner, 12 Dec 2026.** Rebuild the public AssetTap website with a fresh visual design in `immohit6/AssetTap`. This supersedes the earlier brief for a separate codebase. Pull `dev/final-programme` and start an isolated branch from it. The existing website is a reference for behaviour and content. The latest approved homepage story and wordmark are in PR #37 and on staging.
+
+### Product and audience
+
+AssetTap tracks shared phones, radios, keys and tablets across shifts in Australian hospitals and aged care. Use plain Australian English. Explain how staff collect, return and hand over equipment, and how managers see what is available, who has an item and what needs attention. The approved identity is the four-tile AssetTap icon and Instrument Sans Semibold for the wordmark. Choose the rest of the visual direction for the rebuilt public site.
+
+### Public pages and journeys
+
+- **Homepage.** Use visual storytelling to show a fictional shared item through collection, handover and return. The existing hospital example follows a ward phone collected at 7:00 am, shown overdue on the manager board at 3:05 pm and returned on a shared tablet at 3:12 pm. Keep a hands-on option where visitors can choose Hospital or Aged care and switch between Staff and Manager views. Use clean scroll behaviour, a readable mobile layout and a reduced-motion experience. Label fictional examples.
+- **How it works.** Show the staff journeys below in plain steps. Link to the relevant existing product access and enquiries.
+- **For managers.** Show a sample live equipment board with an available item, an item held by a named fictional staff member and an overdue item. Explain equipment availability, return times, handover, faults and equipment history. The signed-in manager portal also supports equipment registration, QR printing and staff access. Explain inspections, recurring tasks and reports where those features are enabled.
+- **For customer organisation owners.** If the rebuild adds a public owners page, explain oversight of their own facilities, team access and subscriptions. Give multi-site buyers a direct enquiry route. AssetTap's internal platform owner is a separate role. The private console covers customers, pilots, plans, pricing, access, billing health, system controls and audit history.
+- **Pricing.** Keep the published catalogue as the source for plan names and order, released features, equipment limits, setup fees, monthly and annual prices, annual totals and GST treatment. Preserve the equipment-count recommendation, selected plan and billing interval into signup, and enquiry or unavailable states. Proposed Plus branding and prices were reviewed as concepts. They need owner approval and publication through the existing catalogue. Avoid free-trial claims.
+- **Public navigation and enquiries.** Preserve the existing routes for Home, How it works, For managers, Pricing, About, Contact, Privacy and Terms. Link to the real manager login, signup and demo or multi-site enquiries. Preserve existing legal copy and consent requirements. Present the Phone Dock as a hardware concept if it appears.
+
+### Staff workflows to explain
+
+- **Collect.** Scan the label or use an enrolled shared tablet, sign in with Employee ID and PIN, and collect. The confirmed collection shows the item and its return deadline. The manager board updates who has it.
+- **Return.** Scan the label again or select the held item on the shared tablet. When the return is confirmed, AssetTap records it in the item's history and shows it as available.
+- **Equipment handover.** The current holder offers an item, the colleague signs in and accepts, and AssetTap updates who holds it.
+- **Shift handover.** Where enabled, outgoing and incoming staff can each confirm their side on the shared tablet and leave a handover note. Equipment transfers are individually confirmed.
+
+### Implementation and review
+
+Start in `app/(marketing)/` and `app/marketing.css`. Use `components/BrandWordmark.tsx` for the approved logo, and `docs/CATALOGUE_CONTRACT.md` for pricing. Keep this assignment focused on the public website. The existing signed-in manager and platform owner portals, staff transactions, authentication, permissions, billing and Stripe checkout remain the systems behind the website links. Record any necessary contract change in this board.
+
+Run the repository checks and review the public routes at phone, tablet and desktop sizes. Verify keyboard navigation, reduced motion, pricing and signup links, and the demo path. Provide a staging preview for owner review and follow the existing production approval rules.
+
 ## Design to Backend · customer deletion
 
 - **Ready for review in PR #35.** The organisation detail page mounts `DeleteCustomer` for the platform owner, calls Claude's eligibility check and binds the deletion action to the validated organisation ID. The Customers page shows the action's result after redirect. Staging verification is pending with a disposable pilot, a customer with a live subscription and a non-owner.
