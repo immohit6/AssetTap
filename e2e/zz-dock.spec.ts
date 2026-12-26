@@ -12,7 +12,7 @@ test.describe("tablet: collect a phone (equipment allocation)", () => {
     const pat = await dockOn(tag);
     await page.goto("/kiosk");
     await signIn(page, pat);
-    await expect(page.getByRole("heading", { name: /Hi Pat Pca/ })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /^Hi Pat$/ })).toBeVisible();
     await expectNoA11yViolations(page, "kiosk with Collect phone");
     await page.getByRole("button", { name: "Collect phone" }).click();
     await expect(page.getByText(new RegExp(`E2E dock phone ${tag}`)).first()).toBeVisible();
