@@ -133,3 +133,14 @@ Each ID links to its row in the tables that follow. "Blocks" is D (demonstration
 4. No unresolved high-severity defect; every medium defect has an owner and date.
 5. Daily job ran on at least 95 % of days; System health shows no "Act now" item for more than a day.
 6. A restore drill and one incident rehearsal completed and dated.
+
+
+## Added by the independent audit remediation (11 Dec 2026)
+
+| Ref | Requirement | Owner or agent | Status | Blocks |
+| --- | --- | --- | --- | --- |
+| AU-01 | Approve and publish the final Terms and Privacy text (version names, effective date), then run `legal_publish_version` per environment. Until then checkout does not ask for acceptance. | Owner + lawyer | Backend built and tested; waiting on text | Commercial launch |
+| AU-02 | Decide the faster job schedule (finding 21): Vercel Pro cron, GitHub Actions schedule or Supabase pg_cron. Overdue and handover alerts currently run once a day. | Owner | Pending (cost) | Pilot with alerts; commercial launch |
+| AU-03 | Keep `platform_switches.customer_delete` OFF on production; enable only with explicit approval. | Owner | On in staging only | Production deletion |
+| AU-04 | Connect the email provider, then verify duplicate suppression with the idempotency key. | Owner | Pending provider | Commercial launch |
+| AU-05 | Re-run the signed-in audit on staging after Codex's next batch, including the new settings and checkbox screens. | Claude | Waiting on Codex | Pilot |

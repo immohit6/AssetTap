@@ -45,10 +45,22 @@ describe("assigned shift and its deadline (AM 07:00-15:15, PM 15:00-23:15, Night
     expect(await at("2026-06-11T03:00:00Z", "Night|double")).toEqual({ shift: "Night", due: "2026-06-11T15:15:00.000Z" });
   });
 
-  it("a choice of a shift that is not running is ignored (no cheating a later deadline)", async () => {
-    expect(await at("2026-06-10T09:00:00Z", "PM")).toEqual({ shift: "AM", due: "2026-06-10T15:15:00.000Z" });
-    expect(await at("2026-06-10T09:00:00Z", "PM|double")).toEqual({ shift: "AM", due: "2026-06-10T15:15:00.000Z" });
-    expect(await at("2026-06-10T09:00:00Z", "nonsense|||")).toEqual({ shift: "AM", due: "2026-06-10T15:15:00.000Z" });
+  it("a choice of a shift that is not running is REFUSED, never quietly replaced by another shift's deadline (audit finding 12)", async () => {
+    for (const choice of ["PM", "PM|double", "nonsense|||", "|double", "am"]) {
+      await expect(at("2026-06-10T09:00:00Z", choice), choice).rejects.toThrow(/not available/);
+    }
+    expect(await at("2026-06-10T09:00:00Z", "AM")).toEqual({ shift: "AM", due: "2026-06-10T15:15:00.000Z" });
+  });
+
+  it("a double shift works only for a pair the manager approved (audit finding 11)", async () => {
+    await db.query(`update public.facilities set double_shift_pairs = '[["PM","Night"]]'::jsonb where id = $1`, [a.facilityId]);
+    await expect(at("2026-06-10T09:00:00Z", "AM|double")).rejects.toThrow(/double shift is not set up/);
+    expect(await at("2026-06-10T18:00:00Z", "PM|double")).toEqual({ shift: "PM", due: "2026-06-11T07:15:00.000Z" });
+    // the staff choice list offers a double only where it is approved
+    const o = (await db.query<{ o: { name: string; double_until: string | null }[] }>(`select public._shift_options($1, '2026-06-10T15:05:00Z'::timestamptz) as o`, [a.facilityId])).rows[0]!.o;
+    expect(o.find((x) => x.name === "AM")!.double_until).toBeNull();
+    expect(o.find((x) => x.name === "PM")!.double_until).not.toBeNull();
+    await db.query(`update public.facilities set double_shift_pairs = '[["AM","PM"],["PM","Night"],["Night","AM"]]'::jsonb where id = $1`, [a.facilityId]);
   });
 
   it("keeps local times across daylight saving (Melbourne, Sunday 4 Oct 2026)", async () => {

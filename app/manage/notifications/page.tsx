@@ -25,7 +25,7 @@ export default async function NotificationsPage() {
   const email = channelStatus().find((c) => c.channel === "email");
   return (
     <>
-      <PageHeader title="Notifications" intro="Alerts from the last 30 days that were sent to you. You choose which kinds you get in Settings; safety alerts are always included. AssetTap is not an emergency alarm: for an emergency, follow your facility's own procedure." />
+      <PageHeader title="Notifications" intro="Alerts from the last 30 days that were sent to you. You choose which kinds you get in Settings; safety alerts are always included. Asset Tap is not an emergency alarm: for an emergency, follow your facility's own procedure." />
       {!email?.enabled && <Alert tone="info" className="mb-4">Email alerts are not switched on yet, so this page is where your alerts appear.</Alert>}
       {data.unread > 0 && <form action={markAllReadAction} className="mb-4"><SubmitButton pendingText="Saving…" className="btn btn-secondary">Mark all {data.unread} as read</SubmitButton></form>}
       {items.length === 0 ? <EmptyState title="No notifications">When something needs your attention it will appear here.</EmptyState> : (

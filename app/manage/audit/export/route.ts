@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { AUDIT_LABEL, parseAuditFilters, queryAudit } from "@/lib/audit";
-import { getManagerContext } from "@/lib/auth";
+import { getExportContext } from "@/lib/auth";
 import { toCsv } from "@/lib/csv";
 import { formatInTimeZone } from "@/lib/time";
 
@@ -9,7 +9,7 @@ const MAX_ROWS = 10_000;
 
 export async function GET(request: NextRequest) {
   const filters = parseAuditFilters(Object.fromEntries(request.nextUrl.searchParams));
-  const { supabase, facility, can } = await getManagerContext();
+  const { supabase, facility, can } = await getExportContext();
   if (!can("view_audit")) return new NextResponse("You don't have access to the admin log.", { status: 403 });
   const { rows, error } = await queryAudit(supabase, facility.id, facility.timezone, filters, MAX_ROWS);
   if (error) return new NextResponse("Could not export the admin log.", { status: 500 });

@@ -6,7 +6,7 @@ import { getManagerContext } from "@/lib/auth";
 import { markOnboardingAction } from "./actions";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Welcome to AssetTap" };
+export const metadata: Metadata = { title: "Welcome to Asset Tap" };
 
 interface Onboarding { steps: { key: string; done: boolean }[]; done: number; total: number; welcome_seen: boolean; completed: boolean }
 
@@ -40,20 +40,20 @@ export default async function WelcomePage() {
   return (
     <div className="space-y-8">
       <section className="rounded-2xl bg-gradient-to-br from-brand-700 to-brand-900 px-5 py-10 text-white shadow-lg sm:px-10">
-        <h1 className="text-3xl font-bold sm:text-4xl">Welcome to AssetTap{name ? `, ${name}` : ""}.</h1>
+        <h1 className="text-3xl font-bold sm:text-4xl">Welcome to Asset Tap{name ? `, ${name}` : ""}.</h1>
         <p className="mt-3 text-xl font-semibold text-brand-100">Less time chasing equipment. More time caring.</p>
-        <p className="mt-4 max-w-2xl text-brand-50">AssetTap gives you a smarter way to manage your facility&apos;s equipment, improve staff accountability and keep essential assets where they belong.</p>
+        <p className="mt-4 max-w-2xl text-brand-50">Asset Tap gives you a smarter way to manage your facility&apos;s equipment, improve staff accountability and keep essential assets where they belong.</p>
         <div className="mt-6 flex flex-wrap gap-3">
           <form action={markOnboardingAction} className="max-w-full"><input type="hidden" name="step" value="welcome" /><input type="hidden" name="go" value="start" />
             <SubmitButton className="btn bg-white text-brand-900 hover:bg-brand-50 focus-visible:outline-white!" pendingText="One moment…">Get started</SubmitButton></form>
           <form action={markOnboardingAction} className="max-w-full"><input type="hidden" name="step" value="welcome" /><input type="hidden" name="go" value="explore" />
-            <SubmitButton className="btn border border-white/70 bg-transparent text-white hover:bg-white/10" pendingText="One moment…">Explore AssetTap</SubmitButton></form>
+            <SubmitButton className="btn border border-white/70 bg-transparent text-white hover:bg-white/10" pendingText="One moment…">Explore Asset Tap</SubmitButton></form>
           <Link href="/help/getting-started" className="btn border border-white/70 bg-transparent text-center text-white hover:bg-white/10">View getting-started guide</Link>
         </div>
       </section>
 
       <section aria-labelledby="features-title">
-        <h2 id="features-title" className="sr-only">What AssetTap does</h2>
+        <h2 id="features-title" className="sr-only">What Asset Tap does</h2>
         <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
           {FEATURES.map((f) => (
             <li key={f.title} className="card h-full"><h3 className="font-semibold text-brand-900">{f.title}</h3><p className="mt-2 text-sm text-slate-700">{f.body}</p></li>

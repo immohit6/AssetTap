@@ -1,33 +1,33 @@
 # Privacy policy
 
-> **In plain English.** AssetTap helps organisations track shared equipment. We handle staff identity and equipment activity so a facility can see who has an item and when it is due back. Please keep information about patients and residents out of AssetTap. You can contact us about your information at any time.
+> **In plain English.** Asset Tap helps organisations track shared equipment. We handle staff identity and equipment activity so a facility can see who has an item and when it is due back. Please keep information about patients and residents out of Asset Tap. You can contact us about your information at any time.
 
 ## 1. Who we are
 
-AssetTap is a web service for tracking shared workplace equipment such as phones, radios, keys and tablets. You can contact us about this policy at [admin@assettap.com.au](mailto:admin@assettap.com.au).
+Asset Tap is a web service for tracking shared workplace equipment such as phones, radios, keys and tablets. You can contact us about this policy at [admin@assettap.com.au](mailto:admin@assettap.com.au).
 
 This policy describes how we handle personal information. Australian privacy laws, including the *Privacy Act 1988* (Cth) and Australian Privacy Principles, apply where their requirements are met.
 
-## 2. Your organisation and AssetTap
+## 2. Your organisation and Asset Tap
 
-The customer organisation decides who can use AssetTap, which staff are added and what gets recorded. We handle its staff information to provide, secure and support the service. We also deal directly with account holders, billing contacts and people who contact AssetTap.
+The customer organisation decides who can use Asset Tap, which staff are added and what gets recorded. We handle its staff information to provide, secure and support the service. We also deal directly with account holders, billing contacts and people who contact Asset Tap.
 
 If you are a staff member, your employer or facility can explain why it records your activity. You can also contact us directly about information we hold.
 
 ## 3. What we collect
 
 - **Staff details.** A display name, Employee ID and, for guest staff where applicable, agency and access dates. We store one-way protected versions of PINs, setup codes and badge identifiers for sign-in.
-- **Passkeys, where available.** When you add one, we keep its public key and identifier, the phone name and dates it was added or used. Your fingerprint, face data and private key stay with your device or passkey provider. AssetTap does not receive them.
+- **Passkeys, where available.** When you add one, we keep its public key and identifier, the phone name and dates it was added or used. Your fingerprint, face data and private key stay with your device or passkey provider. Asset Tap does not receive them.
 - **Equipment activity.** Collections, returns, handovers and faults, with relevant dates, times and people. Customers can also record inspection results, attachments and notes.
 - **Accounts and enquiries.** Manager names, email addresses, account and sign-in information, contact details provided in an enquiry and a history of relevant administrative actions.
-- **Billing.** Contact details, plan, invoice and payment information, and references supplied by Stripe. Stripe handles card details on its payment page. AssetTap does not receive full card numbers.
+- **Billing.** Contact details, plan, invoice and payment information, and references supplied by Stripe. Stripe handles card details on its payment page. Asset Tap does not receive full card numbers.
 - **Technical information.** Sign-in attempt records, network or device information needed for security and basic information about errors. We use cookies and browser storage for sign-in, site security and choices such as the selected facility or whether to show a passkey prompt.
 
-Please do not enter or upload information about patients, residents or clients. Avoid putting names, identifying details or faces into equipment notes or images. If information is added by mistake, tell your organisation or contact AssetTap so we can help address it.
+Please do not enter or upload information about patients, residents or clients. Avoid putting names, identifying details or faces into equipment notes or images. If information is added by mistake, tell your organisation or contact Asset Tap so we can help address it.
 
 ## 4. How we collect it
 
-We collect information from your organisation when it sets up the service, from you when you sign in, use the service or contact us, and from Stripe when it reports billing events. Organisations may provide staff information before those staff use AssetTap.
+We collect information from your organisation when it sets up the service, from you when you sign in, use the service or contact us, and from Stripe when it reports billing events. Organisations may provide staff information before those staff use Asset Tap.
 
 ## 5. Why we use it
 
@@ -37,7 +37,7 @@ We collect information from your organisation when it sets up the service, from 
 - Provide support, fix problems and improve reliability.
 - Administer subscriptions, manage payments and meet legal obligations.
 
-AssetTap can apply rules set by the organisation, such as access restrictions and equipment return times. Your organisation decides what action to take about staff activity.
+Asset Tap can apply rules set by the organisation, such as access restrictions and equipment return times. Your organisation decides what action to take about staff activity.
 
 ## 6. Who we share it with and where it is handled
 

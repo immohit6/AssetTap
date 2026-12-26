@@ -1,4 +1,4 @@
-# You’re invited to AssetTap at {{organisation_name}}
+# You’re invited to Asset Tap at {{organisation_name}}
 
 ## Message
 

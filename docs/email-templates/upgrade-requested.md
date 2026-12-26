@@ -1,4 +1,4 @@
-# Your team has requested an AssetTap upgrade
+# Your team has requested an Asset Tap upgrade
 
 ## Message
 

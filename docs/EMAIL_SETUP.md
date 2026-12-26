@@ -94,3 +94,27 @@ task (M7.1).
 4. Try it with Gmail and Outlook to see if it lands in the inbox, not spam.
 
 Until step 7 has been done and recorded, Issue 4 is **implemented, but needs external configuration**. It is not complete.
+
+## The sending addresses live in the owner portal (added 13 Dec 2026)
+
+The addresses and display names AssetTap's own emails are sent from are entered in the owner portal under **Company details, Emails Asset Tap sends**, in four groups:
+
+| Group | Used for | If empty |
+| --- | --- | --- |
+| Staff | overdue, handover, task, inspection and fault alerts to staff | uses the admin address |
+| Admin | plan, billing, invitation and security notices to managers and account owners, and win-back messages | nothing admin can be sent |
+| Billing | invoices, receipts and payment notices (nothing queued sends one yet; the address is ready) | uses the admin address; replies go to the accounts email if set, else support |
+| Promotional | marketing only | nothing promotional can be sent (never falls back) |
+
+The app reads them with `getContacts().senders` (`lib/company.ts`, rules in `pickSenders` in `lib/company-format.ts`) and every email is addressed in one place, `lib/notifications/streams.ts`:
+
+- Queued alerts (`drainOutbox`) are all **staff** emails. The authenticator-reset notice (`drainAccountNotices`) and the plan-change notice to the owner (`drainOwnerNotices`) are **admin** emails. A new alert kind cannot be added without choosing its stream (it is a type error).
+- `addressed(message, stream, routing)` stamps `from`, `stream` and `replyTo`; whatever a caller put there is replaced. Replies go to the support address (promotions: the sales address).
+- With no address for a kind, that drain claims nothing and the work waits in its queue until the owner enters one. Staff alerts fall back to the admin address; promotions never fall back, and nothing but a promotion is ever sent from the promotional address.
+- Promotional email must go through `addressedPromotion`, which also refuses to build a message without two https unsubscribe links: `unsubscribeUrl` (a page) and `unsubscribeOneClickUrl` (the address a mail program POSTs to). Both come from `unsubscribeUrls(appUrl, userId)` in `lib/marketing.ts`: a link signed with a key derived from `PIN_PEPPER`, so it cannot be forged for someone else and needs no sign-in.
+- **Consent is checked by the sender, every time.** A person is subscribed only if they ticked "News and offers from Asset Tap" in Settings (off by default). Before sending any promotional email, ask `marketing_is_subscribed(user_id)` (service role); no record means no. Every change, including unsubscribes, is kept in the append-only `marketing_consent_events`. Account, security, billing, plan and safety emails are not promotional and are never governed by this choice.
+- **Provider: send both List-Unsubscribe headers.** `List-Unsubscribe: <unsubscribeUrl>, <unsubscribeOneClickUrl>` and `List-Unsubscribe-Post: List-Unsubscribe=One-Click` (RFC 8058), so Gmail and Apple Mail show their own Unsubscribe button. `/api/unsubscribe` accepts only POST. `/unsubscribe` only shows a button, so mail scanners that open every link cannot unsubscribe anyone by accident.
+- **Send a test email** (Company details, one button per group): sends one clearly labelled test to the owner's OWN sign-in address, from the SAVED address of that kind. The recipient is returned by the database after it checks the owner role and a fresh authenticator code, applies a limit of 10 an hour and audits it, so the button cannot be used to mail anyone else. Nothing is sent, counted or audited until a provider is connected and an address is saved for that kind.
+- **When the provider is connected in `lib/notifications/sender.ts`:** send each message from `message.from`, set `Reply-To` from `message.replyTo`, add `List-Unsubscribe` from `message.unsubscribeUrl`, and refuse (and log without personal data) any message that has no `from`. Only addresses and names are stored: the provider's API key or SMTP password go only in the host's environment settings, never in the owner portal, the database or the repository.
+
+Supabase's sign-in emails (confirm account, reset password) are sent by Supabase itself, so that address has to be entered once in the Supabase dashboard under Authentication, Emails, SMTP Settings. The portal cannot change that.

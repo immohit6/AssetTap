@@ -67,11 +67,37 @@ export async function manageAssetAction(formData: FormData) {
 export async function createStaffAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const parsed = staffSchema.safeParse({ displayName: formData.get("displayName"), employeeRef: formData.get("employeeRef") });
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Enter a name and an Employee ID." };
-  const { supabase, facility, orgId } = await getManagerContext();
+  const { supabase, facility, orgId, can } = await getManagerContext();
+  // Optional designation. Only managers allowed to allocate equipment may set one; the database re-checks this.
+  const rawRole = String(formData.get("roleId") ?? "");
+  const role = rawRole ? uuidSchema.safeParse(rawRole) : null;
+  if (rawRole && !role?.success) return { error: "Choose a designation from the list." };
+  if (role?.success && !can("manage_allocation")) return { error: "You don't have access to set a designation." };
   const r = await createStaffWithSetupCode(supabase, orgId, facility.id, parsed.data.displayName, parsed.data.employeeRef);
   if (!r.ok) return { error: /duplicate key|unique/i.test(r.error) ? "That Employee ID is already used in your organisation." : friendlyDbError(r.error) };
+  let roleNote = "";
+  if (role?.success && r.staffId) {
+    const { data, error } = await supabase.rpc("dock_staff_designation_set", { p_staff: r.staffId, p_role: role.data, p_reason: "Set when the staff member was added" });
+    const failed = error || (data as { ok?: boolean } | null)?.ok === false;
+    roleNote = failed ? " Their designation could not be saved: set it under Equipment, Dock hardware and who is what." : " Designation saved.";
+  }
   revalidatePath("/manage/staff");
-  return { ok: true, message: `${parsed.data.displayName} added. Give them this code so they can choose their own PIN.`, secret: { label: `Setup code for ${parsed.data.displayName} (valid 7 days)`, value: r.code } };
+  return { ok: true, message: `${parsed.data.displayName} added.${roleNote} Give them this code so they can choose their own PIN.`, secret: { label: `Setup code for ${parsed.data.displayName} (valid 7 days)`, value: r.code } };
+}
+
+/** Sets or changes a person's professional designation from the Staff list. The database re-checks permission, the role, and that the person is active. */
+export async function setStaffDesignationAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const staff = uuidSchema.safeParse(formData.get("staffId"));
+  const role = uuidSchema.safeParse(formData.get("roleId"));
+  if (!staff.success || !role.success) return { error: "Choose a designation from the list." };
+  const { supabase, can } = await getManagerContext();
+  if (!can("manage_allocation")) return { error: "You don't have access to set a designation." };
+  const { data, error } = await supabase.rpc("dock_staff_designation_set", { p_staff: staff.data, p_role: role.data, p_reason: "Set from the Staff list" });
+  if (error) return { error: friendlyDbError(error.message) };
+  if ((data as { ok?: boolean; message?: string } | null)?.ok === false) return { error: "That could not be saved. Please try again." };
+  revalidatePath("/manage/staff");
+  const changed = (data as { changed?: boolean } | null)?.changed;
+  return { ok: true, message: changed === false ? "They already have that designation." : "Designation saved." };
 }
 
 /** Ends the person's current PIN (if any) and creates a new one-time setup code. Also how a missing Employee ID is added. */
@@ -344,6 +370,32 @@ export async function saveNotificationPrefsAction(formData: FormData) {
     if (error) backError("/manage/settings", errorCodeFromDb(error.message));
   }
   backOk("/manage/settings", "prefs_saved");
+}
+
+const routeUsers = z.array(z.string().uuid()).max(25);
+
+/**
+ * Who gets which kind of alert at this facility. Each kind lists the managers ticked for it; none ticked means everyone who manages the
+ * facility, as before. The database checks the role, that the facility is the manager's own, and that everyone chosen manages it too.
+ */
+export async function saveAlertRoutesAction(formData: FormData) {
+  const { supabase, facility } = await getManagerContext();
+  const chosen = PERSONAL_ALERT_KINDS.map(({ kind }) => ({ kind, users: routeUsers.safeParse(formData.getAll(`route_${kind}`)) }));
+  if (chosen.some((c) => !c.users.success)) backError("/manage/settings", "route_invalid");
+  for (const c of chosen) {
+    const { error } = await supabase.rpc("set_alert_route", { p_facility_id: facility.id, p_kind: c.kind, p_users: c.users.data });
+    if (error) backError("/manage/settings", errorCodeFromDb(error.message));
+  }
+  backOk("/manage/settings", "routes_saved");
+}
+
+/** Opt in or out of Asset Tap's own news and offers. Off unless the person turns it on; each change is recorded with the time. */
+export async function saveMarketingChoiceAction(formData: FormData) {
+  const { supabase } = await getManagerContext();
+  const on = formData.get("news") === "on";
+  const { error } = await supabase.rpc("my_marketing_set", { p_subscribed: on });
+  if (error) backError("/manage/settings", errorCodeFromDb(error.message));
+  backOk("/manage/settings", on ? "marketing_on" : "marketing_off");
 }
 
 // ----------------------------------------------------------- shifts and due times

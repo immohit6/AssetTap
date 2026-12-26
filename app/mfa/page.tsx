@@ -31,7 +31,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const title = { challenge: "Enter your code", mandatory: "Set up two-step sign-in again", intro: "Extra security for your account", enrol: "Set up two-step sign-in" }[mode];
   return (
     <AccountFrame title={title}>
-      {mode === "mandatory" && <p className="mb-4 rounded-lg bg-amber-50 p-3 text-amber-900">Your authenticator was reset by AssetTap. Set it up again to get back into your account.</p>}
+      {mode === "mandatory" && <p className="mb-4 rounded-lg bg-amber-50 p-3 text-amber-900">Your authenticator was reset by Asset Tap. Set it up again to get back into your account.</p>}
       <MfaPanel mode={mode} next={mode === "enrol" ? "/manage/account/security" : "/manage"} />
       {mode === "challenge" && <RecoveryRequest />}
       <form action={logoutAction} className="mt-4 text-center"><button className="underline text-sm text-slate-700">Log out</button></form>

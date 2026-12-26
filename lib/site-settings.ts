@@ -22,8 +22,8 @@ const defaults: SiteSettings = {
   heroCopy: "Track who has the ward phone, radio or medication room key. Staff scan to collect and return equipment, and managers can see who has it.",
   founderStory: [
     "I’m a nurse. Over ten years in nursing, I’ve spent more time than I’d like looking for ward phones, radios and keys. You ask the team who had the phone last. Someone thinks it was returned, someone else thinks it’s still out, and you’re piecing it together while the shift is already underway.",
-    "I started AssetTap because I wanted a straightforward answer to a question we kept asking. Who has it right now? A simple scan when someone collects or returns a piece of equipment gives the next person somewhere to look.",
-    "I built AssetTap around the way care teams already work. Staff use a phone camera or a shared ward tablet. Managers can see what’s out, what’s overdue and what needs attention. I want teams to spend less of their shift chasing equipment and more of it doing the work they came to do.",
+    "I started Asset Tap because I wanted a straightforward answer to a question we kept asking. Who has it right now? A simple scan when someone collects or returns a piece of equipment gives the next person somewhere to look.",
+    "I built Asset Tap around the way care teams already work. Staff use a phone camera or a shared ward tablet. Managers can see what’s out, what’s overdue and what needs attention. I want teams to spend less of their shift chasing equipment and more of it doing the work they came to do.",
   ].join("\n\n"),
   contactEmail: CONTACT_EMAIL,
   monthlyPrice: 129,

@@ -35,7 +35,7 @@ export default async function BillingHealthPage({ searchParams }: { searchParams
   const name = (id: string | null) => rows.find((r) => r.org_id === id)?.name ?? "unknown organisation";
   return (
     <>
-      <PageHeader title="Billing health" intro={`What AssetTap holds for each organisation's subscription. Mode: ${hasStripe ? (keyIsLive() ? "LIVE Stripe" : "Stripe TEST mode") : "Stripe not connected"}. A payment that is overdue for more than ${snap.grace_days} days stops new items being added; collecting and returning equipment always keeps working. This page only reads.`} />
+      <PageHeader title="Billing health" intro={`What Asset Tap holds for each organisation's subscription. Mode: ${hasStripe ? (keyIsLive() ? "LIVE Stripe" : "Stripe TEST mode") : "Stripe not connected"}. A payment that is overdue for more than ${snap.grace_days} days stops new items being added; collecting and returning equipment always keeps working. This page only reads.`} />
       <div className="grid gap-3 sm:grid-cols-3">
         {[["Organisations with billing", rows.length], ["Payment overdue", overdue.length], ["New items blocked", blocked.length]].map(([k, v]) => (
           <div key={String(k)} className="rounded-lg border border-slate-200 bg-white p-3"><p className="text-sm text-slate-600">{k}</p><p className="mt-1 text-2xl font-semibold">{v}</p></div>
@@ -47,10 +47,10 @@ export default async function BillingHealthPage({ searchParams }: { searchParams
         <p className="mt-3"><Link className="btn btn-primary" href="/platform/billing-health?check=1" aria-disabled={!hasStripe}>Run the comparison</Link></p>
         {checkError && <Alert tone="warning" className="mt-3">{checkError}</Alert>}
         {findings && (findings.length === 0
-          ? <Alert tone="success" className="mt-3">AssetTap and Stripe agree on every subscription.</Alert>
+          ? <Alert tone="success" className="mt-3">Asset Tap and Stripe agree on every subscription.</Alert>
           : <ul className="mt-3 divide-y divide-slate-200">{findings.map((f, i) => (
               <li key={i} className="py-2"><p className="font-medium">{DESCRIBE[f.kind]}</p>
-                <p className="text-sm text-slate-700">{"org_id" in f && f.org_id ? name(f.org_id) : "—"}{"ours" in f ? `: AssetTap says ${f.ours}, Stripe says ${f.theirs}` : ""}{"subscription" in f ? ` (${f.subscription})` : ""}{"subscriptions" in f ? ` (${f.subscriptions.join(", ")})` : ""}</p></li>))}</ul>)}
+                <p className="text-sm text-slate-700">{"org_id" in f && f.org_id ? name(f.org_id) : "—"}{"ours" in f ? `: Asset Tap says ${f.ours}, Stripe says ${f.theirs}` : ""}{"subscription" in f ? ` (${f.subscription})` : ""}{"subscriptions" in f ? ` (${f.subscriptions.join(", ")})` : ""}</p></li>))}</ul>)}
       </Card>
 
       <h2 className="mt-8 text-lg font-semibold">Organisations</h2>

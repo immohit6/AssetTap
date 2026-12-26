@@ -65,8 +65,8 @@ describe("early collection and shift choice", () => {
     await db.query(`insert into public.shifts (org_id, facility_id, name, starts_at, ends_at) values ($1, $2, 'AM', '07:00', '15:15'), ($1, $2, 'PM', '15:00', '23:15'), ($1, $2, 'Night', '23:00', '07:15')`, [fresh.orgId, fresh.facilityId]);
     expect(await at("2026-06-10T14:50:00Z")).toEqual({ shift: "AM", due: "2026-06-10T15:15:00.000Z" });            // the running shift is the default
     expect(await at("2026-06-10T14:50:00Z", "PM")).toEqual({ shift: "PM", due: "2026-06-10T23:15:00.000Z" });     // 10 minutes early: allowed
-    expect(await at("2026-06-10T14:40:00Z", "PM")).toEqual({ shift: "AM", due: "2026-06-10T15:15:00.000Z" });     // 20 minutes early: ignored
-    expect(await at("2026-06-10T09:00:00Z", "Night")).toEqual({ shift: "AM", due: "2026-06-10T15:15:00.000Z" });  // hours ahead: ignored
+    await expect(at("2026-06-10T14:40:00Z", "PM")).rejects.toThrow(/not available/);     // 20 minutes early: refused, not quietly given the AM deadline
+    await expect(at("2026-06-10T09:00:00Z", "Night")).rejects.toThrow(/not available/);  // hours ahead: refused
     expect(await at("2026-06-10T22:50:00Z", "Night")).toEqual({ shift: "Night", due: "2026-06-11T07:15:00.000Z" });
   });
   it("the staff choice list offers the shift about to start, flagged as starting soon", async () => {

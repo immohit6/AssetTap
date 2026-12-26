@@ -44,6 +44,34 @@ async function get(path: string): Promise<Record<string, unknown>> {
   return json;
 }
 
+async function del(path: string): Promise<Record<string, unknown>> {
+  const env = serverEnv();
+  if (!env.STRIPE_SECRET_KEY) throw new StripeError(503, "not_configured");
+  const res = await fetch(`${base()}${path}`, { method: "DELETE", headers: { Authorization: `Bearer ${env.STRIPE_SECRET_KEY}` }, signal: AbortSignal.timeout(15_000) });
+  const json = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+  if (!res.ok) throw new StripeError(res.status, "stripe_error");
+  return json;
+}
+
+/**
+ * Cancels a SECOND subscription that the same customer ended up with (two tabs, or a delayed confirmation). Only ever a subscription whose own
+ * metadata names this organisation, and only when it is not the one AssetTap treats as current. Safe to repeat: a subscription that is already
+ * gone counts as done. Returns "cancelled" or "already_gone". Any refund of what it charged is an operator decision, not automatic.
+ */
+export async function cancelExtraSubscription(subscriptionId: string, orgId: string, keepSubscriptionId: string | null): Promise<"cancelled" | "already_gone"> {
+  if (!/^sub_[A-Za-z0-9_]{4,200}$/.test(subscriptionId)) throw new StripeError(400, "bad_subscription");
+  if (keepSubscriptionId && subscriptionId === keepSubscriptionId) throw new StripeError(409, "would_cancel_current");
+  let current: Record<string, unknown>;
+  try { current = await get(`/v1/subscriptions/${subscriptionId}`); }
+  catch (e) { if (e instanceof StripeError && e.status === 404) return "already_gone"; throw e; }
+  const meta = current.metadata as Record<string, unknown> | undefined;
+  if (meta?.org_id !== orgId) throw new StripeError(409, "wrong_subscription");   // never cancel someone else's subscription
+  if (current.status === "canceled") return "already_gone";
+  try { await del(`/v1/subscriptions/${subscriptionId}`); }
+  catch (e) { if (e instanceof StripeError && e.status === 404) return "already_gone"; throw e; }
+  return "cancelled";
+}
+
 export interface PlanChangeInput {
   subscriptionId: string; priceId: string; planKey: string; interval: string; quantity: number; orgId: string; idempotencyKey: string;
   /**

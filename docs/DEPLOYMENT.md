@@ -25,6 +25,7 @@ A third Supabase project ("immohit6's Project", Singapore) exists and is paused;
 | `PIN_PEPPER` | Vercel, **Sensitive** | 16+ chars, ideally 64 random. Server only. **Changing it invalidates every stored staff credential** (see rotation). |
 | `APP_URL` | Vercel | Public base URL, no trailing slash; used for QR labels and kiosk links. Changing it breaks printed labels. |
 | `STAFF_PASSKEYS_ENABLED` | Vercel | Set to `1` to let staff add and use passkeys on their own phones. **Off when empty.** Do not set it in production until the owner approves (decision D-088). |
+| `ALLOW_CUSTOMER_DELETE` | Vercel | Set to `1` to switch on the platform owner's Delete customer action. **Off when empty. Staging only until the owner approves** (decision D-093). The database also needs a fresh authenticator code, the exact name and no live subscription. |
 | `WEBAUTHN_RP_ID` | Vercel (optional) | Host name passkeys belong to (no scheme or port). Defaults to the host of `APP_URL`. Changing it later makes existing passkeys stop working (PIN sign-in still works). |
 | `WEBAUTHN_ORIGINS` | Vercel (optional) | Comma-separated exact origins passkeys may be used from, each `https://...` on the relying-party host. Defaults to the origin of `APP_URL`. |
 
@@ -197,3 +198,10 @@ Set these on the site (test-mode ids on staging). They are ids, not secrets. If 
 | `STRIPE_PRICE_PLUS_MONTHLY` / `STRIPE_PRICE_PLUS_ANNUAL` | Plus (internal key `business`) |
 
 The earlier names (`STRIPE_PRICE_STARTER_*`, `_PROFESSIONAL_*`, `_BUSINESS_*`) still work, and the new name wins when both exist. After renaming rows in Vercel, redeploy. See D-089.
+
+
+## Per-environment switches added by the audit remediation
+
+- **`platform_switches.customer_delete`** (database): customer deletion is refused by the database unless this is `true`. It is `true` on staging only. Never enable it on production without the owner's approval. Enable with `update public.platform_switches set enabled = true where key = 'customer_delete'` (run as the database owner) and also set `ALLOW_CUSTOMER_DELETE=1` on the web project.
+- **Legal versions:** after the lawyer approves the text, publish with `select public.legal_publish_version('terms', '<version>', '<effective date>')` and the same for `'privacy'`. Until then checkout does not ask for acceptance. Versions cannot be edited or removed.
+- **Scheduled jobs:** still once a day on the free plan (finding 21). A faster cadence needs Vercel Pro cron, a GitHub Actions schedule or Supabase pg_cron calling `/api/jobs/notifications` with `CRON_SECRET`.

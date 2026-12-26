@@ -12,7 +12,7 @@ interface Change {
   affected: { facilities?: { name: string; paused: Asset[]; reactivated: Asset[]; paused_but_out: Asset[] }[] }; emailed: boolean;
 }
 const money = (c: number) => `${c < 0 ? "-" : ""}$${(Math.abs(c) / 100).toFixed(2)}`;
-const SOURCE: Record<string, string> = { in_app: "In AssetTap", provider: "Stripe portal", operator: "AssetTap admin" };
+const SOURCE: Record<string, string> = { in_app: "In Asset Tap", provider: "Stripe portal", operator: "Asset Tap admin" };
 
 /** Every customer's plan changes, with prices, revenue change and affected items. AssetTap owners only. */
 export default async function PlanChangesPage() {

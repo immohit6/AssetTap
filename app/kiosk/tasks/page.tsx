@@ -1,6 +1,6 @@
 import { StaffScreen } from "@/components/StaffScreen";
+import { StaffBackLink, StaffHeading, StaffMessage } from "@/components/StaffPresentation";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { TaskFlow } from "@/components/TaskFlow";
 import { currentKiosk } from "../actions";
 import { kioskTaskAct, kioskTasksList } from "./actions";
@@ -13,10 +13,7 @@ export default async function KioskTasksPage() {
   if (!kiosk.ok || !kiosk.facility_name) {
     return (
       <StaffScreen>
-        <div className="mx-auto max-w-md px-4 py-16 text-center">
-          <h1 className="text-2xl font-bold">This tablet isn&apos;t set up</h1>
-          <p className="mt-3 text-slate-700">{kiosk.message}</p>
-        </div>
+        <StaffMessage title="This tablet isn't set up" icon="tablet"><p>{kiosk.message}</p></StaffMessage>
       </StaffScreen>
     );
   }
@@ -24,10 +21,9 @@ export default async function KioskTasksPage() {
   return (
     <StaffScreen>
       <div className="mx-auto max-w-md px-4 py-8">
-        <h1 className="text-2xl font-bold">Tasks</h1>
-        <p className="text-slate-700">{kiosk.facility_name}</p>
+        <StaffHeading facility={kiosk.facility_name ?? ""} title="Tasks" icon="tasks" tablet />
         <TaskFlow initial={tasks} timezone={kiosk.timezone ?? "Australia/Melbourne"} act={kioskTaskAct} reload={kioskTasksList} />
-        <p className="mt-8 text-center"><Link className="underline" href="/kiosk">Back to collect or return</Link></p>
+        <StaffBackLink href="/kiosk">Back to collect or return</StaffBackLink>
       </div>
     </StaffScreen>
   );

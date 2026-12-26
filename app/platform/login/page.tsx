@@ -8,7 +8,7 @@ export default function PlatformLoginPage() {
   return (
     <AccountFrame title="Operator sign-in" privateConsole>
       <PlatformLoginForm />
-      <p className="mt-6 text-center text-sm text-slate-600">For AssetTap staff only. Every attempt is logged.</p>
+      <p className="mt-6 text-center text-sm text-slate-600">For Asset Tap staff only. Every attempt is logged.</p>
     </AccountFrame>
   );
 }

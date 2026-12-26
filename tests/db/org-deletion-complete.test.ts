@@ -25,6 +25,7 @@ const NOT_EXPORTED: Record<string, string> = {
   owner_notices: "internal queue for the platform owner",
   staff_passkey_sessions: "short-lived sign-in sessions (hashes only)",
   staff_passkey_challenges: "one-off sign-in challenges",
+  billing_locks: "a short-lived lock held while a payment call is in flight",
   billing_events: "payment provider event log (the payments themselves are exported)",
   billing_checkouts: "payment provider checkout sessions",
   notification_outbox: "queued e-mails, kept separately",

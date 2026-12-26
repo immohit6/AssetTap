@@ -16,6 +16,7 @@ export default async function ConsoleLayout({ children }: { children: React.Reac
       label: "Customers and facilities",
       items: [
         { href: "/platform/customers", label: "Customers" },
+        { href: "/platform/enquiries", label: "Website enquiries" },
         ...(owner ? [{ href: "/platform/clients/new", label: "Set up a client" }] : []),
         { href: "/platform/mfa-recovery", label: "Sign-in recovery" },
       ],
@@ -48,6 +49,8 @@ export default async function ConsoleLayout({ children }: { children: React.Reac
           { href: "/platform/templates", label: "Templates" },
           { href: "/platform/email-wording", label: "Email wording" },
           { href: "/platform/fault-categories", label: "Fault categories" },
+          { href: "/platform/company", label: "Company details" },
+          { href: "/platform/legal", label: "Terms and Privacy" },
         ],
       },
       {

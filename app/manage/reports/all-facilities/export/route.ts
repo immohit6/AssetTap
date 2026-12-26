@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { getManagerContext } from "@/lib/auth";
+import { getExportContext } from "@/lib/auth";
 import { toCsv } from "@/lib/csv";
 import { ORG_HEADERS, loadOrgOperations, orgRows } from "@/lib/operations-report";
 import { parseReportRange } from "@/lib/utilisation";
@@ -7,7 +7,7 @@ import { parseReportRange } from "@/lib/utilisation";
 export const dynamic = "force-dynamic";
 
 export async function GET(request: NextRequest) {
-  const { supabase, orgId, facility } = await getManagerContext();
+  const { supabase, orgId, facility } = await getExportContext();
   const range = parseReportRange(Object.fromEntries(request.nextUrl.searchParams), facility.timezone);
   const { rows, error } = await loadOrgOperations(supabase, orgId, range.from, range.to);
   if (error) return new NextResponse("Could not export the report.", { status: 403 });

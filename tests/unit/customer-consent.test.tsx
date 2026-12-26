@@ -29,4 +29,13 @@ describe("customer consent choices", () => {
     expect(inputNamed(markup, "terms_version")).toContain('value="terms-test"');
     expect(inputNamed(markup, "privacy_version")).toContain('value="privacy-test"');
   });
+
+  it("names only the documents that are published, and keeps the box active with just the Terms", () => {
+    const markup = renderToStaticMarkup(<CustomerConsent legalVersions={{ termsVersion: "terms-test" }} />);
+    expect(inputNamed(markup, "legal_agreement")).toContain('required=""');
+    expect(inputNamed(markup, "terms_version")).toContain('value="terms-test"');
+    expect(inputNamed(markup, "privacy_version")).toBeUndefined();
+    expect(markup).toContain("I agree to the Terms of Service.");
+    expect(markup).not.toContain("Privacy Policy");
+  });
 });
