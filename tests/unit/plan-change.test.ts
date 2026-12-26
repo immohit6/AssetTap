@@ -4,6 +4,8 @@ const env: Record<string, unknown> = {};
 const adminRpc = vi.fn();
 const send = vi.fn();
 vi.mock("server-only", () => ({}));
+let sale: boolean | null = true;   // is the plan on sale? (null: the list could not be read)
+vi.mock("@/lib/billing/catalogue", () => ({ planOnSale: async () => sale }));
 vi.mock("@/lib/env", () => ({ serverEnv: () => env }));
 let lockFree = true;
 vi.mock("@/lib/supabase/admin", () => ({
@@ -33,7 +35,7 @@ let previewDue = 1000;
 beforeEach(() => {
   for (const k of Object.keys(env)) delete env[k];
   Object.assign(env, { STRIPE_SECRET_KEY: "sk_test_x", STRIPE_WEBHOOK_SECRET: "whsec_x", APP_URL: "https://app.example", ...PRICES });
-  calls = []; failPost = false; lockFree = true; previewDue = 1000; adminRpc.mockReset(); send.mockReset();
+  sale = true; calls = []; failPost = false; lockFree = true; previewDue = 1000; adminRpc.mockReset(); send.mockReset();
   subscription = { id: "sub_test123", customer: "cus_1", metadata: { org_id: ORG, plan_key: "business" }, items: { data: [{ id: "si_1" }] } };
   vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
     calls.push({ url, method: init?.method ?? "GET", body: new URLSearchParams(String(init?.body ?? "")), headers: (init?.headers ?? {}) as Record<string, string> });
@@ -74,6 +76,7 @@ describe("changePlan", () => {
     adminRpc.mockImplementation(async (fn: string) => {
       if (fn === "plan_change_request_info") return { data: { org_id: ORG, subscription: "sub_test123", quantity: 1, open: true }, error: null };
       if (fn === "claim_owner_notices") return { data: [], error: null };
+      if (fn === "company_contacts") return { data: { admin_email: "no-reply@assettap.com.au" }, error: null };   // the owner has entered an admin sending address
       if (fn === "stripe_price_ids") return { data: null, error: null };   // no published version in the database: the original settings apply
       return { data: { ok: true }, error: null };
     });
@@ -83,7 +86,40 @@ describe("changePlan", () => {
     expect(await changePlan(supabase, ORG, "starter", "monthly", [KEEP], "Budget")).toEqual({ ok: true, confirmed: true });
     expect(userRpc).toHaveBeenCalledWith("plan_change_request", { p_org: ORG, p_plan: "starter", p_interval: "monthly", p_keep: [KEEP], p_reason: "Budget" });
     // price lookups (`stripe_price_ids`, one per plan, falling back to settings) are not part of the change itself
-    expect(adminRpc.mock.calls.map((c) => c[0]).filter((n) => n !== "stripe_price_ids" && !String(n).startsWith("billing_lock"))).toEqual(["plan_change_request_info", "plan_change_apply", "claim_owner_notices"]);
+    expect(adminRpc.mock.calls.map((c) => c[0]).filter((n) => n !== "stripe_price_ids" && n !== "company_contacts" && !String(n).startsWith("billing_lock"))).toEqual(["plan_change_request_info", "plan_change_apply", "claim_owner_notices"]);
+  });
+
+  describe("a plan the owner has switched off", () => {
+    it("cannot be moved to: nothing is recorded, Stripe is not touched, and the manager is told why", async () => {
+      sale = false;
+      userRpc.mockImplementation(async (fn: string) => fn === "plan_change_preview" ? { data: { direction: "upgrade", current: { plan: "starter" }, new: { plan: "business" } }, error: null } : { data: "bbbbbbbb-2222-4333-8444-555555555555", error: null });
+      const r = await changePlan(supabase, ORG, "business", "monthly", [], null);
+      expect(r).toEqual({ ok: false, code: "refused", message: "That plan is not available at the moment. Please choose another plan." });
+      expect(userRpc).not.toHaveBeenCalledWith("plan_change_request", expect.anything());
+      expect(calls.some((c) => c.method === "POST")).toBe(false);
+    });
+    it("still lets a customer who is already on it change their billing period", async () => {
+      sale = false;
+      userRpc.mockImplementation(async (fn: string) => fn === "plan_change_preview" ? { data: { direction: "change", current: { plan: "business" }, new: { plan: "business" } }, error: null } : { data: "bbbbbbbb-2222-4333-8444-555555555555", error: null });
+      expect(await changePlan(supabase, ORG, "business", "annual", [], null)).toMatchObject({ ok: true });
+      expect(userRpc).toHaveBeenCalledWith("plan_change_request", expect.anything());
+    });
+    it("changes nothing when the list of plans on sale cannot be read", async () => {
+      sale = null;
+      expect(await changePlan(supabase, ORG, "starter", "monthly", [], null)).toEqual({ ok: false, code: "unavailable" });
+      expect(userRpc).not.toHaveBeenCalledWith("plan_change_request", expect.anything());
+    });
+  });
+
+  it("keeps the owner's plan-change e-mail queued, and does not claim it, until an admin sending address is entered", async () => {
+    adminRpc.mockImplementation(async (fn: string) => {
+      if (fn === "plan_change_request_info") return { data: { org_id: ORG, subscription: "sub_test123", quantity: 1, open: true }, error: null };
+      if (fn === "company_contacts") return { data: {}, error: null };
+      if (fn === "stripe_price_ids") return { data: null, error: null };
+      return { data: { ok: true }, error: null };
+    });
+    expect(await changePlan(supabase, ORG, "starter", "monthly", [KEEP], "Budget")).toEqual({ ok: true, confirmed: true });
+    expect(adminRpc.mock.calls.map((c) => c[0])).not.toContain("claim_owner_notices");
   });
 
   it("does not call a change successful while the database has not confirmed it (audit finding 8)", async () => {

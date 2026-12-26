@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { TEST_ROUTING } from "./_routing";
 import { drainOutbox, type Outbox, type Sender } from "@/lib/notifications/drain";
 import { renderNotification, type Message, type QueuedNotification } from "@/lib/notifications/templates";
 
@@ -53,7 +54,7 @@ describe("owner wording for alert e-mails", () => {
   const drain = async (outbox: Outbox) => {
     const sent: Message[] = [];
     const sender: Sender = { async send(m) { sent.push(m); } };
-    const r = await drainOutbox({ outbox, sender, appUrl: APP });
+    const r = await drainOutbox({ outbox, sender, appUrl: APP, routing: TEST_ROUTING });
     return { sent, r };
   };
   const queue = (extra: Partial<Outbox>): Outbox => {

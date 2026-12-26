@@ -5,6 +5,7 @@ import { logServerError } from "@/lib/log";
 import { adminClient } from "@/lib/supabase/admin";
 import { INTERVALS, SELF_SERVICE_PLANS, type Interval, type PlanKey } from "@/lib/billing/plans";
 import { currentBillingMode, resolvePriceId } from "@/lib/billing/pricing";
+import { planOnSale } from "@/lib/billing/catalogue";
 import { withBillingLock } from "@/lib/billing/lock";
 import { previewPlanChange, StripeError, updateSubscriptionPlan, type PlanChangeQuote } from "@/lib/billing/stripe";
 import { sendOwnerNoticesNow } from "@/lib/notifications/owner-notices";
@@ -44,6 +45,13 @@ export async function changePlan(supabase: SupabaseClient, orgId: string, plan: 
   if (mode === "enquiry") return { ok: false, code: "unavailable" };
   const priceId = await resolvePriceId(plan, interval);
   if (!priceId) return { ok: false, code: "unavailable" };
+  // Nobody can move TO a plan the owner has switched off. A customer already on it keeps it (and may still change billing period).
+  const sale = await planOnSale(plan);
+  if (sale === null) return { ok: false, code: "unavailable" };
+  if (!sale) {
+    const { data: pv } = await supabase.rpc("plan_change_preview", { p_org: orgId, p_plan: plan, p_interval: interval });
+    if ((pv as { current?: { plan?: unknown } } | null)?.current?.plan !== plan) return { ok: false, code: "refused", message: "That plan is not available at the moment. Please choose another plan." };
+  }
 
   const locked = await withBillingLock(orgId, () => runChange(supabase, orgId, plan, interval, keep, reason, priceId, acceptedDueCents));
   return locked.busy ? { ok: false, code: "busy" } : locked.value;

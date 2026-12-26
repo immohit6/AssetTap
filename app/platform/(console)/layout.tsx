@@ -49,6 +49,8 @@ export default async function ConsoleLayout({ children }: { children: React.Reac
           { href: "/platform/templates", label: "Templates" },
           { href: "/platform/email-wording", label: "Email wording" },
           { href: "/platform/fault-categories", label: "Fault categories" },
+          { href: "/platform/company", label: "Company details" },
+          { href: "/platform/legal", label: "Terms and Privacy" },
         ],
       },
       {

@@ -21,7 +21,7 @@ test.describe("shared tablet", () => {
     await page.goto("/kiosk");
     await expectNoA11yViolations(page, "kiosk sign-in");
     await signIn(page, fixture().staff.bob);
-    await expect(page.getByRole("heading", { name: /Hi Bob Smith/ })).toBeFocused();
+    await expect(page.getByRole("heading", { name: /^Hi Bob$/ })).toBeFocused();
     await expectNoA11yViolations(page, "kiosk item list");
     await page.getByRole("button", { name: new RegExp(name) }).click();
     await expect(page.getByRole("heading", { name: "Collected" })).toBeVisible();
@@ -74,7 +74,7 @@ test.describe("shared tablet", () => {
     await expect(page.getByRole("status").filter({ hasText: /Too many attempts for that ID/ })).toBeVisible();
     await page.getByRole("button", { name: "Not me / change ID" }).click();
     await signIn(page, fixture().staff.bob);
-    await expect(page.getByRole("heading", { name: /Hi Bob Smith/ })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /^Hi Bob$/ })).toBeVisible();
   });
 
   test("first-time setup works at the tablet too", async ({ page }) => {
@@ -89,7 +89,7 @@ test.describe("shared tablet", () => {
     await expect(page.getByText("Your PIN is set.")).toBeVisible();
     await page.getByRole("button", { name: "Sign in now" }).click();
     await signIn(page, { ref: p.ref, pin: "573819" });
-    await expect(page.getByRole("heading", { name: /Hi Kim Kiosk/ })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /^Hi Kim$/ })).toBeVisible();
   });
 });
 
@@ -114,7 +114,7 @@ test.describe("shared tablet: tap your badge", () => {
     await expect(page.getByText("Signing in with your")).toBeVisible();
     await pinBox(page).fill(fixture().staff.bob.pin);
     await page.getByRole("button", { name: "Continue" }).click();
-    await expect(page.getByRole("heading", { name: /Hi Bob Smith/ })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /^Hi Bob$/ })).toBeVisible();
     await page.getByRole("button", { name: new RegExp(name) }).click();
     await expect(page.getByRole("heading", { name: "Collected" })).toBeVisible();
   });

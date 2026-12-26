@@ -12,6 +12,15 @@ export async function loadCatalogue(): Promise<Catalogue | null> {
   } catch { return null; }
 }
 
+/**
+ * Is this plan on sale right now? true: listed on the website (switched on and priced). false: switched off or not published.
+ * null: the list could not be read, so nobody can start a NEW purchase of it (customers already on a plan are never affected by this).
+ */
+export async function planOnSale(plan: string): Promise<boolean | null> {
+  const c = await loadCatalogue();
+  return c ? c.plans.some((p) => p.key === plan) : null;
+}
+
 const dollars = (cents: number) => `$${(cents / 100).toFixed(2)}`;
 
 /** One plain sentence about the chosen plan, taken from the catalogue (never hard-coded). Null when the catalogue cannot be read. */

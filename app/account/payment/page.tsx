@@ -11,7 +11,7 @@ import { errorMessage, isApiCode } from "@/lib/billing/api";
 import { loadOwner } from "@/lib/billing/checkout";
 import { loadCatalogue } from "@/lib/billing/catalogue";
 import { currentBillingMode } from "@/lib/billing/pricing";
-import { SUPPORT_EMAIL } from "@/lib/site";
+import { getContacts } from "@/lib/company";
 import { logoutAction } from "../../auth-actions";
 
 export const dynamic = "force-dynamic";
@@ -28,6 +28,7 @@ export default async function PaymentPage({ searchParams }: { searchParams: Prom
   if (!state?.has_org) redirect(state?.platform_staff_listed ? "/platform" : "/onboarding");
   if (!needsPaymentPage(state)) redirect("/manage");
   const problem = isApiCode(q.problem) ? errorMessage(q.problem) : null;
+  const SUPPORT_EMAIL = (await getContacts()).support;
 
   const shell = (body: React.ReactNode) => (
     <div className="public-account min-h-screen">

@@ -4,7 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 
 /** Where the signed-in person stands. Read from the database for this session only; never from the browser or user metadata. */
 export interface AccountState {
-  has_org: boolean; org_id: string | null; role: string | null; can_bill: boolean; operational: boolean; billing_status: string;
+  has_org: boolean; org_id: string | null; role: string | null; can_bill: boolean; operational: boolean; billing_status: string; details_pending?: boolean;
   platform_staff_listed: boolean; has_factor: boolean; reenrol_required: boolean; mfa_choice_made: boolean; snoozed_until: string | null;
 }
 

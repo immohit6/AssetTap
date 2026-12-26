@@ -6,6 +6,7 @@ import { logServerError } from "@/lib/log";
 import { adminClient } from "@/lib/supabase/admin";
 import type { ApiCode } from "@/lib/billing/api";
 import { INTERVALS, SELF_SERVICE_PLANS, type Interval, type PlanKey } from "@/lib/billing/plans";
+import { planOnSale } from "@/lib/billing/catalogue";
 import { currentBillingMode, resolvePriceId, resolveSetupPriceId } from "@/lib/billing/pricing";
 import { withBillingLock } from "@/lib/billing/lock";
 import { legalStatus, recordLegalAcceptance } from "@/lib/legal";
@@ -59,6 +60,10 @@ async function approvePromotion(orgId: string, plan: PlanKey, code: unknown): Pr
 export async function startCheckout(o: Owner, plan: unknown, interval: unknown, promotionCode?: unknown, acceptLegal = false): Promise<Result<{ url: string }>> {
   if (!isPlan(plan) || !isInterval(interval)) return { ok: false, code: "invalid_plan" };
   if ((await currentBillingMode()) === "enquiry") return { ok: false, code: "checkout_unavailable" };
+  // A plan the owner has switched off cannot be bought. If the list cannot be read, nothing is sold rather than guessing.
+  const sale = await planOnSale(plan);
+  if (sale === null) return { ok: false, code: "checkout_unavailable" };
+  if (!sale) return { ok: false, code: "plan_unavailable" };
   const s = o.status;
   // Paid, approved or suspended organisations change plan in the provider's portal; only never-paid (or ended) ones check out here.
   if (!["payment_required", "processing", "cancelled"].includes(s.state)) return { ok: false, code: "already_subscribed" };

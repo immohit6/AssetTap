@@ -1,6 +1,6 @@
 import { StaffScreen } from "@/components/StaffScreen";
+import { StaffBackLink, StaffHeading, StaffMessage } from "@/components/StaffPresentation";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { InspectionFlow } from "@/components/InspectionFlow";
 import { inspectionPlansForAsset } from "@/lib/staff-api";
 import { getAssetInfo } from "../actions";
@@ -15,10 +15,7 @@ export default async function InspectPage({ params }: { params: Promise<{ token:
   if (!info.ok || !info.asset_name) {
     return (
       <StaffScreen>
-        <div className="mx-auto max-w-md px-4 py-16 text-center">
-          <h1 className="text-2xl font-bold">Label not valid</h1>
-          <p className="mt-3 text-slate-700">{info.message}</p>
-        </div>
+        <StaffMessage title="Label not valid"><p>{info.message}</p></StaffMessage>
       </StaffScreen>
     );
   }
@@ -26,10 +23,9 @@ export default async function InspectPage({ params }: { params: Promise<{ token:
   return (
     <StaffScreen>
       <div className="mx-auto max-w-md px-4 py-8">
-        <h1 className="text-2xl font-bold">Inspect {info.asset_name}</h1>
-        <p className="text-slate-700">{info.facility_name}</p>
+        <StaffHeading facility={info.facility_name ?? ""} title={`Inspect ${info.asset_name}`} icon="inspect" />
         <InspectionFlow token={token} assetName={info.asset_name} plans={plans} />
-        <p className="mt-8 text-center"><Link className="underline" href={`/a/${token}`}>Back to collect or return</Link></p>
+        <StaffBackLink href={`/a/${token}`}>Back to collect or return</StaffBackLink>
       </div>
     </StaffScreen>
   );

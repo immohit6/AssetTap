@@ -45,6 +45,8 @@ const loadContext = cache(async (allowEnded: boolean) => {
   // An organisation that has not paid yet, or whose subscription has ended, can only use the payment page (to start or restart a plan).
   // Data downloads (allowEnded) stay reachable after cancellation so a customer can always take their records with them.
   if (allowEnded ? !state.operational : needsPaymentPage(state)) redirect("/account/payment");
+  // A customer who has just paid gives their real organisation and facility names once, before the dashboard opens.
+  if (state.details_pending) redirect("/account/details");
   // Optional authenticator: offered once (Set up now / Set up later), then only gentle reminders.
   if (!state.has_factor && !state.mfa_choice_made) redirect("/mfa?intro=1");
 

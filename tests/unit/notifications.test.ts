@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { TEST_ROUTING } from "./_routing";
 import { drainOutbox, safeError, type Outbox, type Sender } from "@/lib/notifications/drain";
 import { renderNotification, type Message, type QueuedNotification } from "@/lib/notifications/templates";
 import { verifyBearer } from "@/lib/job-auth";
@@ -62,10 +63,10 @@ describe("drainOutbox", () => {
 
   it("sends every message exactly once and reports each as done", async () => {
     const outbox = new MemoryOutbox(rows), mail = new Mailbox();
-    expect(await drainOutbox({ outbox, sender: mail, appUrl: APP })).toEqual({ sent: 3, failed: 0 });
+    expect(await drainOutbox({ outbox, sender: mail, appUrl: APP, routing: TEST_ROUTING })).toEqual({ sent: 3, failed: 0 });
     expect(mail.sent).toHaveLength(3);
     expect([...outbox.results.values()].every((r) => r.ok)).toBe(true);
-    expect(await drainOutbox({ outbox, sender: mail, appUrl: APP })).toEqual({ sent: 0, failed: 0 });   // nothing left to claim
+    expect(await drainOutbox({ outbox, sender: mail, appUrl: APP, routing: TEST_ROUTING })).toEqual({ sent: 0, failed: 0 });   // nothing left to claim
     expect(mail.sent).toHaveLength(3);
   });
 
@@ -73,7 +74,7 @@ describe("drainOutbox", () => {
     const outbox = new MemoryOutbox(rows);
     let n = 0;
     const flaky: Sender = { async send() { if (++n === 2) throw new Error("provider is down"); } };
-    expect(await drainOutbox({ outbox, sender: flaky, appUrl: APP })).toEqual({ sent: 2, failed: 1 });
+    expect(await drainOutbox({ outbox, sender: flaky, appUrl: APP, routing: TEST_ROUTING })).toEqual({ sent: 2, failed: 1 });
     expect(outbox.results.get("b")).toEqual({ ok: false, error: "Error: provider is down" });
   });
 
@@ -87,15 +88,15 @@ describe("drainOutbox", () => {
   it("a message that cannot be rendered is reported failed rather than crashing the pass", async () => {
     const bad = { id: "z", kind: "fault", recipient_email: "x@example.test", attempts: 1, payload: null } as unknown as QueuedNotification;
     const outbox = new MemoryOutbox([bad, row({ id: "ok" })]), mail = new Mailbox();
-    expect(await drainOutbox({ outbox, sender: mail, appUrl: APP })).toEqual({ sent: 1, failed: 1 });
+    expect(await drainOutbox({ outbox, sender: mail, appUrl: APP, routing: TEST_ROUTING })).toEqual({ sent: 1, failed: 1 });
     expect(outbox.results.get("z")!.error).toMatch(/^render:/);
   });
 
   it("works through large queues in bounded batches", async () => {
     const many = Array.from({ length: 95 }, (_, i) => row({ id: `m${i}` }));
     const outbox = new MemoryOutbox(many), mail = new Mailbox();
-    expect(await drainOutbox({ outbox, sender: mail, appUrl: APP, batch: 20, maxBatches: 3 })).toEqual({ sent: 60, failed: 0 });
-    expect(await drainOutbox({ outbox, sender: mail, appUrl: APP, batch: 20, maxBatches: 3 })).toEqual({ sent: 35, failed: 0 });
+    expect(await drainOutbox({ outbox, sender: mail, appUrl: APP, routing: TEST_ROUTING, batch: 20, maxBatches: 3 })).toEqual({ sent: 60, failed: 0 });
+    expect(await drainOutbox({ outbox, sender: mail, appUrl: APP, routing: TEST_ROUTING, batch: 20, maxBatches: 3 })).toEqual({ sent: 35, failed: 0 });
   });
 });
 
@@ -118,14 +119,14 @@ describe("drainOutbox: safe retries", () => {
   it("sends each queued notification with its own idempotency key", async () => {
     const seen: (string | undefined)[] = [];
     const outbox: Outbox = { claim: vi.fn().mockResolvedValueOnce([row("a"), row("b")]).mockResolvedValue([]), complete: vi.fn() };
-    await drainOutbox({ outbox, sender: { send: async (m) => { seen.push(m.idempotencyKey); } }, appUrl: APP });
+    await drainOutbox({ outbox, sender: { send: async (m) => { seen.push(m.idempotencyKey); } }, appUrl: APP, routing: TEST_ROUTING });
     expect(seen).toEqual(["assettap-notification-a", "assettap-notification-b"]);
   });
   it("keeps going, and reports it, when the 'sent' report fails", async () => {
     const complete = vi.fn().mockRejectedValue(new Error("db blip"));
     const outbox: Outbox = { claim: vi.fn().mockResolvedValueOnce([row("a"), row("b")]).mockResolvedValue([]), complete };
     const send = vi.fn().mockResolvedValue(undefined);
-    const r = await drainOutbox({ outbox, sender: { send }, appUrl: APP });
+    const r = await drainOutbox({ outbox, sender: { send }, appUrl: APP, routing: TEST_ROUTING });
     expect(send).toHaveBeenCalledTimes(2);                       // the second message is still sent
     expect(r).toEqual({ sent: 2, failed: 0, unconfirmed: 2 });
     expect(complete).toHaveBeenCalledTimes(6);                   // three tries each
@@ -133,13 +134,13 @@ describe("drainOutbox: safe retries", () => {
   it("recovers when the report succeeds on a retry", async () => {
     const complete = vi.fn().mockRejectedValueOnce(new Error("blip")).mockResolvedValue(undefined);
     const outbox: Outbox = { claim: vi.fn().mockResolvedValueOnce([row("a")]).mockResolvedValue([]), complete };
-    expect(await drainOutbox({ outbox, sender: { send: async () => {} }, appUrl: APP })).toEqual({ sent: 1, failed: 0 });
+    expect(await drainOutbox({ outbox, sender: { send: async () => {} }, appUrl: APP, routing: TEST_ROUTING })).toEqual({ sent: 1, failed: 0 });
   });
   it("a provider that honours the key sends a message once even when it is handed over twice", async () => {
     const delivered = new Map<string, string>();
     const provider: Sender = { send: async (m) => { if (!delivered.has(m.idempotencyKey!)) delivered.set(m.idempotencyKey!, m.to); } };
     const flaky: Outbox = { claim: vi.fn().mockResolvedValueOnce([row("a")]).mockResolvedValueOnce([row("a")]).mockResolvedValue([]), complete: vi.fn().mockRejectedValueOnce(new Error("x")).mockRejectedValueOnce(new Error("x")).mockRejectedValueOnce(new Error("x")).mockResolvedValue(undefined) };
-    await drainOutbox({ outbox: flaky, sender: provider, appUrl: APP });
+    await drainOutbox({ outbox: flaky, sender: provider, appUrl: APP, routing: TEST_ROUTING });
     expect(delivered.size).toBe(1);
   });
 });

@@ -6,6 +6,63 @@ One place for "I need something from the other side". Add a line, say who has it
 
 - **Ready for review in PR #35.** The organisation detail page mounts `DeleteCustomer` for the platform owner, calls Claude's eligibility check and binds the deletion action to the validated organisation ID. The Customers page shows the action's result after redirect. Staging verification is pending with a disposable pilot, a customer with a live subscription and a non-owner.
 
+## Backend to Design: the "I agree" box at sign-up and checkout is now wired (13 Dec 2026, branch `dev/consent-wiring`)
+
+The box was a disabled preview: nothing supplied the versions, and the actions looked for a field called `accept_legal` while the box posts `legal_agreement`, so acceptance was never recorded. Now:
+
+- **Sign-up and the payment/billing card load the versions in force** from the database (`lib/consent.ts`, `loadConsentOptions`). Keep the field names `legal_agreement`, `terms_version`, `privacy_version` and `marketing_opt_in` exactly.
+- **`CustomerConsent` changed minimally:** either document may be the only one published (label reads "I agree to the Terms of Service." or "...Terms of Service and Privacy Policy."). Restyle freely, keep the behaviour.
+- **Server checks:** an unticked box, or text ticked after it changed, stops the sign-up or payment with `legal_required` ("Please accept the Terms of Service and Privacy Policy to continue."). If the versions can't be read, sign-up and payment stop with a "try again" message; nothing is skipped silently. Promotional email is a separate, optional box, only offered once signed in (the payment screen), never required.
+- **For Codex:** sign-up shows the new error strings in the form's alert area; please check the three messages read well ("Please tick the box...", "Our Terms were just updated...", "We couldn't check the Terms just now...").
+
+## Backend to Design: pay first, organisation details after (13 Dec 2026, branch `dev/pay-first`)
+
+A new customer now goes sign-up, email confirmation, **straight to payment**; the organisation and facility names are asked for once the payment is confirmed. Plain screens exist; polish them, keep the behaviour.
+
+- `/onboarding` is no longer a form. It creates the pending organisation and redirects to `/account/payment`. It only shows a screen if that fails ("We could not set up your account" plus Try again).
+- **New screen `/account/details`** (`app/account/details/page.tsx`, `components/DetailsForm.tsx`): "Payment received. Thanks" then organisation name, first facility name, time zone, button "Open my dashboard". Keep the field names `orgName`, `facilityName`, `timezone` and the action `detailsAction`. The "overdue after (hours)" field was removed from sign-up; it starts at 12 and is changed in the facility's alert settings.
+- The sign-up page note now says: after you confirm your email you go straight to payment, and organisation details are asked once it is confirmed. Please check the wording and the payment page's intro ("Review your subscription before you pay") still read well for someone who has not named their organisation yet.
+- Not owner: a member of a pending organisation sees "Waiting for the account owner".
+
+## Backend to Design: plan on/off switch (13 Dec 2026, branch `dev/plan-visibility`)
+
+The owner can switch each public plan (Essential, Standard, Plus) off and on from the pricing page. I built a plain working version: each plan card on `/platform/pricing` has an **"On the website: Shown / Switched off"** row with one button (`setPlanOnSaleAction`). It shows how many customers are on a switched-off plan ("keep it"). Please polish the look only. **Keep:** the hidden fields `plan` and `on` (`"true"`/`"false"`), the single submit, and the wording that customers already on a plan keep it. **New API error code** `plan_unavailable` ("That plan is not available at the moment. Please choose another plan.") can now appear as `?problem=plan_unavailable` on `/account/payment` and `/manage/billing`; it needs no new screen, the existing problem banner shows it. The public website (repository `ASSET-TAP`) is mine to keep in step: its pricing cards now re-flow for one, two or three plans (branch `claude/plan-cards-reflow`, not published).
+
+## Backend to Design: manager alert routing (13 Dec 2026, branch `dev/pricing-simplify`)
+
+Managers can now choose which managers get which kind of alert, per facility. I built a plain working version: a **"Who gets which alerts"** card on `/manage/settings` (`app/manage/settings/page.tsx`), shown only to people who may change alert settings. It has one fieldset per kind (the eight kinds in `lib/notification-kinds.ts`) with a checkbox per manager, labelled with their email and role. It posts to `saveAlertRoutesAction` in `app/manage/actions.ts`; the facility comes from the session, never the form.
+
+Please polish, not rewire. **Keep:** the form field names `route_<kind>` (one value per ticked manager), the single `saveAlertRoutesAction` submit, `defaultChecked` from the loaded routes, and the explanation that leaving a kind unticked means everyone. **Yours to do:** layout (a table of managers by alert kind would read better than eight stacked boxes), mobile spacing, the empty state for a facility with one manager, and the success and error wording (`routes_saved`, `route_invalid` in `lib/flash.ts`). Two things the screen must keep saying: owners still get escalations, and safety quarantines always reach every manager.
+
+## Backend to Design: prices and promotions page simplified (13 Dec 2026, branch `dev/pricing-simplify`)
+
+The owner found the old page too complex, and a saved draft looked like it "did not reach the website" (a draft is private by design; publishing was three separate steps hidden in a closed section). I rebuilt `/platform/pricing` as plain working screens. Please polish the look, keeping the behaviour:
+
+- **One card per paid plan** (Essential, Standard, Plus): the live price on top, a plain "what will change" list when an unpublished draft exists (including a changed plan NAME), four fields (name, monthly, yearly, setup fee), and two buttons: **Publish** (`name="intent" value="publish"`) and **Save draft only** (`value="draft"`). Item limit, a later start date and a note are under "More options".
+- **Publish** (`savePlanPriceAction`) runs the same checked steps as before in order: save the draft, create the Stripe TEST prices, publish. It stops at the first failure and says the draft is saved but not published. A stale authenticator code sends the owner to the code page and back; the draft is already saved, so nothing typed is lost.
+- **Discount codes**: four fields first (code, applies to, type, amount); everything else is under "More options". The name and reason now default if left empty. Creating a code already sends it to Stripe.
+- **Customer-specific tools** (move to a new price, waive a setup fee) are in a closed section at the bottom.
+- The website needs no change: it reads the live catalogue and shows a published price within about 10 seconds. It has no hard-coded prices.
+
+## Backend to Design: billing sender, test-email buttons and "news and offers" choice (13 Dec 2026, branch `dev/email-extras`)
+
+Built as plain working screens; please polish, keeping every label and the `name`/`value` fields as they are.
+
+- **Company details** (`/platform/company`): a fourth group "Billing emails", and a "Send a test email to me" button under each of the four groups. The button is a `formAction` on the main form and ignores the other fields; it is disabled with an explanation while no email provider is connected. The result comes back through `?ok=` / `?error=` like every other action.
+- **Settings** (`/manage/settings`): a new card "News and offers from Asset Tap" with one unticked-by-default box. It is left out if the status cannot be read, so Settings never breaks.
+- **Unsubscribe page** (`/unsubscribe?t=...`, public, no sign-in): shows one button; opening the link changes nothing. States: confirm, done (`?done=1`), invalid link, busy, error. Uses `AccountFrame` with no photo.
+- **Sign-up (later, with your copy):** an optional, unticked "Send me news and offers" box. It must never be pre-ticked and must not block sign-up. I will wire it when you have the wording.
+- Nothing here sends a real email until an email provider is connected.
+
+## Backend to Design: company details and Terms / Privacy editor built (12 Dec 2026, branch `dev/company-details`)
+The owner asked for these directly, so I built plain working pages. Please polish them; keep the structure, names and the checks.
+- **/platform/company** (owner only): one form for legal name, trading name, ABN, ACN, GST, four email addresses, phone and hours, address, governing-law state. Each public-able detail has a "Show on the public website" tick-box (`public_<field>` names). Saving needs a fresh authenticator code; an empty box clears a detail. Server action `saveCompanyAction`.
+- **/platform/legal** (owner only): Terms / Privacy tabs, a draft editor, a preview (`components/LegalBlocks.tsx`), a publish form (version name, effective date, "do customers have to accept it?", a confirm tick) and a list of published versions. Actions `saveLegalDraftAction`, `publishLegalAction`.
+- **Public pages** `/terms` and `/privacy` now show the published text when there is one (`LegalDocument` takes `published`); until then they show the existing draft wording with the draft banner.
+- **Checkout tick-box (needed before "customers must accept" is used):** the publish form lets the owner choose "Yes, make customers accept it". That only works once the checkout screen has a Terms and Privacy tick-box that sends the accepted versions (the earlier `legal_consent` contract in this file). Until then the owner is told to leave it on "No".
+- Wording to keep: plain English, "Show on the public website", no jargon. The accounts email is private and has no tick-box.
+- **Email senders (13 Dec 2026):** the Company details page now has a card "Emails Asset Tap sends: where they come from" with three groups the owner asked for: **Staff emails**, **Admin emails** and **Promotional emails** (an address and a sender name each; private, no tick-boxes). The backend wiring is in `lib/notifications/streams.ts` (see `docs/EMAIL_SETUP.md`); the page only collects the six values (`staff_email`, `staff_name`, `admin_email`, `admin_name`, `promo_email`, `promo_name`). Please keep the three groups visibly separate and the explanations (staff falls back to admin; promotions never fall back).
+
 ## Backend to Design: one public front door (12 Dec 2026, branch `dev/single-front-door`)
 
 The owner chose the separate site `asset-tap.vercel.app` as the public website. To stop two public sites existing, I added an off-by-default redirect: when `MARKETING_SITE_URL` is set, the app's `/`, `/about`, `/contact`, `/pricing`, `/how-it-works`, `/for-managers` and `/help/...` pages redirect to the website (temporary 307; decision D-098). I changed no screens and deleted nothing.
@@ -51,6 +108,26 @@ The owner asked for an inbox in the owner portal, so I built a plain working ver
 Codex: restyle it as you see fit, but keep these behaviours: the message text is rendered as plain text (never as HTML); the reply link only appears for a plain email address; status changes go through the server action (never from the browser to the database); the page is platform staff only. A count of New enquiries on the nav item would be a nice touch (it needs one extra query in the layout; tell me if you want a helper).
 
 **Design update.** The inbox now uses compact status filters with counts, a message panel, contact and planning details, a separate email reply link and a single status form. Counts come from the records already loaded on the page. The reply link still uses the validated address and the status form still calls the existing server action.
+
+## Staff screens: the remaining pages restyled (branch `dev/staff-restyle-rest`)
+
+Same look and the same rules as the main staff redesign below; presentation only, no backend change. Restyled: the Tasks page and task list (`TaskFlow`), the inspection page and form (`InspectionFlow`: Yes/No and Pass/Fail are now large tiles), the tablet set-up page, the "Label not valid" and "This tablet isn't set up" screens, the guest-access notice, the loading skeleton, the kiosk "Tasks to do" button and the passkey panel (`StaffPasskeys`, sizes and spacing only). New shared pieces in `StaffPresentation.tsx`: `StaffMessage`, `StaffBackLink`, three icons (`tasks`, `inspect`, `key`) and an optional `icon` on `StaffHeading`. All headings, labels and button names are unchanged. Codex: please review the look, especially the passkey panel, which still wants your design pass for the add-passkey moment.
+
+## Staff screens redesigned (owner request, 13 Dec 2026, branch `dev/staff-redesign`)
+
+The owner asked for the staff screens (QR label page and shared tablet) to be redesigned for speed and large touch targets. Done on `dev/staff-redesign`; presentation only. No server action, database function, validation, wording of a backend message or business rule was changed. The public website, manager screens and platform console are untouched.
+
+What changed
+- `app/globals.css`: a `.staff-app` theme scoped to the staff shell (soft background, 4 px focus ring, no tap delay, sticky bottom action bar `.staff-dock`, PIN dots, a check-mark pop animation that respects reduced motion).
+- `components/StaffPresentation.tsx`: larger tokens (main action 64 px, secondary 56 px, inputs 64 px), plus `StatusPill`, `StaffNotice`, `StaffActionTile`, `PinDots`, `Icon` and a bigger confirmation (huge heading, "Return by" panel).
+- `SignInEntry`: "Step 1 of 2 / Step 2 of 2", larger inputs, six PIN dots (decoration, the real masked input is unchanged), bigger on-screen keypad, quieter "First time? Set up my PIN".
+- `AssetFlow`: one big Collect or Return button pinned to the bottom of the card on phones; Hand over and Report fault as two large tiles; Cancel and Back as quiet links; bigger fault category and severity choices; calmer, clearer notices for items that cannot be used.
+- `KioskFlow`: much larger equipment tiles and headings for a tablet viewed from a distance, bigger Finish button.
+- `ShiftPicker`, `SetupPin`, `StaffScreen`: matched to the same sizes.
+
+Kept exactly: every heading, button name and label the browser tests and screen readers rely on, the focus order, `aria-live` regions, the idle-reset countdown and every message from the server.
+
+Codex: the brand branch (`codex/asset-tap-brand`) also edits `StaffPasskeys.tsx` (wordmark text only). Merge order does not matter; no overlap with these files. Please review the look and adjust colours or spacing as you like, but keep the sizes (56 px minimum, 64 px for the main action), the single main action per screen and the bottom action bar. The passkey screens (`StaffPasskeys.tsx`) were not restyled here and still need your design pass.
 
 ## START HERE, Codex: everything open for design, in priority order (10 Dec 2026)
 
@@ -451,3 +528,44 @@ Staff actions now return `{ ok: false, code: "subscription_ended", message }` wh
 - Needs `ENQUIRY_ALLOWED_ORIGINS` (comma separated exact https origins, for example the marketing site address) on the app project. Empty = closed.
 - **Codex (owner console):** an "Enquiries" page under `/platform` using `platform_list_website_enquiries(p_limit)` and `platform_set_website_enquiry_status(p_id, p_status)` (`new|read|replied|spam`). Platform owner and service administrator only. No e-mail goes out until the e-mail provider is chosen.
 
+
+## Staff designation on the Add staff form (Claude, 17 Dec 2026)
+
+Owner asked: the Add staff screen must ask for the person's designation, because that decides which phones they may collect (role-based phone allocation, D-048).
+
+Done (backend and a first-pass screen, for Codex to restyle):
+- `components/ManageForms.tsx` `AddStaffForm` takes an optional `designations` list and shows an optional **Designation** dropdown ("Choose later" by default). It is only shown to managers who hold `manage_allocation` (the same people who can set designations on the Dock hardware screen), and only when the facility has designations to choose from.
+- `createStaffAction` saves the choice with the existing `dock_staff_designation_set` function straight after the person is created. No database change. If saving fails the person is still added and the manager is told where to set it.
+- `app/manage/staff/page.tsx` shows each person's designation (or "None yet") and a yellow notice counting people with none.
+- Tests: `tests/unit/add-staff-designation.test.ts` (6).
+- Not done: the Excel/CSV staff import already has its own Designation column. Moving the allocation controls out of "Dock hardware" into a plain "Phone allocation" section is a separate step.
+
+## "Scan a different phone" after a refused collect (Claude, 17 Dec 2026)
+
+Owner asked: when staff are refused a phone (for example a role-reserved phone), give them a way to try again with a QR code. Owner chose the simple version (no in-app camera scanner).
+
+Done (first-pass screen, for Codex to restyle):
+- New `components/TryAnotherPhone.tsx`, used in `components/AssetFlow.tsx`. After a refusal with code `not_allocated`, `phone_not_set_up`, `reserved`, `busy` or `out_of_service` the Collect button is hidden and a large **Scan a different phone** button opens three plain steps (open camera, point at the label on your phone, tap the link and sign in again), plus **Not you? Sign out** (resets the page for the next person). Sign-in problems and system errors keep the old behaviour.
+- The page cannot open the camera itself. A real in-app scanner needs a new scanning library (iPhone Safari cannot scan QR codes natively); deferred until the owner asks.
+- No backend change. Tests: `tests/unit/try-another-phone.test.tsx` (4, including a wiring check on `AssetFlow`). Not covered by tests: the tap interaction in a real browser.
+- Not done: the shared tablet (`KioskFlow.tsx`) is unchanged; its refusals still show the message only.
+
+## "Tasks due" notice on the staff welcome screens (Claude, 17 Dec 2026)
+
+Owner asked: how do staff know which tasks are due today? Chosen: a one-line notice after sign-in, with overdue called out.
+
+Done (first-pass screen, for Codex to restyle):
+- New `components/TaskNotice.tsx`, shown on the phone welcome screen (`AssetFlow`) and the shared tablet's (`KioskFlow`, large). It reads like "3 tasks to do, 1 overdue" and links to the task list; amber when anything is overdue; hidden when nothing is due. Counts only: no task titles or names reach it.
+- `lib/task-summary.ts` holds the counting and wording. The pages pass the counts from the server render (`tasks={summariseTasks(openTasks)}`); once someone is signed in both screens quietly refresh them (`labelTasksList` / `kioskTasksList`, existing actions) so a tablet left on all day is not stale. A failed refresh keeps the earlier count and shows no error.
+- The existing task list already marks overdue items in red and orders them by due time, so no change there. The old "Tasks to do (N)" link before sign-in is unchanged.
+- No database or backend change. Tests: `tests/unit/task-notice.test.tsx` (6). Not covered: the tap and the background refresh in a real browser.
+- Not done: reminders to managers about tasks left open near their due time (needs email), and a start-of-shift checklist.
+
+## "Set designation" on each Staff list row (Claude, 17 Dec 2026)
+
+Owner asked for a button on each staff row so existing people can be given (or moved to) a designation without going to Dock hardware.
+
+Done (first-pass screen, for Codex to restyle):
+- Each active person's row has a **Set designation** (or **Change designation** when they have one) disclosure with a dropdown of the facility's professional roles and a Save button (`SetDesignationForm` in `components/ManageForms.tsx`). Shown only to managers who hold `manage_allocation`.
+- New `setStaffDesignationAction` in `app/manage/actions.ts` calls the existing `dock_staff_designation_set` (replaces the previous designation, audited, with the reason "Set from the Staff list"). No database change.
+- Tests: `tests/unit/set-designation-action.test.ts` (5). Not covered: the click in a real browser.

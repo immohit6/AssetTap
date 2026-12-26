@@ -168,3 +168,26 @@ body:has(dialog[data-upgrade-dialog][open]) { overflow: hidden; }
   line-height: 1.1;
   letter-spacing: -.035em;
 }
+
+
+/* ---- Staff screens (QR page and kiosk) only. Scoped to .staff-app so the manager and platform screens are untouched. ---- */
+.staff-app {
+  min-height: 100dvh;
+  background: linear-gradient(180deg, var(--color-brand-50) 0, var(--color-brand-paper) 22rem);
+  -webkit-tap-highlight-color: transparent;
+}
+.staff-app :where(button, a, label, summary, [role="radio"]) { touch-action: manipulation; }
+.staff-app :where(button):not(:disabled) { transition: transform .12s ease, box-shadow .12s ease, background-color .15s ease; }
+.staff-app :where(button):not(:disabled):active { transform: scale(.985); }
+.staff-app :where(a, button, input, select, textarea, summary):focus-visible { outline: 4px solid var(--color-brand-600); outline-offset: 3px; }
+.staff-dock {
+  position: sticky; bottom: 0; z-index: 5; margin-inline: -1.25rem; padding: .75rem 1.25rem calc(env(safe-area-inset-bottom) + .5rem);
+  background: linear-gradient(to top, #fff 72%, rgb(255 255 255 / 0));
+}
+@keyframes staff-pop { from { transform: scale(.55); opacity: 0; } 60% { transform: scale(1.08); opacity: 1; } to { transform: scale(1); } }
+.staff-pop { animation: staff-pop .45s cubic-bezier(.2, .9, .3, 1) both; }
+.staff-pin-dots { display: flex; justify-content: center; gap: .75rem; }
+.staff-pin-dots > span { width: 1rem; height: 1rem; border-radius: 9999px; border: 2px solid var(--color-brand-outline); background: transparent; transition: background-color .12s ease, transform .12s ease; }
+.staff-pin-dots > span[data-on="true"] { background: var(--color-brand-700); border-color: var(--color-brand-700); transform: scale(1.12); }
+.staff-app .label { margin-bottom: .5rem; font-size: 1.125rem; font-weight: 700; color: var(--color-brand-900); }
+.staff-app .field { min-height: 3.5rem; }
