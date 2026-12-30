@@ -4,8 +4,9 @@ import { Alert, Badge, Card, EmptyState, PageHeader } from "@/components/ui";
 import { platformWhen, requirePlatform } from "@/lib/platform";
 import { Notice } from "../Notice";
 import { resolveMfaRequestAction } from "../platform-actions";
+import { PasswordResetPanel } from "./PasswordResetPanel";
 
-export const metadata: Metadata = { title: "MFA recovery", robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: "Sign-in recovery", robots: { index: false, follow: false } };
 
 interface Req {
   id: string; email: string; full_name: string; phone_on_file: string; callback_phone: string | null; reason: string; status: string;
@@ -25,6 +26,7 @@ export default async function MfaRecoveryPage({ searchParams }: { searchParams: 
     <>
       <PageHeader title="MFA recovery requests" intro="Customer managers who have lost their authenticator. Never reset because of an email or a request alone: call the person back on the phone number on file (not a number given only in the request), confirm who they are, and record how you checked. Each decision needs a fresh authenticator code and is permanently logged." />
       <Notice ok={sp.ok} error={sp.error} />
+      <PasswordResetPanel />
       <h2 className="mb-2 text-lg font-semibold">Open ({open.length})</h2>
       {open.length === 0 ? <EmptyState title="No open requests" /> : open.map((r) => (
         <Card key={r.id} className="mb-4">

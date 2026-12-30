@@ -8,6 +8,7 @@ import { randomUUID } from "node:crypto";
 import { getContacts } from "@/lib/company";
 import { requirePlatform } from "@/lib/platform";
 import { serverEnv } from "@/lib/env";
+import { adminClient } from "@/lib/supabase/admin";
 import { unsubscribeUrls } from "@/lib/marketing";
 import { configuredSender } from "@/lib/notifications/sender";
 import { NoSenderError, addressed, addressedPromotion, identityFor, routingFor, type MailStream } from "@/lib/notifications/streams";
@@ -22,7 +23,9 @@ function short(message: string | undefined): string {
     /Keep at least one platform owner/, /not platform staff/, /Unknown request/,
     /does not pass the (ABN|ACN) check/, /Australian phone number/, /not a valid email/, /cannot contain/, /is too long/, /can be changed but not removed/,
     /Choose an effective date/, /version name can use/, /already used/, /Save the text first/, /Choose whether/,
-    /Too many test emails/, /Unknown email type/];
+    /Too many test emails/, /Unknown email type/,
+    /Enter the email address on the customer/, /Use Forgot password/, /does not belong to a customer organisation/, /confirmed who this person is/,
+    /reset links have already been sent/];
   return known.some((r) => r.test(m)) ? m : "Something went wrong. Please try again.";
 }
 
@@ -62,6 +65,52 @@ export async function resolveMfaRequestAction(formData: FormData) {
   });
   if (error) { if (short(error.message).startsWith("Something")) logServerError("platform_mfa_resolve_failed", error); back("/platform/mfa-recovery", short(error.message)); }
   back("/platform/mfa-recovery", undefined, parsed.data.action === "reset" ? "The authenticator was reset and the person was signed out everywhere. They have been emailed." : "The request was rejected.");
+}
+
+export interface ResetLookup {
+  error?: string;
+  person?: { user_id: string; email: string; full_name: string; phone_on_file: string; is_platform_staff: boolean; is_self: boolean;
+    organisations: { name: string; role: string }[]; has_authenticator: boolean; sent_last_hour: number };
+  notFound?: boolean;
+}
+
+/** Finds a customer manager by the e-mail on their account, so the operator can see the phone on file before calling back. Logged. */
+export async function lookupPasswordResetAction(_prev: ResetLookup, formData: FormData): Promise<ResetLookup> {
+  const email = z.string().trim().toLowerCase().email().max(254).safeParse(formData.get("email"));
+  if (!email.success) return { error: "Enter the email address on the customer's account." };
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("platform_password_reset_lookup", { p_email: email.data });
+  if (error) {
+    const m = short(error.message);
+    if (m.startsWith("Something")) logServerError("platform_reset_lookup_failed", { code: error.code });
+    return { error: m === "reauth" ? "Enter your authenticator code again, then search again." : m };
+  }
+  const r = data as { found: boolean } & NonNullable<ResetLookup["person"]>;
+  return r.found ? { person: r } : { notFound: true };
+}
+
+const sendResetSchema = z.object({ user: z.string().uuid(), verification: z.string().trim().max(300) });
+
+/**
+ * Sends the normal password reset e-mail to the address already on the customer's account. The database checks the role,
+ * a fresh code, the identity-check note and the hourly limit, and logs it before anything is sent. The operator never
+ * sees the link: Supabase Auth e-mails it straight to the person, and it expires after an hour.
+ */
+export async function sendPasswordResetAction(formData: FormData) {
+  const path = "/platform/mfa-recovery";
+  const parsed = sendResetSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) back(path, "Record how you confirmed who this person is (10 to 300 characters).");
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("platform_request_password_reset", { p_user: parsed.data.user, p_verification: parsed.data.verification });
+  if (error) { const m = short(error.message); if (m.startsWith("Something")) logServerError("platform_reset_authorise_failed", { code: error.code }); back(path, m); }
+  const email = (data as { email: string }).email;
+  // A client that keeps no session, so nothing about the link is stored in the operator's browser.
+  const { error: sendError } = await adminClient().auth.resetPasswordForEmail(email, { redirectTo: `${serverEnv().APP_URL}/auth/confirm?next=/reset-password` });
+  if (sendError) {
+    logServerError("platform_reset_send_failed", { code: sendError.code, status: sendError.status });
+    back(path, "The reset email could not be sent just now (it was logged as attempted). Please try again in a few minutes.");
+  }
+  back(path, undefined, "Reset link sent to the email on their account. It expires in one hour. They still need their authenticator code if they use one.");
 }
 
 const adminSchema = z.object({ email: z.string().trim().toLowerCase().email().max(254), role: z.enum(["owner", "service_admin"]), reason: z.string().trim().min(5).max(200) });
