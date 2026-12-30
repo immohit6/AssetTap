@@ -33,6 +33,14 @@ describe("every public table", () => {
   });
 });
 
+describe("every public view", () => {
+  it("runs with the reader's own rights (security_invoker), so no view can skip row-level security", async () => {
+    const r = await rows(`select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
+      where n.nspname = 'public' and c.relkind = 'v' and not coalesce('security_invoker=true' = any(c.reloptions), false)`);
+    expect(r.map((x) => x.relname)).toEqual([]);
+  });
+});
+
 describe("every public function", () => {
   it("that runs with elevated rights pins its search path", async () => {
     const r = await rows(`select p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.prosecdef and (p.proconfig is null or not exists (select 1 from unnest(p.proconfig) c where c like 'search_path=%'))`);

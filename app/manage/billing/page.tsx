@@ -46,7 +46,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
   const date = (v: string | null) => (v ? new Date(v).toLocaleDateString("en-AU", { day: "numeric", month: "long", year: "numeric" }) : null);
   return (
     <>
-      <PageHeader title="Plan and billing" intro="Only owners can see this page. Collecting and returning equipment is never blocked by billing." />
+      <PageHeader title="Plan and billing" intro="Only owners can see this page. A late payment never stops collecting or returning equipment. If the subscription ends, collecting stops and returns keep working for 7 days." />
       {problem && <Alert tone="warning" className="mb-4">{problem}</Alert>}
       {q.changed === "pending" && <Alert tone="info" className="mb-4">Your plan change was received and the payment went through. We are waiting for the final confirmation, which can take a minute. Refresh this page shortly. Nothing more is needed from you.</Alert>}
       {q.changed === "1" && <Alert tone="success" className="mb-4">Your plan has been changed. Your allowance applies straight away.</Alert>}
@@ -58,7 +58,9 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
           <Badge tone={words.tone}>{words.label}</Badge>
         </div>
         <p className="mt-2 text-slate-700">{words.help}</p>
-        {s.current_period_end && <p className="mt-2 text-slate-700">Current period ends {date(s.current_period_end)}.</p>}
+        {s.cancel_at
+          ? <Alert tone="warning" className="mt-3">Your subscription is set to end on {date(s.cancel_at)}. Everything keeps working until then. After that, staff can no longer collect equipment and returns stop 7 days later. To keep it, open the billing portal and renew.</Alert>
+          : s.current_period_end && <p className="mt-2 text-slate-700">Current period ends {date(s.current_period_end)}.</p>}
         {s.blocked_reason && <Alert tone="warning" className="mt-3">{s.blocked_reason}</Alert>}
       </Card>
       <Card title="What you are using" className="mt-6">

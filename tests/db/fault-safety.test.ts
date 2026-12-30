@@ -44,12 +44,18 @@ describe("possible safety concern", () => {
     await db.query(`select public.sweep_alerts()`);
     expect((await outbox()).map((r) => r.recipient_email)).toEqual(["owner-a@example.test"]);
   });
-  it("is not queued twice when the regular sweep runs, and respects a facility with alerts off", async () => {
+  it("is not queued twice when the regular sweep runs, and still goes out when the facility's alerts switch is off (mandatory, test report fault 2)", async () => {
     await report("Possible safety concern. Hot to touch");
     await db.query(`select public.sweep_alerts()`);
     expect(await outbox()).toHaveLength(2);
     await db.exec(`delete from public.notification_outbox; update public.assets set status = 'available'; update public.facilities set alerts_enabled = false`);
     await report("Possible safety concern. Hot again");
+    await db.query(`select public.sweep_alerts()`);
+    expect(await outbox()).toHaveLength(2);
+  });
+  it("a minor or major fault still respects the alerts switch", async () => {
+    await db.exec(`delete from public.notification_outbox; update public.assets set status = 'available'; update public.facilities set alerts_enabled = false`);
+    await report("Major. Screen cracked");
     await db.query(`select public.sweep_alerts()`);
     expect(await outbox()).toEqual([]);
   });

@@ -1,3 +1,5 @@
+import { vi } from "vitest";
+vi.mock("server-only", () => ({}));
 import { describe, expect, it } from "vitest";
 import { toCentreItem, type CentreRow } from "@/lib/notifications/centre";
 import { channelStatus, configuredSmsSender } from "@/lib/notifications/channels";

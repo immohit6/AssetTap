@@ -20,4 +20,12 @@ describe("scheduled jobs (vercel.json)", () => {
       expect(c.schedule.split(" ").slice(2)).toEqual(["*", "*", "*"]);
     }
   });
+  it("has a send-only route for the database's 15-minute job, behind the same secret", () => {
+    const route = readFileSync(join(__dirname, "..", "..", "app", "api", "jobs", "send", "route.ts"), "utf8");
+    expect(route).toMatch(/export const POST = run/);         // pg_net posts
+    expect(route).toMatch(/verifyBearer\(request\.headers\.get\("authorization"\), env\.CRON_SECRET\)/);
+    const sql = readFileSync(join(__dirname, "..", "..", "supabase", "migrations", "20270119000800_frequent_sweeps.sql"), "utf8");
+    expect(sql).toContain("/api/jobs/send");
+    expect(sql).toMatch(/'3,18,33,48 \* \* \* \*'/);
+  });
 });

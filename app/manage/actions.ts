@@ -6,6 +6,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { friendlyDbError, getManagerContext } from "@/lib/auth";
+import { syncFacilityQuantity } from "@/lib/billing/facility-quantity";
 import { errorCodeFromDb, type ErrorCode, type OkCode } from "@/lib/flash";
 import type { FormState } from "@/lib/form-state";
 import { badgeHashFor, createStaffWithSetupCode, issueSetupCodeFor } from "@/lib/staff-service";
@@ -634,6 +635,7 @@ export async function createFacilityAction(formData: FormData) {
   const { supabase, orgId } = await getManagerContext();
   const { error } = await supabase.rpc("create_facility", { p_org: orgId, p_name: parsed.data!.name, p_timezone: parsed.data!.timezone });
   if (error) backError("/manage/facilities", errorCodeFromDb(error.message));
+  await syncFacilityQuantity(orgId);   // prices are per facility: the subscription now charges for one more (prorated, on the next invoice)
   revalidatePath("/manage", "layout");
   backOk("/manage/facilities", "facility_created");
 }
@@ -692,9 +694,10 @@ export async function moveAssetAction(formData: FormData) {
 export async function archiveFacilityAction(formData: FormData) {
   const id = uuidSchema.safeParse(formData.get("facilityId"));
   if (!id.success) backError("/manage/facilities", "facility_invalid");
-  const { supabase } = await getManagerContext();
+  const { supabase, orgId } = await getManagerContext();
   const { error } = await supabase.rpc("archive_facility", { p_facility_id: id.data!, p_confirm_name: String(formData.get("confirmName") ?? "").slice(0, 200) });
   if (error) backError("/manage/facilities", errorCodeFromDb(error.message));
+  await syncFacilityQuantity(orgId);   // one facility fewer: a prorated credit on the next invoice
   (await cookies()).delete(ACTIVE_FACILITY_COOKIE);
   revalidatePath("/manage", "layout");
   backOk("/manage", "facility_archived");

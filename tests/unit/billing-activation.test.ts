@@ -138,6 +138,10 @@ describe("POST /api/billing/checkout", () => {
     expect([...s.form.keys()].some((k) => /card|payment_method_data|cvc/i.test(k))).toBe(false);   // no card data, ever
     expect(adminRpc).toHaveBeenCalledWith("record_billing_checkout", { p_org: ORG, p_session: "cs_test_123", p_plan: "professional", p_interval: "annual", p_user: "u-1", p_setup_fee: false });
     expect(s.form.get("line_items[1][price]")).toBeNull();   // no setup fee price configured
+    // GST: Stripe Tax adds 10% on top of the ex-GST price, from the address the customer gives; a business can add its ABN.
+    expect(s.form.get("automatic_tax[enabled]")).toBe("true");
+    expect(s.form.get("billing_address_collection")).toBe("required");
+    expect(s.form.get("tax_id_collection[enabled]")).toBe("true");
   });
   it("adds the one-off setup fee only before first activation, and only when a setup-fee price is configured", async () => {
     env.STRIPE_PRICE_SETUP_FEE = "price_setup_once";
@@ -215,6 +219,8 @@ describe("POST /api/billing/checkout", () => {
     adminRpc.mockImplementation(async (fn: string) => ({ data: fn === "billing_customer_id" ? "cus_existing" : null, error: null }));
     expect((await post(checkoutPOST as never, { plan: "starter", interval: "monthly" })).status).toBe(200);
     expect(seen[0]!.form.get("customer")).toBe("cus_existing");
+    expect(seen[0]!.form.get("customer_update[address]")).toBe("auto");   // Stripe needs this to work out GST and keep the ABN for a returning customer
+    expect(seen[0]!.form.get("customer_update[name]")).toBe("auto");
   });
   it("reports a provider failure plainly and never as success or with provider detail", async () => {
     reply = { status: 402, body: { error: { code: "card_declined", message: "secret detail" } } };

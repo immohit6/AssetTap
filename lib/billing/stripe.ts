@@ -174,7 +174,17 @@ export async function createCheckoutSession(i: CheckoutInput): Promise<{ id: str
     body["metadata[promotion_id]"] = i.promotion.id;
     body["subscription_data[metadata][promotion_id]"] = i.promotion.id;
   }
-  if (i.customerId) body.customer = i.customerId;
+  // GST (owner decision, 30 Dec 2026): prices are ex GST, and Stripe Tax adds 10% on top. Stripe needs the customer's address to work the tax
+  // out, and a business can give its ABN so the invoice is a proper tax invoice. The subscription keeps automatic tax for every renewal.
+  body["automatic_tax[enabled]"] = "true";
+  body.billing_address_collection = "required";
+  body["tax_id_collection[enabled]"] = "true";
+  if (i.customerId) {
+    body.customer = i.customerId;
+    // A returning customer's address and business name are saved back to them, which Stripe requires for tax and ABN collection.
+    body["customer_update[address]"] = "auto";
+    body["customer_update[name]"] = "auto";
+  }
   const r = await post("/v1/checkout/sessions", body, i.idempotencyKey);
   if (typeof r.id !== "string" || typeof r.url !== "string" || !r.url.startsWith("https://")) throw new StripeError(502, "bad_response");
   return { id: r.id, url: r.url };
@@ -314,3 +324,24 @@ export async function listSubscriptions(max = 1000): Promise<RemoteSubscriptionR
   }
   return rows.slice(0, max);
 }
+
+/**
+ * Sets how many facilities a subscription is charged for (prices are per facility). Only the quantity changes: same price, same plan. Stripe
+ * prorates it: an added facility adds the part-period charge to the NEXT invoice, an archived one gives a credit there. Nothing is charged now.
+ */
+export async function updateSubscriptionQuantity(i: { subscriptionId: string; orgId: string; quantity: number; idempotencyKey: string }): Promise<{ from: number; to: number; changed: boolean }> {
+  if (!/^sub_[A-Za-z0-9_]{4,200}$/.test(i.subscriptionId)) throw new StripeError(400, "bad_subscription");
+  if (!Number.isInteger(i.quantity) || i.quantity < 1 || i.quantity > 500) throw new StripeError(400, "bad_quantity");
+  const current = await get(`/v1/subscriptions/${i.subscriptionId}`);
+  const items = (current.items as { data?: { id?: unknown; quantity?: unknown }[] } | undefined)?.data ?? [];
+  const item = items[0];
+  if (typeof item?.id !== "string" || items.length !== 1) throw new StripeError(409, "unexpected_items");
+  if ((current.metadata as Record<string, unknown> | undefined)?.org_id !== i.orgId) throw new StripeError(409, "wrong_subscription");   // never someone else's
+  const from = typeof item.quantity === "number" ? item.quantity : 1;
+  if (from === i.quantity) return { from, to: i.quantity, changed: false };
+  await post(`/v1/subscriptions/${i.subscriptionId}`, {
+    "items[0][id]": item.id, "items[0][quantity]": String(i.quantity), proration_behavior: "create_prorations",
+  }, i.idempotencyKey);
+  return { from, to: i.quantity, changed: true };
+}
+

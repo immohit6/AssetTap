@@ -32,6 +32,8 @@ const schema = z.object({
   STRIPE_API_BASE: z.string().url().optional(),
   /** Set to "1" only when live Stripe has been approved by the owner. Until then live events are refused. */
   STRIPE_ALLOW_LIVE: z.string().optional().transform((v) => v === "1"),
+  /** SERVER ONLY. Resend API key (re_...), used to send every AssetTap e-mail. Unset: e-mail is queued but nothing is sent. */
+  RESEND_API_KEY: z.string().regex(/^re_[A-Za-z0-9_]{8,200}$/, "RESEND_API_KEY must be a Resend API key (re_...)").optional(),
   APP_URL: z.string().url().transform((u) => u.replace(/\/+$/, "")),
   /** Set to "1" to let staff add and use passkeys on their own phones. Off by default: nothing ships to production without the owner's approval. */
   STAFF_PASSKEYS_ENABLED: z.string().optional().transform((v) => v === "1"),

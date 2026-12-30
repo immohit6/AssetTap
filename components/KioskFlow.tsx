@@ -1,4 +1,5 @@
 "use client";
+import { NO_SIGNAL_RETRY, withTimeout } from "@/lib/net-timeout";
 import { GuestNotice } from "@/components/GuestNotice";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Icon, StaffConfirmation, StaffError, StaffHeading, staffPanel } from "@/components/StaffPresentation";
@@ -115,7 +116,7 @@ export function KioskFlow({ facilityName, timezone, badgeSignin, tasks: initialT
     const key = keys.current.get(action) ?? crypto.randomUUID();
     keys.current.set(action, key);
     try {
-      const r = await kioskDock({ ...whoRef.current, pin: pinRef.current, action, idempotencyKey: key });
+      const r = await withTimeout(kioskDock({ ...whoRef.current, pin: pinRef.current, action, idempotencyKey: key }));
       if (s !== session.current) return;
       if (r.code === "rate_limited" || r.code === "kiosk_invalid") { clear(); setError(r.message ?? null); return; }
       if (!r.ok) {
@@ -126,7 +127,7 @@ export function KioskFlow({ facilityName, timezone, badgeSignin, tasks: initialT
       if (action === "reserve_phone") { setNow(Date.now()); setData((d) => (d ? { ...d, reservation: r as unknown as DockReservation } : d)); }
       else if (action === "cancel_reservation") { keys.current.delete("reserve_phone"); keys.current.delete(action); setData((d) => (d ? { ...d, reservation: null } : d)); }
       else { keys.current.delete(action); setExitInfo(r); }
-    } catch { if (s === session.current) setError("No connection. Tap again to retry. It won't be counted twice."); }
+    } catch { if (s === session.current) setError(NO_SIGNAL_RETRY); }
     finally { if (s === session.current) setBusy(false); }
   }
 
@@ -136,7 +137,7 @@ export function KioskFlow({ facilityName, timezone, badgeSignin, tasks: initialT
     const s = session.current;
     setBusy(true); setError(null);
     try {
-      const r = await kioskHandover({ ...whoRef.current, pin: pinRef.current, side, note: handoverNote.trim() || undefined });
+      const r = await withTimeout(kioskHandover({ ...whoRef.current, pin: pinRef.current, side, note: handoverNote.trim() || undefined }));
       if (s !== session.current) return;
       if (r.code === "rate_limited" || r.code === "kiosk_invalid") { clear(); setError(r.message ?? null); return; }
       if (!r.ok) { setError(r.message ?? "That didn't work."); return; }
@@ -150,7 +151,7 @@ export function KioskFlow({ facilityName, timezone, badgeSignin, tasks: initialT
     const s = session.current;
     setBusy(true); setError(null);
     try {
-      const r = await kioskLookup(who, pin);
+      const r = await withTimeout(kioskLookup(who, pin));
       if (s !== session.current) return;
       if (!r.ok) { setError(r.message ?? "That didn't work."); return; }
       pinRef.current = pin; whoRef.current = who; setData(r); setShift({ name: r.shift_options?.[0]?.name ?? "", double: false });
@@ -162,7 +163,7 @@ export function KioskFlow({ facilityName, timezone, badgeSignin, tasks: initialT
     const s = session.current;
     setBusy(true); setError(null);
     try {
-      const r = await kioskSetup(v);
+      const r = await withTimeout(kioskSetup(v));
       if (s !== session.current) return;
       if (r.ok) setSetupDone(true); else setError(r.message ?? "That didn't work.");
     } catch { if (s === session.current) setError("No connection. Please try again."); }
@@ -179,7 +180,7 @@ export function KioskFlow({ facilityName, timezone, badgeSignin, tasks: initialT
     keys.current.set(k, key);
     try {
       const shiftChoice = action === "collect" && shift.name ? shiftChoiceValue(shift.name, shift.double) : undefined;
-      const r = await kioskAct({ ...whoRef.current, pin: pinRef.current, assetId, action, idempotencyKey: key, toRef: colleague, shiftChoice });
+      const r = await withTimeout(kioskAct({ ...whoRef.current, pin: pinRef.current, assetId, action, idempotencyKey: key, toRef: colleague, shiftChoice }));
       if (s !== session.current) return;
       keys.current.delete(k);
       if (r.ok) { pinRef.current = ""; whoRef.current = null; setData(null); setDone(r); }
@@ -196,7 +197,7 @@ export function KioskFlow({ facilityName, timezone, badgeSignin, tasks: initialT
           });
         }
       }
-    } catch { if (s === session.current) setError("No connection. Tap again to retry. It won't be counted twice."); }
+    } catch { if (s === session.current) setError(NO_SIGNAL_RETRY); }
     finally { if (s === session.current) { setBusy(false); setPendingTile(null); } }
   }
 

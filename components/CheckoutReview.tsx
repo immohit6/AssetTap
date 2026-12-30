@@ -84,7 +84,7 @@ export function CheckoutReview({ plans, currentPlan, currentInterval, facilities
                 <dd className="text-xl font-extrabold tabular-nums">{money(firstPayment ?? recurring)}</dd>
               </div>
             </dl>
-            <p className="mt-1 text-sm text-slate-700">AUD, excluding GST.</p>
+            <p className="mt-1 text-sm text-slate-700">AUD, excluding GST. Stripe adds 10% GST at checkout.</p>
             <p className="mt-3 text-sm text-slate-700">Renews at {money(recurring)} per {period} until cancelled. Stripe shows the final amount before you pay.</p>
           </div>
         ) : <p className="mt-2 text-sm text-slate-700">Choose a plan and billing period to see your order summary.</p>}

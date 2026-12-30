@@ -18,10 +18,15 @@ const subscriptionSchema = z.object({
   customer: z.string().max(200).nullish(),
   status: z.string(),
   current_period_end: z.number().int().nonnegative().nullish(),
+  /** A cancellation scheduled in the customer portal: either "at period end" or a set time. */
+  cancel_at_period_end: z.boolean().nullish(),
+  cancel_at: z.number().int().nonnegative().nullish(),
   metadata: z.record(z.string(), z.string()).nullish(),
   items: z.object({ data: z.array(z.object({
     price: z.object({ id: z.string().max(200).nullish() }).nullish(),
     plan: z.object({ interval: z.string().nullish() }).nullish(),
+    /** Since Stripe API version 2025-03-31 the billing period lives on each item, not on the subscription. */
+    current_period_end: z.number().int().nonnegative().nullish(),
   })).max(10) }).nullish(),
 });
 
@@ -54,6 +59,8 @@ export interface BillingUpdate {
   customer: string | null;
   subscription: string;
   periodEnd: Date | null;
+  /** When a still-running subscription is due to end (a cancellation scheduled in the portal), or null when none is scheduled. */
+  cancelAt: Date | null;
   createdAt: Date;
 }
 
@@ -101,9 +108,18 @@ export function toBillingUpdate(event: StripeEventEnvelope, planForPrice?: (pric
     eventId: event.id, type: event.type, orgId: orgId.toLowerCase(), planKey, status,
     interval: stripeInterval === "year" ? "annual" : stripeInterval === "month" ? "monthly" : null,
     customer: sub.data.customer ?? null, subscription: sub.data.id,
-    periodEnd: sub.data.current_period_end ? new Date(sub.data.current_period_end * 1000) : null,
+    periodEnd: periodEndOf(sub.data),
+    cancelAt: status === "cancelled" ? null
+      : sub.data.cancel_at ? new Date(sub.data.cancel_at * 1000)
+      : sub.data.cancel_at_period_end ? periodEndOf(sub.data) : null,
     createdAt: new Date(event.created * 1000),
   };
+}
+
+/** When the paid period ends: the subscription's own field (older API versions), else its first item's (current versions). */
+function periodEndOf(sub: z.infer<typeof subscriptionSchema>): Date | null {
+  const seconds = sub.current_period_end ?? sub.items?.data[0]?.current_period_end ?? null;
+  return seconds ? new Date(seconds * 1000) : null;
 }
 
 /** The Stripe price on a subscription event (first item), if the event has one. */
