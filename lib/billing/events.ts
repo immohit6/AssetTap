@@ -18,6 +18,9 @@ const subscriptionSchema = z.object({
   customer: z.string().max(200).nullish(),
   status: z.string(),
   current_period_end: z.number().int().nonnegative().nullish(),
+  /** A cancellation scheduled in the customer portal: either "at period end" or a set time. */
+  cancel_at_period_end: z.boolean().nullish(),
+  cancel_at: z.number().int().nonnegative().nullish(),
   metadata: z.record(z.string(), z.string()).nullish(),
   items: z.object({ data: z.array(z.object({
     price: z.object({ id: z.string().max(200).nullish() }).nullish(),
@@ -56,6 +59,8 @@ export interface BillingUpdate {
   customer: string | null;
   subscription: string;
   periodEnd: Date | null;
+  /** When a still-running subscription is due to end (a cancellation scheduled in the portal), or null when none is scheduled. */
+  cancelAt: Date | null;
   createdAt: Date;
 }
 
@@ -104,6 +109,9 @@ export function toBillingUpdate(event: StripeEventEnvelope, planForPrice?: (pric
     interval: stripeInterval === "year" ? "annual" : stripeInterval === "month" ? "monthly" : null,
     customer: sub.data.customer ?? null, subscription: sub.data.id,
     periodEnd: periodEndOf(sub.data),
+    cancelAt: status === "cancelled" ? null
+      : sub.data.cancel_at ? new Date(sub.data.cancel_at * 1000)
+      : sub.data.cancel_at_period_end ? periodEndOf(sub.data) : null,
     createdAt: new Date(event.created * 1000),
   };
 }

@@ -91,7 +91,7 @@ export default async function WelcomePage() {
           })}
         </ol>
         {!ob.completed && canEdit && (
-          <form action={markOnboardingAction} className="mt-4"><input type="hidden" name="step" value="completed" />
+          <form action={markOnboardingAction} className="mt-4"><input type="hidden" name="step" value="completed" /><input type="hidden" name="go" value="explore" />
             <SubmitButton className="text-sm underline" pendingText="Saving…">I&apos;m all set up, hide this guide</SubmitButton></form>
         )}
       </section>

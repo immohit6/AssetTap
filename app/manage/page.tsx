@@ -41,7 +41,8 @@ export default async function Board({ searchParams }: { searchParams: Promise<{ 
     supabase.from("asset_holds").select("id", { count: "exact", head: true }).eq("facility_id", facility.id).eq("status", "open"),
   ]);
   const ob = onboarding as { done: number; total: number; welcome_seen: boolean; completed: boolean } | null;
-  if (ob && !ob.welcome_seen) redirect("/manage/welcome");
+  // "I'm all set up, hide this guide" records completed without "welcome seen": either one means the welcome page is done with.
+  if (ob && !ob.welcome_seen && !ob.completed) redirect("/manage/welcome");
   const rows = (data ?? []) as Row[];
   const loaded = !error && data !== null;
   const checkedAt = loaded ? new Date().toISOString() : null;

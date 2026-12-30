@@ -79,6 +79,11 @@ export async function POST(request: NextRequest) {
     p_price_id: priceId,   // the price version is recorded in the same database transaction as the plan itself
   });
   if (error) { logServerError("stripe_webhook_apply_failed", error); return NextResponse.json({ ok: false }, { status: 500 }); } // Stripe will retry
+  // A cancellation scheduled in the portal (or one taken back) is shown on the billing page. Checked against the current subscription and event order.
+  const { error: cancelError } = await adminClient().rpc("record_billing_cancel_at", {
+    p_org: update.orgId, p_subscription: update.subscription, p_cancel_at: update.cancelAt?.toISOString() ?? null, p_event_created: update.createdAt.toISOString(),
+  });
+  if (cancelError) { logServerError("stripe_webhook_cancel_at_failed", cancelError); return NextResponse.json({ ok: false }, { status: 500 }); }   // Stripe retries; the replay is idempotent
   // A second paid subscription for the same customer (two tabs, or a delayed confirmation) is cancelled. A replay of that event retries the
   // cancellation, because the first attempt may have failed after the event was recorded. Cancelling twice is harmless.
   let outcome: unknown = data;

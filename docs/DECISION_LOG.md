@@ -601,3 +601,13 @@ A full code audit on 30 Dec 2026 found five problems; the owner said "fix the is
 - **Wi-Fi dead spots:** staff and kiosk requests give up after 12 seconds with a clear "move to where you have signal and tap again" message; the retry reuses the idempotency key, so nothing is counted twice.
 
 Residual: GST only appears once the Stripe tax registration exists. E-mail only sends once the owner verifies a sending domain in Resend, sets `RESEND_API_KEY` in Vercel and enters the sender addresses in Company details. The 15-minute sends need `CRON_SECRET` in Vercel and the two Vault secrets.
+
+## D-106: Fixes from the 30 Dec 2026 button-and-sync test (30 Dec 2026)
+
+- **Safety-concern alerts ignore the facility's alerts switch.** D-078 called them mandatory, but they were only queued when the switch (default off) was on. They now always go to the eligible managers. Minor and major faults still follow the switch.
+- **Shared tablets page:** managers may read `kiosks.dock_id` (the dock migration added it without a grant, so the page's query failed and showed "No tablets yet").
+- **Scheduled cancellations are shown.** The webhook stores `cancel_at` (from `cancel_at`, or `cancel_at_period_end` with the period end) through `record_billing_cancel_at`, guarded by the current subscription and event order. The billing page says when the subscription ends and what stops.
+- **Ended subscription after a recent checkout** no longer shows "waiting for your payment": a subscription event after the checkout that says active OR cancelled settles it (an incomplete one still waits, for 3D Secure).
+- **"I'm all set up, hide this guide"** now counts as done for the welcome redirect and returns to the dashboard.
+- **Wording:** the billing page no longer says billing never blocks collecting (D-095). The operations report download on a plan without it answers 403 with a plain message, not 500.
+- Not changed here: billing for facilities added after payment (test fault 1) changes what customers pay and waits for the owner's decision. Sign-up emails on staging (fault 8) need Resend and Supabase custom SMTP (O-15).

@@ -5,6 +5,8 @@ export interface BillingSummary {
   interval: "monthly" | "annual" | null;
   current_period_end: string | null;
   past_due_since: string | null;
+  /** Set while a cancellation is scheduled: the subscription keeps working until then. */
+  cancel_at?: string | null;
   blocked_reason: string | null;
   limits: { facilities: number | null; assets: number | null; staff: number | null; kiosks: number | null };
   usage: { facilities: number; assets: number; staff: number; kiosks: number };

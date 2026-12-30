@@ -116,6 +116,7 @@ Wave A, in this order: **M1.3** database integrity patch (migration 0005, failin
 ## Audit fixes (30 Dec 2026, branch claude/project-thread-x0c7ot, D-105)
 
 Done: GST added by Stripe at checkout; Resend sender (switched on by `RESEND_API_KEY`); alert sweeps every 15 minutes in the database plus a send-only job route; paid-until date read from the subscription item; unused staging view dropped and all public views must use the reader's rights; staff and kiosk requests time out after 12 seconds with a safe retry. Owner actions: O-15.
+Also fixed (D-106): safety alerts always sent, Shared tablets page, scheduled cancellations shown, ended-subscription message, hide-guide button, billing wording, operations export on lower plans. Open: billing for added facilities (owner decision).
 
 ## Environment notes for the next session
 

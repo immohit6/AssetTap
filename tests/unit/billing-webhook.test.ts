@@ -60,6 +60,20 @@ describe("toBillingUpdate", () => {
     expect(u.interval).toBe("annual");
     expect(u.periodEnd?.toISOString()).toBe(new Date((NOW + 365 * 86400) * 1000).toISOString());
   });
+  it("reads a cancellation scheduled in the portal (at period end, or at a set time), and none once the subscription has ended", () => {
+    const atEnd = ev("customer.subscription.updated", sub({ cancel_at_period_end: true }));
+    if (!atEnd.success) throw new Error("bad envelope");
+    expect(toBillingUpdate(atEnd.data)!.cancelAt?.toISOString()).toBe(new Date((NOW + 86400) * 1000).toISOString());
+    const setTime = ev("customer.subscription.updated", sub({ cancel_at: NOW + 7200 }));
+    if (!setTime.success) throw new Error("bad envelope");
+    expect(toBillingUpdate(setTime.data)!.cancelAt?.toISOString()).toBe(new Date((NOW + 7200) * 1000).toISOString());
+    const none = ev("customer.subscription.updated", sub());
+    if (!none.success) throw new Error("bad envelope");
+    expect(toBillingUpdate(none.data)!.cancelAt).toBeNull();
+    const ended = ev("customer.subscription.deleted", sub({ cancel_at_period_end: true, status: "canceled" }));
+    if (!ended.success) throw new Error("bad envelope");
+    expect(toBillingUpdate(ended.data)!.cancelAt).toBeNull();
+  });
   it("has no paid-until date when neither the subscription nor its item has one", () => {
     const e = ev("customer.subscription.updated", sub({ current_period_end: null }));
     if (!e.success) throw new Error("bad envelope");
