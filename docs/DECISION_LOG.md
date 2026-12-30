@@ -611,3 +611,7 @@ Residual: GST only appears once the Stripe tax registration exists. E-mail only 
 - **"I'm all set up, hide this guide"** now counts as done for the welcome redirect and returns to the dashboard.
 - **Wording:** the billing page no longer says billing never blocks collecting (D-095). The operations report download on a plan without it answers 403 with a plain message, not 500.
 - Not changed here: billing for facilities added after payment (test fault 1) changes what customers pay and waits for the owner's decision. Sign-up emails on staging (fault 8) need Resend and Supabase custom SMTP (O-15).
+
+## D-107: A facility added after payment is charged on the next bill (30 Dec 2026)
+
+**Active.** The owner chose (30 Dec 2026) that when a paying customer adds a facility, the Stripe subscription quantity goes up at once with proration, and the part-month cost is added to the next invoice; nothing is charged to the card on the spot. Archiving a facility gives the matching credit on the next invoice. The app updates the quantity straight after `create_facility` and `archive_facility` (under the billing lock, idempotent per minute), and the daily job re-checks every paying organisation so a missed update (Stripe down) is corrected within a day. Only the quantity changes; plan, price and interval are never touched. Example: Essential at $29 a month ex GST, second facility added half way through the month: the next bill is $58 for the coming month plus about $14.50 for the half month already used, plus GST.
