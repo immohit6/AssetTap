@@ -79,6 +79,40 @@
   gap: 12px;
 }
 
+.featured {
+  border-color: var(--action);
+  box-shadow: inset 0 3px 0 var(--action);
+}
+
+.planValue {
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #edf3f8;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.planValue h3 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.planValue p, .planValue ul {
+  margin: 4px 0 0;
+  font-size: 14px;
+}
+
+.planValue ul {
+  list-style: disc;
+  padding-inline-start: 20px;
+}
+
+.planValue .priceDifference {
+  margin-top: 8px;
+  font-weight: 650;
+}
+
 .plan:target, .plan:focus-visible {
   outline: 2px solid var(--action);
   outline-offset: 3px;
