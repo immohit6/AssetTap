@@ -107,6 +107,8 @@ The owner asked for an inbox in the owner portal, so I built a plain working ver
 
 Codex: restyle it as you see fit, but keep these behaviours: the message text is rendered as plain text (never as HTML); the reply link only appears for a plain email address; status changes go through the server action (never from the browser to the database); the page is platform staff only. A count of New enquiries on the nav item would be a nice touch (it needs one extra query in the layout; tell me if you want a helper).
 
+**Design update.** The inbox now uses compact status filters with counts, a message panel, contact and planning details, a separate email reply link and a single status form. Counts come from the records already loaded on the page. The reply link still uses the validated address and the status form still calls the existing server action.
+
 ## Staff screens: the remaining pages restyled (branch `dev/staff-restyle-rest`)
 
 Same look and the same rules as the main staff redesign below; presentation only, no backend change. Restyled: the Tasks page and task list (`TaskFlow`), the inspection page and form (`InspectionFlow`: Yes/No and Pass/Fail are now large tiles), the tablet set-up page, the "Label not valid" and "This tablet isn't set up" screens, the guest-access notice, the loading skeleton, the kiosk "Tasks to do" button and the passkey panel (`StaffPasskeys`, sizes and spacing only). New shared pieces in `StaffPresentation.tsx`: `StaffMessage`, `StaffBackLink`, three icons (`tasks`, `inspect`, `key`) and an optional `icon` on `StaffHeading`. All headings, labels and button names are unchanged. Codex: please review the look, especially the passkey panel, which still wants your design pass for the add-passkey moment.
