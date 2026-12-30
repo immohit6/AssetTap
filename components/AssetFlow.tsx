@@ -1,4 +1,5 @@
 "use client";
+import { NO_SIGNAL_RETRY, withTimeout } from "@/lib/net-timeout";
 import { GuestNotice } from "@/components/GuestNotice";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Icon, StaffActionTile, StaffConfirmation, StaffError, StaffHeading, StaffNotice, StatusPill, staffPanel, staffPrimary, staffQuiet, staffSecondary } from "@/components/StaffPresentation";
@@ -125,7 +126,7 @@ export function AssetFlow({ token, assetName, facilityName, timezone, badgeSigni
     const s = session.current;
     setBusy(true); setError(null);
     try {
-      const r = await assetAction({ token, ...who, pin, action: "lookup" });
+      const r = await withTimeout(assetAction({ token, ...who, pin, action: "lookup" }));
       if (s !== session.current) return;
       if (!r.ok) { setError(r.message ?? "That didn't work."); return; }
       let offer = showPasskeys && "employeeRef" in who && !r.return_only && !r.access_expires_at && !hideOffer.current;
@@ -178,7 +179,7 @@ export function AssetFlow({ token, assetName, facilityName, timezone, badgeSigni
     const s = session.current;
     setBusy(true); setError(null);
     try {
-      const r = await setupPinAction({ token, ...v });
+      const r = await withTimeout(setupPinAction({ token, ...v }));
       if (s !== session.current) return;
       if (r.ok) setSetupDone(true); else setError(r.message ?? "That didn't work.");
     } catch {
@@ -197,7 +198,7 @@ export function AssetFlow({ token, assetName, facilityName, timezone, badgeSigni
     keys.current.set(action, key);
     try {
       const shiftChoice = action === "collect" && shift.name ? shiftChoiceValue(shift.name, shift.double) : undefined;
-      const r = await assetAction({ token, ...signIn.access, action, idempotencyKey: key, note: action === "report_fault" ? note || undefined : undefined, faultCategory: action === "report_fault" && category ? category : undefined, faultSeverity: action === "report_fault" && severity ? (severity as "minor" | "major" | "safety") : undefined, toRef: colleague, shiftChoice });
+      const r = await withTimeout(assetAction({ token, ...signIn.access, action, idempotencyKey: key, note: action === "report_fault" ? note || undefined : undefined, faultCategory: action === "report_fault" && category ? category : undefined, faultSeverity: action === "report_fault" && severity ? (severity as "minor" | "major" | "safety") : undefined, toRef: colleague, shiftChoice }));
       if (s !== session.current) return;
       keys.current.delete(action);
       if (r.ok) { setResult(r); setStep("done"); setSignIn(null); }
@@ -205,7 +206,7 @@ export function AssetFlow({ token, assetName, facilityName, timezone, badgeSigni
       else if (r.code === "rate_limited" || r.code === "invalid_pin" || r.code === "label_invalid") { reset(); setError(r.message ?? "That didn't work."); }
       else { setError(r.message ?? "That didn't work."); setRefused(shouldOfferAnother(r.code)); setStep(action === "offer_transfer" ? "handover" : "choose"); }
     } catch {
-      if (s === session.current) setError("No connection. Tap the button again to retry. It won't be counted twice.");
+      if (s === session.current) setError(NO_SIGNAL_RETRY);
     } finally { if (s === session.current) setBusy(false); }
   }
 

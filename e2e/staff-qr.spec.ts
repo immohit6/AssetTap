@@ -100,6 +100,32 @@ test.describe("QR label flow", () => {
     expect((await assetState(a.id)).events.filter((e) => e === "collected")).toHaveLength(1);
   });
 
+  // Wi-Fi dead spot (audit, 30 Dec 2026): a request that does not come back must not leave the button spinning. After 12 seconds the person
+  // is told there is no signal and can tap again. The browser sends a retry only after the stuck request finally fails, so the retry goes
+  // through as soon as the signal is back, and it is not counted twice even though the first request did reach the server.
+  test("a Collect that hangs in a dead spot gives up with a clear message, and the retry is counted once", async ({ page }) => {
+    const a = await newAsset("Phone H");
+    await page.clock.install();
+    await page.goto(`/a/${a.qr}`);
+    await signIn(page, fixture().staff.alice);
+    await expect(page.getByRole("heading", { name: /Hi Alice/ })).toBeVisible();
+    let calls = 0;
+    let dropFirst!: () => void;
+    const signalLost = new Promise<void>((r) => (dropFirst = r));
+    await page.route("**/a/**", async (route) => {
+      if (route.request().method() === "POST" && calls++ === 0) { await route.fetch(); await signalLost; return route.abort("connectionreset"); }   // reaches the server, answer lost
+      return route.continue();
+    });
+    await page.getByRole("button", { name: "Collect" }).click();
+    await page.clock.fastForward(13_000);
+    await expect(page.getByText(/No connection\. Move to where you have signal/)).toBeVisible();
+    await expect(page.getByRole("button", { name: "Collect" })).toBeEnabled();     // not left spinning
+    await page.getByRole("button", { name: "Collect" }).click();
+    dropFirst();                                                                  // the stuck request finally fails
+    await expect(page.getByRole("heading", { name: "Collected" })).toBeVisible();
+    expect((await assetState(a.id)).events.filter((e) => e === "collected")).toHaveLength(1);
+  });
+
   // B-3: a slow reply that arrives after the screen has cleared itself must not show the next person a success.
   test("a late reply after the idle reset is ignored (B-3)", async ({ page }) => {
     const a = await newAsset("Phone E");

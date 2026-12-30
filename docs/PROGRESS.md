@@ -110,7 +110,12 @@ Wave A, in this order: **M1.3** database integrity patch (migration 0005, failin
 | O-11 | Condition-photo policy | M3.6 |
 | O-12 | Custom production domain (before printing real labels) | M9 |
 | O-13 | Legal review | go-live |
+| O-15 | (30 Dec 2026, D-105) Resend: verify the sending domain, set `RESEND_API_KEY` in Vercel, enter sender addresses in Company details. Stripe: add an Australian GST registration (Tax > Registrations). Supabase: Vault secrets `assettap_app_url` and `assettap_cron_secret` (same value as `CRON_SECRET` in Vercel) | sending e-mail, charging GST, 15-minute alerts |
 | O-14 | Marketing site: fix MK-1 to MK-3 on `feat/marketing-website`, decide plan limits and GST wording, optionally allow a Vercel preview of a fixed copy | marketing merge, M5.8 |
+
+## Audit fixes (30 Dec 2026, branch claude/project-thread-x0c7ot, D-105)
+
+Done: GST added by Stripe at checkout; Resend sender (switched on by `RESEND_API_KEY`); alert sweeps every 15 minutes in the database plus a send-only job route; paid-until date read from the subscription item; unused staging view dropped and all public views must use the reader's rights; staff and kiosk requests time out after 12 seconds with a safe retry. Owner actions: O-15.
 
 ## Environment notes for the next session
 

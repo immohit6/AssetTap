@@ -101,7 +101,8 @@ export async function startCheckout(o: Owner, plan: unknown, interval: unknown, 
         successUrl: `${base}/manage/billing?checkout=return`, cancelUrl: `${base}/manage/billing?checkout=cancelled`,
         // Two clicks at the same moment share one session; a later retry (after the old link was expired above) gets a fresh one,
         // because the expired sessions are part of the key. Reusing a key after expiring its session would hand back the dead link.
-        idempotencyKey: key("checkout", o.orgId, plan, interval, setupPriceId ?? "", approved.promotion?.id ?? "", ...open),
+        // "checkout-gst": the session changed shape when GST was added, so its keys never match one sent before (Stripe would refuse the reuse).
+        idempotencyKey: key("checkout-gst", o.orgId, plan, interval, setupPriceId ?? "", approved.promotion?.id ?? "", ...open),
       });
       const { error } = await adminClient().rpc("record_billing_checkout", { p_org: o.orgId, p_session: session.id, p_plan: plan, p_interval: interval, p_user: o.userId, p_setup_fee: setupPriceId !== null });
       if (error) logServerError("record_billing_checkout_failed", error);   // the dashboard just won't say "processing"; activation is unaffected

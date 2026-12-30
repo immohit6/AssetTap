@@ -174,7 +174,17 @@ export async function createCheckoutSession(i: CheckoutInput): Promise<{ id: str
     body["metadata[promotion_id]"] = i.promotion.id;
     body["subscription_data[metadata][promotion_id]"] = i.promotion.id;
   }
-  if (i.customerId) body.customer = i.customerId;
+  // GST (owner decision, 30 Dec 2026): prices are ex GST, and Stripe Tax adds 10% on top. Stripe needs the customer's address to work the tax
+  // out, and a business can give its ABN so the invoice is a proper tax invoice. The subscription keeps automatic tax for every renewal.
+  body["automatic_tax[enabled]"] = "true";
+  body.billing_address_collection = "required";
+  body["tax_id_collection[enabled]"] = "true";
+  if (i.customerId) {
+    body.customer = i.customerId;
+    // A returning customer's address and business name are saved back to them, which Stripe requires for tax and ABN collection.
+    body["customer_update[address]"] = "auto";
+    body["customer_update[name]"] = "auto";
+  }
   const r = await post("/v1/checkout/sessions", body, i.idempotencyKey);
   if (typeof r.id !== "string" || typeof r.url !== "string" || !r.url.startsWith("https://")) throw new StripeError(502, "bad_response");
   return { id: r.id, url: r.url };
