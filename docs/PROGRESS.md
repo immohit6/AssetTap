@@ -272,3 +272,10 @@ Backend for optional staff passkeys on personal phones (decision D-088). Staff a
 - **Fixed (my bug):** registration offered a post-quantum signing method whose signatures the sign-in check rejects, so such a passkey could never sign in. Registration now offers only ES256 and RS256.
 - **Built:** opaque `staff_ref` on successful lookups (same for PIN and passkey); manager passkey list includes people who have left and says whether each is active; `loadStaffPasskeysResult` distinguishes a failed lookup. Migration `20270114000100_passkey_followups.sql` applied to staging.
 - **Verified:** 1,743 tests pass (28 skipped need a real Postgres), lint 0 errors, type check clean, build passes, upgrade rehearsal 109 of 109. Staging grants checked. **Not verified:** the new screens against staging (it must redeploy first) and a real phone.
+
+## Operator-sent password reset link (30 Dec 2026, branch claude/project-thread-wgu3mp)
+
+- **Owner asked:** a way for the platform owner to send a stuck customer manager a password reset link, without the owner ever setting or seeing the password or the link (D-110).
+- **Built:** "Send a password reset link" on the operator portal's Sign-in recovery page. Find the account by its email, see the phone on file, call back, record how you confirmed them, send. Migration `20270120000100_operator_password_reset_link.sql` adds `platform_password_reset_lookup` and `platform_request_password_reset`; the server then asks Supabase Auth to email the normal reset link to the address on the account.
+- **Verified:** new PGlite suite `tests/db/operator-password-reset.test.ts` (4 tests); full suite 2,264 pass (28 skipped need a real Postgres); lint 0 errors; type check clean; build passes; migration check passes. **Not verified:** a real send on staging (migration not applied yet, and Supabase's built-in sender may not deliver to outside addresses until Resend SMTP is set up).
+- **Depends on:** Resend as Supabase custom SMTP and the repository's email templates installed (their links use `token_hash`, which works in any browser), per `docs/EMAIL_SETUP.md`.
