@@ -273,7 +273,14 @@ Backend for optional staff passkeys on personal phones (decision D-088). Staff a
 - **Built:** opaque `staff_ref` on successful lookups (same for PIN and passkey); manager passkey list includes people who have left and says whether each is active; `loadStaffPasskeysResult` distinguishes a failed lookup. Migration `20270114000100_passkey_followups.sql` applied to staging.
 - **Verified:** 1,743 tests pass (28 skipped need a real Postgres), lint 0 errors, type check clean, build passes, upgrade rehearsal 109 of 109. Staging grants checked. **Not verified:** the new screens against staging (it must redeploy first) and a real phone.
 
+## 1 Jan 2027: plan change amounts checked and relabelled (D-111)
+
+- **Checked:** the five plan changes on staging against the code and the Stripe sandbox invoices. All recorded amounts were right for the prices at the time. Stripe charged: Pakenham upgrade $199.74 (credit $198.74, charge $398.48); QA org upgrade $68.97 (credit $28.99, charge $97.96 for 2 facilities); My test 1 downgrade and upgrade back netted $0.00.
+- **Built:** migration `20270121000100_exact_monthly_change.sql` (monthly totals worked out exactly, rounded once); `lib/billing/plan-change-amounts.ts`; clearer plan changes list and owner e-mail; GST shown in the customer's "pay today" amount.
+- **Not done:** the migration is not applied to staging (needs the owner's go-ahead).
+
 ## Manager and owner screens redesign (design, 1 Jan 2027, branch claude/project-thread-82xww6)
 
 - **Built:** new look for the customer workspace (D-112): navy side column with icons, facility switcher, plan prompt and Log out in the column, a slim top bar with Notifications, restyled notices, Live board (solid attention tiles, tab-style filters, holder initials, "late by" on overdue rows), All facilities (totals strip, status bar per facility) and Plan and billing (plan card with its actions, usage tiles, two-column details). No feature, link, permission or server action changed.
-- **Verified:** type check clean, lint 0 errors (4 old warnings), unit and SQL tests all pass (the date-window fix for `tests/db/assets-reports.test.ts` from PR 45 is copied in, because that test stopped passing on 1 Jan 2027). Screens checked locally with sample data at desktop and phone width. **Not verified:** browser and accessibility tests (they need a local Postgres), and staging (needs a merge first).
+- **Verified:** type check clean, lint 0 errors (4 old warnings), unit and SQL tests all pass (the date-window fix for `tests/db/assets-reports.test.ts` from PR 45 is copied in, because that test stopped passing on 1 Jan 2027). Screens checked locally with sample data at desktop and phone width. Browser and accessibility tests: 215 pass against a local Postgres 16, and every automated check on PR 46 passes. **Not verified:** signing in to staging with the new look.
+

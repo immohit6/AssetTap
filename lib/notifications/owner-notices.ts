@@ -7,6 +7,7 @@ import { safeError, type Sender } from "./drain";
 import { configuredSender } from "./sender";
 import { OWNER_NOTICE_STREAM, addressed, identityFor, routingFor, type MailRouting } from "./streams";
 import { getContacts } from "@/lib/company";
+import { describePlanChange, money } from "@/lib/billing/plan-change-amounts";
 
 type Asset = { id: string; name: string; short_code?: string };
 export interface OwnerNotice {
@@ -18,7 +19,6 @@ export interface OwnerNotice {
 }
 
 const clean = (v: unknown, max = 120) => String(v ?? "").replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
-const money = (cents: number) => `${cents < 0 ? "-" : ""}$${(Math.abs(cents) / 100).toFixed(2)}`;
 const per = (interval: string | null) => (interval === "annual" ? "year" : "month");
 const SOURCE = { in_app: "the customer, in Asset Tap", provider: "the customer, in the Stripe billing portal", operator: "an Asset Tap administrator" } as const;
 
@@ -26,6 +26,7 @@ const SOURCE = { in_app: "the customer, in Asset Tap", provider: "the customer, 
 export function renderOwnerNotice(n: OwnerNotice, appUrl: string): Message {
   const org = clean(n.org_name) || "A customer";
   const facilities = n.affected.facilities ?? [];
+  const amounts = describePlanChange(n);
   const listNames = (xs: Asset[]) => xs.slice(0, 20).map((a) => clean(a.name, 60)).join(", ") + (xs.length > 20 ? ` and ${xs.length - 20} more` : "");
   const lines = [
     `${org} changed plan: ${clean(n.old_plan, 40)} to ${clean(n.new_plan, 40)} (${n.direction}).`,
@@ -37,7 +38,7 @@ export function renderOwnerNotice(n: OwnerNotice, appUrl: string): Message {
     `Old price: ${money(n.old_price_cents)} per facility per ${per(n.old_interval)}`,
     `New price: ${money(n.new_price_cents)} per facility per ${per(n.new_interval)}`,
     `Facilities billed: ${n.quantity}`,
-    `Revenue change: ${money(n.monthly_revenue_change_cents)} per month (ex GST, before any Stripe proration or discount)`,
+    `Monthly income change: ${amounts.change} (${amounts.workings}; ex GST, before any Stripe proration or discount)`,
   ];
   if (n.reason) lines.push(`Reason given: ${clean(n.reason, 500)}`);
   for (const f of facilities) {

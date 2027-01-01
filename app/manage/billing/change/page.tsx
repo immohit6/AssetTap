@@ -121,7 +121,7 @@ export default async function ChangePlanPage({ searchParams }: { searchParams: P
                 <p className="text-xl font-bold text-brand-900">{charge.quote.dueTodayCents === 0 ? "Nothing to pay today" : `Pay ${money(charge.quote.dueTodayCents)} today`}</p>
                 <p className="mt-1 text-sm text-slate-700">Today’s amount covers the rest of this billing period on your new plan, after credit for the unused days on your current plan.</p>
                 <p className="mt-2 font-semibold">{renewalDate ? `From ${renewalDate}` : "At your next renewal"}: {money(charge.newPriceCents)} per facility per {period}{charge.quantity > 1 && ` (${money(charge.newPriceCents * charge.quantity)} for ${charge.quantity} facilities)`}.</p>
-                <p className="text-sm text-slate-700">All amounts are in AUD, excluding GST.</p>
+                <p className="text-sm text-slate-700">{charge.quote.dueTodayCents === 0 ? "Plan prices are in AUD, excluding GST." : charge.quote.taxCents > 0 ? `Today’s amount is in AUD and includes ${money(charge.quote.taxCents)} GST. Plan prices exclude GST.` : "Today’s amount is in AUD, with no GST added. Plan prices exclude GST."}</p>
               </div>
             )}
             {quote && !quote.ok && <Alert tone="warning" className="mb-4">{quote.code === "not_an_upgrade" ? "The plan details changed while you were viewing this page. Refresh to check the latest cost." : QUOTE_PROBLEMS[quote.code]}</Alert>}
