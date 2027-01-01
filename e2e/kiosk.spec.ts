@@ -21,7 +21,7 @@ test.describe("shared tablet", () => {
     await page.goto("/kiosk");
     await expectNoA11yViolations(page, "kiosk sign-in");
     await signIn(page, fixture().staff.bob);
-    await expect(page.getByRole("heading", { name: /Hi Bob Smith/ })).toBeFocused();
+    await expect(page.getByRole("heading", { name: /^Hi Bob$/ })).toBeFocused();
     await expectNoA11yViolations(page, "kiosk item list");
     await page.getByRole("button", { name: new RegExp(name) }).click();
     await expect(page.getByRole("heading", { name: "Collected" })).toBeVisible();
@@ -42,6 +42,26 @@ test.describe("shared tablet", () => {
     await expect(page.getByText("Alice")).toHaveCount(0);
   });
 
+  test("the optional PIN keypad clears masked entry for the next person", async ({ page }) => {
+    const person = fixture().staff.alice;
+    await page.goto("/kiosk");
+    await idBox(page).fill(person.ref);
+    await page.getByRole("button", { name: "Next" }).click();
+    const pin = pinBox(page);
+    await expect(pin).toHaveAttribute("type", "password");
+    await page.getByRole("button", { name: "Use on-screen keypad" }).click();
+    const keypad = page.getByRole("group", { name: "Numeric PIN keypad" });
+    await keypad.getByRole("button", { name: "0", exact: true }).click();
+    await keypad.getByRole("button", { name: "Delete digit" }).click();
+    for (const digit of person.pin) await keypad.getByRole("button", { name: digit, exact: true }).click();
+    await expect(pin).toHaveValue(person.pin);
+    await page.getByRole("button", { name: "Continue" }).click();
+    await expect(page.getByRole("heading", { name: /Hi Alice/ })).toBeVisible();
+    await page.getByRole("button", { name: "Finish", exact: true }).first().click();
+    await expect(idBox(page)).toHaveValue("");
+    await expect(keypad).toHaveCount(0);
+  });
+
   test("a typo-prone colleague is limited on their own, and the next person still signs in (S-2)", async ({ page }) => {
     const typist = { ref: (await newPerson("Terry Typo", "ABCD2345", "482915")).ref, pin: "482915" };   // a fresh person, so runs never share counters
     await page.goto("/kiosk");
@@ -54,7 +74,7 @@ test.describe("shared tablet", () => {
     await expect(page.getByRole("status").filter({ hasText: /Too many attempts for that ID/ })).toBeVisible();
     await page.getByRole("button", { name: "Not me / change ID" }).click();
     await signIn(page, fixture().staff.bob);
-    await expect(page.getByRole("heading", { name: /Hi Bob Smith/ })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /^Hi Bob$/ })).toBeVisible();
   });
 
   test("first-time setup works at the tablet too", async ({ page }) => {
@@ -69,7 +89,7 @@ test.describe("shared tablet", () => {
     await expect(page.getByText("Your PIN is set.")).toBeVisible();
     await page.getByRole("button", { name: "Sign in now" }).click();
     await signIn(page, { ref: p.ref, pin: "573819" });
-    await expect(page.getByRole("heading", { name: /Hi Kim Kiosk/ })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /^Hi Kim$/ })).toBeVisible();
   });
 });
 
@@ -94,7 +114,7 @@ test.describe("shared tablet: tap your badge", () => {
     await expect(page.getByText("Signing in with your")).toBeVisible();
     await pinBox(page).fill(fixture().staff.bob.pin);
     await page.getByRole("button", { name: "Continue" }).click();
-    await expect(page.getByRole("heading", { name: /Hi Bob Smith/ })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /^Hi Bob$/ })).toBeVisible();
     await page.getByRole("button", { name: new RegExp(name) }).click();
     await expect(page.getByRole("heading", { name: "Collected" })).toBeVisible();
   });

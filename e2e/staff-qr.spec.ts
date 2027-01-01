@@ -11,7 +11,7 @@ test.describe("QR label flow", () => {
     await expectNoA11yViolations(page, "QR Employee ID step");
 
     await signIn(page, fixture().staff.alice);
-    const hi = page.getByRole("heading", { name: /Hi Alice Nguyen/ });
+    const hi = page.getByRole("heading", { name: /^Hi Alice$/ });
     await expect(hi).toBeVisible();
     await expect(hi).toBeFocused();                       // B-4: focus follows the step
     await expectNoA11yViolations(page, "QR choose step");
@@ -179,7 +179,7 @@ test.describe("QR label flow", () => {
     await page.getByRole("button", { name: "Sign in now" }).click();
 
     await signIn(page, { ref: p.ref, pin: "482916" });
-    await expect(page.getByRole("heading", { name: /Hi Nina Newstarter/ })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /^Hi Nina$/ })).toBeVisible();
     await page.getByRole("button", { name: "Cancel" }).click();
 
     // the code is spent

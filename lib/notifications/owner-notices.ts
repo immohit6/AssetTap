@@ -5,6 +5,9 @@ import { logServerError } from "@/lib/log";
 import type { Message } from "./templates";
 import { safeError, type Sender } from "./drain";
 import { configuredSender } from "./sender";
+import { OWNER_NOTICE_STREAM, addressed, identityFor, routingFor, type MailRouting } from "./streams";
+import { getContacts } from "@/lib/company";
+import { describePlanChange, money } from "@/lib/billing/plan-change-amounts";
 
 type Asset = { id: string; name: string; short_code?: string };
 export interface OwnerNotice {
@@ -16,14 +19,14 @@ export interface OwnerNotice {
 }
 
 const clean = (v: unknown, max = 120) => String(v ?? "").replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
-const money = (cents: number) => `${cents < 0 ? "-" : ""}$${(Math.abs(cents) / 100).toFixed(2)}`;
 const per = (interval: string | null) => (interval === "annual" ? "year" : "month");
-const SOURCE = { in_app: "the customer, in AssetTap", provider: "the customer, in the Stripe billing portal", operator: "an AssetTap administrator" } as const;
+const SOURCE = { in_app: "the customer, in Asset Tap", provider: "the customer, in the Stripe billing portal", operator: "an Asset Tap administrator" } as const;
 
 /** Plain-text e-mail to the AssetTap owner about one customer's plan change. Prices exclude GST (as the plan table does). */
 export function renderOwnerNotice(n: OwnerNotice, appUrl: string): Message {
   const org = clean(n.org_name) || "A customer";
   const facilities = n.affected.facilities ?? [];
+  const amounts = describePlanChange(n);
   const listNames = (xs: Asset[]) => xs.slice(0, 20).map((a) => clean(a.name, 60)).join(", ") + (xs.length > 20 ? ` and ${xs.length - 20} more` : "");
   const lines = [
     `${org} changed plan: ${clean(n.old_plan, 40)} to ${clean(n.new_plan, 40)} (${n.direction}).`,
@@ -35,7 +38,7 @@ export function renderOwnerNotice(n: OwnerNotice, appUrl: string): Message {
     `Old price: ${money(n.old_price_cents)} per facility per ${per(n.old_interval)}`,
     `New price: ${money(n.new_price_cents)} per facility per ${per(n.new_interval)}`,
     `Facilities billed: ${n.quantity}`,
-    `Revenue change: ${money(n.monthly_revenue_change_cents)} per month (ex GST, before any Stripe proration or discount)`,
+    `Monthly income change: ${amounts.change} (${amounts.workings}; ex GST, before any Stripe proration or discount)`,
   ];
   if (n.reason) lines.push(`Reason given: ${clean(n.reason, 500)}`);
   for (const f of facilities) {
@@ -45,19 +48,20 @@ export function renderOwnerNotice(n: OwnerNotice, appUrl: string): Message {
     if (f.paused_but_out.length) lines.push(`  Still out and to be returned: ${listNames(f.paused_but_out)}`);
     if (f.reactivated.length) lines.push(`  Reactivated: ${f.reactivated.length} (${listNames(f.reactivated)})`);
   }
-  lines.push("", `All plan changes: ${appUrl}/platform/plan-changes`, "", "AssetTap · Scan. Collect. Return.");
+  lines.push("", `All plan changes: ${appUrl}/platform/plan-changes`, "", "Asset Tap · Scan. Collect. Return.");
   return { to: n.email, subject: `Plan ${n.direction}: ${org}, ${clean(n.old_plan, 40)} to ${clean(n.new_plan, 40)}`, text: lines.join("\n") };
 }
 
 /** Sends queued plan-change e-mails. Each is claimed once (the database prevents duplicates); failures are retried later. */
-export async function drainOwnerNotices(sender: Sender, appUrl: string) {
+export async function drainOwnerNotices(sender: Sender, appUrl: string, routing: MailRouting) {
+  if (!identityFor(routing, OWNER_NOTICE_STREAM)) return { sent: 0, failed: 0, skipped: "no_admin_sender" as const };   // stays queued until the owner enters an admin address
   const db = adminClient();
   const { data, error } = await db.rpc("claim_owner_notices", { p_limit: 20 });
   if (error) throw new Error("claim_owner_notices failed");
   let sent = 0, failed = 0;
   for (const n of (data ?? []) as OwnerNotice[]) {
     try {
-      await sender.send(renderOwnerNotice(n, appUrl));
+      await sender.send(addressed(renderOwnerNotice(n, appUrl), OWNER_NOTICE_STREAM, routing));
       await db.rpc("finish_owner_notice", { p_id: n.id, p_sent: true, p_error: null });
       sent++;
     } catch (e) {
@@ -65,12 +69,12 @@ export async function drainOwnerNotices(sender: Sender, appUrl: string) {
       failed++;
     }
   }
-  return { sent, failed };
+  return { sent, failed } as { sent: number; failed: number; skipped?: "no_admin_sender" };
 }
 
 /** Right after a plan change: send the owner e-mail now rather than waiting for the scheduled job. Never throws. */
 export async function sendOwnerNoticesNow(): Promise<void> {
   const sender = configuredSender();
   if (!sender) return;   // no e-mail provider connected: the notice stays queued and is visible on the platform page
-  try { await drainOwnerNotices(sender, serverEnv().APP_URL); } catch (e) { logServerError("owner_notices_failed", e); }
+  try { await drainOwnerNotices(sender, serverEnv().APP_URL, routingFor(await getContacts())); } catch (e) { logServerError("owner_notices_failed", e); }
 }

@@ -5,6 +5,8 @@ import { createClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
 import { getManagerContext } from "@/lib/auth";
 import { changePlan } from "@/lib/billing/plan-change";
+import { planOnSale } from "@/lib/billing/catalogue";
+import { applyMarketingChoice, checkLegalAgreement } from "@/lib/consent";
 
 /** Both forms post here. The plan and interval are checked against an allow-list; prices and the organisation come from the server. */
 export async function checkoutAction(formData: FormData): Promise<void> {
@@ -15,10 +17,15 @@ export async function checkoutAction(formData: FormData): Promise<void> {
   if (!who.ok) redirect(`${back}?problem=${who.code}`);
   const plan = formData.get("plan"); const interval = formData.get("interval");
   // Before the first payment the customer may still pick a different plan; the database refuses this once paid.
-  if (back === "/account/payment" && (who.owner.status.plan_key !== plan || who.owner.status.interval !== interval) && isPlan(plan) && isInterval(interval)) {
+  if (back === "/account/payment" && (who.owner.status.plan_key !== plan || who.owner.status.interval !== interval) && isPlan(plan) && isInterval(interval) && (await planOnSale(plan)) === true) {
     await supabase.rpc("set_pending_plan", { p_org: who.owner.orgId, p_plan: plan, p_interval: interval });
   }
-  const r = await startCheckout(who.owner, plan, interval, formData.get("promotion_code"));
+  // The agreement box: ticked, and for the versions that are in force now (checked on the server, never trusted from the browser).
+  const agreement = await checkLegalAgreement(formData);
+  if (agreement === "unreadable") redirect(`${back}?problem=checkout_unavailable`);
+  if (agreement === "missing" || agreement === "changed") redirect(`${back}?problem=legal_required`);
+  await applyMarketingChoice(supabase, formData);   // optional, separate, only ever turns promotional email ON when ticked
+  const r = await startCheckout(who.owner, plan, interval, formData.get("promotion_code"), agreement === "agreed");
   if (!r.ok) redirect(`${back}?problem=${r.code}`);
   redirect(r.url);
 }
@@ -31,7 +38,7 @@ export async function portalAction(): Promise<void> {
   redirect(r.url);
 }
 
-const PLAN_PROBLEM: Record<string, string> = { invalid: "plan_invalid", unavailable: "plan_unavailable", refused: "plan_refused", provider_error: "plan_provider", server_error: "plan_server" };
+const PLAN_PROBLEM: Record<string, string> = { invalid: "plan_invalid", unavailable: "plan_unavailable", refused: "plan_refused", provider_error: "plan_provider", server_error: "plan_server", busy: "plan_busy", quote_changed: "plan_quote_changed" };
 
 /**
  * Upgrade or downgrade. The plan, interval, items to keep and reason come from the form; the organisation, prices and permission
@@ -45,15 +52,18 @@ export async function changePlanAction(formData: FormData): Promise<void> {
   if (!can("manage_billing")) redirect(`${back}&problem=plan_refused`);
   const keep = formData.getAll("keep").map(String).slice(0, 5000);
   const reason = String(formData.get("reason") ?? "").trim().slice(0, 500) || null;
-  const r = await changePlan(supabase, orgId, plan, interval, keep, reason);
+  // Optional: the amount shown to the customer as "due today" (cents). When present, the server will not charge materially more than it.
+  const acceptedRaw = String(formData.get("accepted_due_cents") ?? "");
+  const accepted = /^\d{1,9}$/.test(acceptedRaw) ? Number(acceptedRaw) : null;
+  const r = await changePlan(supabase, orgId, plan, interval, keep, reason, accepted);
   if (!r.ok) {
-    const m = r.message ?? "";
+    const m = "message" in r ? r.message ?? "" : "";
     const code = /why you are moving/i.test(m) ? "plan_reason" : /allows \d+/i.test(m) ? "plan_keep_limit" : /already your plan/i.test(m) ? "plan_same"
       : /active subscription/i.test(m) ? "plan_no_subscription" : /expired/i.test(m) ? "plan_expired" : PLAN_PROBLEM[r.code] ?? "plan_server";
     redirect(`${back}&problem=${code}`);
   }
   revalidatePath("/manage", "layout");
-  redirect("/manage/billing?changed=1");
+  redirect(r.confirmed ? "/manage/billing?changed=1" : "/manage/billing?changed=pending");
 }
 
 /** A manager chooses which items stay active at the current facility (within the plan's allowance). */

@@ -17,7 +17,7 @@ export default async function AdminsPage({ searchParams }: { searchParams: Promi
   const rows = (data ?? []) as Admin[];
   return (
     <>
-      <PageHeader title="Platform staff" intro="People who run AssetTap. Platform owners can do everything here. Service administrators can only view customer contacts and handle MFA recovery requests. Every change needs a fresh authenticator code and is logged. Platform staff must use a separate account from any customer organisation." />
+      <PageHeader title="Platform staff" intro="People who run Asset Tap. Platform owners can do everything here. Service administrators can only view customer contacts and handle MFA recovery requests. Every change needs a fresh authenticator code and is logged. Platform staff must use a separate account from any customer organisation." />
       <Notice ok={sp.ok} error={sp.error} />
       <Card className="mb-4">
         <ul className="divide-y divide-slate-200">
@@ -41,7 +41,7 @@ export default async function AdminsPage({ searchParams }: { searchParams: Promi
       </Card>
       <Card title="Add or change platform staff">
         <form action={setPlatformAdminAction} className="grid max-w-xl gap-4">
-          <div><label htmlFor="email" className="label">Their AssetTap account email</label><input id="email" name="email" type="email" required className="field" />
+          <div><label htmlFor="email" className="label">Their Asset Tap account email</label><input id="email" name="email" type="email" required className="field" />
             <p className="mt-1 text-sm text-slate-600">They must have signed up first, with an account that is not part of any customer organisation.</p></div>
           <div><label htmlFor="role" className="label">Role</label>
             <select id="role" name="role" className="field" defaultValue="service_admin">

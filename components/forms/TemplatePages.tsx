@@ -23,7 +23,7 @@ export function TemplateList({ where, facilityId, rows, canEdit, available }: { 
   const starters = rows.filter((r) => r.global);
   return (
     <div className="grid gap-6">
-      {where === "manage" && !available && <Alert tone="info">Custom forms are not part of your plan yet. You can look at the starter templates below. To build your own, ask AssetTap about the pilot.</Alert>}
+      {where === "manage" && !available && <Alert tone="info">Custom forms are not part of your plan yet. You can look at the starter templates below. To build your own, ask Asset Tap about the pilot.</Alert>}
       <Card title={where === "platform" ? "Starter templates (every facility can see the published ones)" : "Your templates"}>
         {(where === "platform" ? rows : mine).length === 0 ? <EmptyState title="No templates yet">{where === "manage" ? "Create one below, or copy a starter template." : "Create one below."}</EmptyState> : (
           <ul className="divide-y divide-slate-200">

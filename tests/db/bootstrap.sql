@@ -21,6 +21,7 @@ create function auth.uid() returns uuid language sql stable
 create table auth.mfa_factors (
   id uuid primary key default gen_random_uuid(), user_id uuid not null references auth.users (id) on delete cascade,
   friendly_name text, factor_type text not null default 'totp', status text not null default 'unverified');
+create table auth.sessions (id uuid primary key default gen_random_uuid(), user_id uuid not null references auth.users (id) on delete cascade, created_at timestamptz default now());
 -- Real Supabase exposes the caller's token claims (including "aal") through auth.jwt().
 create function auth.jwt() returns jsonb language sql stable
   as $$ select coalesce(nullif(current_setting('request.jwt.claims', true), ''), '{}')::jsonb $$;

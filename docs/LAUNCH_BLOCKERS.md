@@ -1,5 +1,8 @@
 # Launch blockers
 
+> **8 Dec 2026: superseded by `docs/FINAL_OWNER_ACTIONS.md`.** This file is kept as history.
+
+
 Updated 6 Dec 2026. Each item says who can clear it. "Owner" items need an account, a payment or a decision that only you can give. Nothing here has been changed on production.
 
 ## Blocks the controlled pilot (Gate 2)

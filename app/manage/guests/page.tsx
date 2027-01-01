@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AddGuestForm, ConvertGuestForm, ExtendGuestForm, GuestEquipmentForm, GuestSetupCodeForm, ReauthoriseGuestForm, RevokeGuestForm, type AssetOption } from "@/components/GuestForms";
-import { Badge, type Tone } from "@/components/ui";
+import { Alert, Badge, type Tone } from "@/components/ui";
 import { getManagerContext } from "@/lib/auth";
 import { GUEST_CATEGORY_LABEL, GUEST_STATUS_LABEL, type GuestCategory, type GuestStatus } from "@/lib/guests";
 import { formatInTimeZone } from "@/lib/time";
@@ -28,10 +28,18 @@ const SECTIONS: { status: GuestStatus; title: string; empty: string }[] = [
 export default async function GuestsPage() {
   const { supabase, can, facility } = await getManagerContext();
   if (!can("manage_guests")) redirect("/manage");
-  const [{ data: guestData }, { data: assetData }] = await Promise.all([
+  const [{ data: guestData, error: guestError }, { data: assetData, error: assetError }] = await Promise.all([
     supabase.rpc("list_guests", { p_facility: facility.id }),
     supabase.from("assets").select("id, name, category").eq("facility_id", facility.id).neq("status", "retired").order("name").range(0, 999),
   ]);
+  if (guestError || assetError) {
+    return (
+      <>
+        <h1 className="mb-4 text-2xl font-bold">Guest staff</h1>
+        <Alert tone="danger">We couldn’t load guest staff or equipment. Please refresh the page to try again.</Alert>
+      </>
+    );
+  }
   const guests = (guestData ?? []) as Guest[];
   const assets: AssetOption[] = (assetData ?? []).map((a) => ({ id: a.id as string, name: a.name as string, category: (a.category as string | null) ?? null }));
   const categories = [...new Map(assets.filter((a) => a.category?.trim()).map((a) => [a.category!.trim().toLowerCase(), a.category!.trim()])).values()].sort();
@@ -41,7 +49,7 @@ export default async function GuestsPage() {
   return (
     <>
       <h1 className="mb-1 text-2xl font-bold">Guest staff</h1>
-      <p className="mb-4 max-w-3xl text-slate-700">Agency staff, temporary staff and new starters get time-limited access and only the equipment you choose. When access ends it is enforced by the database, with no scheduled job, and they can then only return what they already hold.</p>
+      <p className="mb-4 max-w-3xl text-slate-700">Give agency staff, temporary staff and new starters access to the equipment you choose. When their access ends, they can only return equipment they already hold.</p>
       {outstanding.length > 0 && (
         <section aria-labelledby="out" className="card mb-4 border-amber-500">
           <h2 id="out" className="font-semibold">Equipment still out after access ended</h2>

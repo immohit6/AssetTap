@@ -11,7 +11,7 @@ const steps = [
   {
     title: "Collect",
     icon: "✓",
-    text: "Enter your staff sign-in code and tap Collect. AssetTap records who took the item and when.",
+    text: "Enter your staff sign-in code and tap Collect. Asset Tap records who took the item and when.",
   },
   {
     title: "Return",
@@ -20,7 +20,10 @@ const steps = [
   },
 ];
 
-export const metadata: Metadata = { title: "How it works" };
+export const metadata: Metadata = {
+  title: "How it works",
+  description: "See how healthcare staff scan, collect and return shared equipment on a phone or shared tablet.",
+};
 
 export default function Page() {
   return (

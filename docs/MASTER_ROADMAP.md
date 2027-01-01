@@ -198,3 +198,10 @@ Merging to `main` or any production deploy; production database migrations; chan
 - **Stage 7 part 2: organisation-wide totals** (7 Dec 2026): migration `20270107000200`, `/manage/reports/all-facilities` (D-073). On staging, not production. Stage 7 is feature-complete except audited detail access (needs owner design approval).
 
 - **Plan gating and Extra access (7 Dec 2026): built, on staging only** (D-074). Owner picks the plan split in the plan builder.
+
+### Commercial frontend completion pass — 9 December 2026
+
+Review batch on `dev/commercial-frontend`: shift configuration presentation, public catalogue, owner plan review, manager and staff polish, and browser verification. The [frontend completion report](FRONTEND_COMPLETION_REPORT.md) records evidence and remaining hosted, contract and owner approval gates.
+
+### Upgrade prompts and charge-on-upgrade: backend done, screens with design (10 Dec 2026)
+Backend complete and on staging (D-091). Open: Codex screens (start-here items 1 and 2), 3D Secure routing (U-01), plan assignment for three unassigned features (U-02), an end-to-end run through the app (U-03), owner e-mail (U-04).

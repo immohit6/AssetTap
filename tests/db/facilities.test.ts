@@ -34,7 +34,8 @@ describe("adding and editing facilities", () => {
   it("an owner or administrator can add one; it is audited and starts with sensible defaults", async () => {
     const id = await create("Third Place", "Australia/Sydney");
     const row = (await db.query<{ name: string; timezone: string; due_rule: string; alerts_enabled: boolean; org_id: string }>(`select name, timezone, due_rule, alerts_enabled, org_id from public.facilities where id = $1`, [id])).rows[0]!;
-    expect(row).toEqual({ name: "Third Place", timezone: "Australia/Sydney", due_rule: "hours", alerts_enabled: false, org_id: a.orgId });
+    // New facilities start on end-of-shift returns with AM/PM/Night shifts (see shift-policy.test.ts for the full set of defaults).
+    expect(row).toEqual({ name: "Third Place", timezone: "Australia/Sydney", due_rule: "end_of_shift", alerts_enabled: false, org_id: a.orgId });
     const log = await db.query<{ detail: string; facility_id: string }>(`select detail, facility_id from public.audit_log where action = 'facility_created' and subject_id = $1`, [id]);
     expect(log.rows).toEqual([{ detail: "Third Place, Australia/Sydney", facility_id: id }]);
   });

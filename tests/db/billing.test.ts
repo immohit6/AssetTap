@@ -53,26 +53,47 @@ describe("plan limits stop growth, with a plain message", () => {
   });
 });
 
-describe("staff operations are never blocked by billing", () => {
-  it("collect and return work even when the subscription has ended or the account is suspended", async () => {
+describe("when the subscription has ended or the account is suspended (owner decision D-095): collecting stops at once, returns keep working for 7 days, then stop", () => {
+  const events = async () => Number((await db.query<{ n: string }>(`select count(*) n from public.asset_events where org_id = $1`, [a.orgId])).rows[0]!.n);
+  it("collecting is refused at once; returning works during the 7 days and tells staff how long is left; after 7 days returns stop; a new plan restores everything", async () => {
     const s = a.staff[0]!; const asset = a.assets[0]!;
+    expect((await act(db, { action: "collect", pin: s.pin, facilityId: a.facilityId, qr: asset.qr })).ok).toBe(true);   // active: works
     await setBilling(a, "tiny", "cancelled", day(1), "evt_cancel");
+    expect(await act(db, { action: "collect", pin: s.pin, facilityId: a.facilityId, qr: a.assets[1]!.qr })).toMatchObject({ ok: false, code: "subscription_ended" });
+    const back = await act(db, { action: "return", pin: s.pin, facilityId: a.facilityId, qr: asset.qr });
+    expect(back.ok).toBe(true);                                  // wind-down: the item can come back
+    expect(String((back as { notice?: string }).notice)).toMatch(/Returns will stop working in 7 days/);
+    expect((await act(db, { action: "collect", pin: s.pin, facilityId: a.facilityId, qr: asset.qr })).ok).toBe(false);
+    // a different item went out before the end: make one so we can test the stop after 7 days
+    await setBilling(a, "tiny", "active", day(1.5), "evt_back1");
+    expect((await act(db, { action: "collect", pin: s.pin, facilityId: a.facilityId, qr: asset.qr })).ok).toBe(true);
+    await setBilling(a, "tiny", "suspended", day(2), "evt_susp");
+    await db.query(`update public.org_billing set ended_at = now() - interval '8 days' where org_id = $1`, [a.orgId]);
+    const before = await events();
+    expect(await act(db, { action: "return", pin: s.pin, facilityId: a.facilityId, qr: asset.qr })).toMatchObject({ ok: false, code: "subscription_ended" });
+    expect(await events()).toBe(before);                         // nothing written; the item is still recorded as out
+    await db.query(`update public.org_billing set suspended_at = null where org_id = $1`, [a.orgId]);   // only an operator can lift a suspension
+    await setBilling(a, "tiny", "active", day(2.5), "evt_back");
+    expect((await db.query(`select ended_at from public.org_billing where org_id = $1`, [a.orgId])).rows[0]).toEqual({ ended_at: null });   // the clock is cleared
+    expect((await act(db, { action: "return", pin: s.pin, facilityId: a.facilityId, qr: asset.qr })).ok).toBe(true);
+  });
+  it("a payment that is only late (past due) does not stop collecting or returning", async () => {
+    const s = a.staff[0]!; const asset = a.assets[0]!;
+    await setBilling(a, "tiny", "past_due", day(2.6), "evt_late");
+    await db.query(`update public.org_billing set past_due_since = now() - interval '30 days' where org_id = $1`, [a.orgId]);
     const out = await act(db, { action: "collect", pin: s.pin, facilityId: a.facilityId, qr: asset.qr });
     expect(out.ok).toBe(true);
-    await setBilling(a, "tiny", "suspended", day(2), "evt_susp");
-    const back = await act(db, { action: "return", pin: s.pin, facilityId: a.facilityId, qr: asset.qr });
-    expect(back.ok).toBe(true);
-    const again = await act(db, { action: "collect", pin: s.pin, facilityId: a.facilityId, qr: asset.qr });
-    expect(again.ok).toBe(true);
-    await act(db, { action: "return", pin: s.pin, facilityId: a.facilityId, qr: asset.qr });
+    expect((await act(db, { action: "return", pin: s.pin, facilityId: a.facilityId, qr: asset.qr })).ok).toBe(true);
+    await setBilling(a, "tiny", "active", day(2.7), "evt_paid_late");
   });
-  it("but growth is refused in those states", async () => {
+  it("and growth is refused in those states", async () => {
+    await setBilling(a, "tiny", "suspended", day(2.8), "evt_susp2");
     await expect(addAsset(a, "Blocked")).rejects.toThrow(/suspended/);
     await setBilling(a, "tiny", "cancelled", day(3), "evt_cancel2");
     await expect(addAsset(a, "Blocked")).rejects.toThrow(/suspended/);   // a later billing event never lifts a suspension
     await db.query(`update public.org_billing set suspended_at = null where org_id = $1`, [a.orgId]);   // only an operator can (platform_set_suspension)
     await expect(addAsset(a, "Blocked")).rejects.toThrow(/subscription has ended/);
-    await expect(addStaff(a, "Blocked")).rejects.toThrow(/Collecting and returning equipment still works/);
+    await expect(addStaff(a, "Blocked")).rejects.toThrow(/can't be collected/);
   });
 });
 

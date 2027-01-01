@@ -25,6 +25,11 @@ export async function enableBadge(who: "alice" | "bob", badge: string): Promise<
 
 /** Fails the test on any WCAG 2.x A/AA violation (and best-practice rules axe considers certain). */
 export async function expectNoA11yViolations(page: Page, label: string) {
+  // Let short entrance animations finish first: mid-fade text (for example the home page's shift walkthrough, which starts at 78% opacity)
+  // reads as low contrast and made this check pass or fail by timing. Endless animations are skipped so this can never hang.
+  await page.evaluate(() => Promise.all(document.getAnimations()
+    .filter((a) => Number.isFinite(Number(a.effect?.getComputedTiming().endTime)))
+    .map((a) => a.finished.catch(() => undefined))));
   const r = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
   const summary = r.violations.map((v) => `${v.id} (${v.impact}): ${v.nodes.slice(0, 3).map((n) => n.target.join(" ")).join(" | ")}`);
   expect(summary, `accessibility problems on ${label}`).toEqual([]);

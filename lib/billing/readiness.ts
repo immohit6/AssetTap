@@ -1,14 +1,16 @@
 import "server-only";
 import { serverEnv } from "@/lib/env";
-import { INTERVALS, PRICE_ENV, SELF_SERVICE_PLANS, type Interval, type PlanKey } from "@/lib/billing/plans";
+import { INTERVALS, PRICE_ENV, PRICE_ENV_LEGACY, SELF_SERVICE_PLANS, type Interval, type PlanKey } from "@/lib/billing/plans";
 
 /** enquiry: online purchase is off. test: Stripe test mode works end to end (never a real charge). live: only once the owner approves. */
 export type BillingMode = "enquiry" | "test" | "live";
 
 /** Server-resolved Stripe price for a plan and interval, or null. The browser never supplies one. */
 export function priceIdFor(plan: PlanKey, interval: Interval, env: Record<string, unknown> = serverEnv() as unknown as Record<string, unknown>): string | null {
-  const v = env[PRICE_ENV[plan][interval]];
-  return typeof v === "string" && v.length > 0 ? v : null;
+  const current = env[PRICE_ENV[plan][interval]];
+  if (typeof current === "string" && current.length > 0) return current;
+  const legacy = env[PRICE_ENV_LEGACY[plan][interval]];   // the earlier setting name
+  return typeof legacy === "string" && legacy.length > 0 ? legacy : null;
 }
 
 /** Our plan for one of our configured Stripe prices (any interval), or null for a price we did not configure. */
