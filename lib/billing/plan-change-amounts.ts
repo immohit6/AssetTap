@@ -37,7 +37,7 @@ export interface PlanChangeLines {
   facilities: string;
   /** "+$11.83" */
   change: string;
-  /** "was $29.00 a month, now $40.83 a month (yearly price ÷ 12)" */
+  /** "was $29.00 a month, now $40.83 a month; yearly prices ÷ 12" */
   workings: string;
 }
 
@@ -51,6 +51,6 @@ export function describePlanChange(r: PlanChangeAmounts): PlanChangeLines {
     facilities: `${r.quantity} ${r.quantity === 1 ? "facility" : "facilities"}`,
     // The stored figure is shown as recorded (the record is append-only); it equals after - before for every change made since 20270121000100.
     change: signedMoney(r.monthly_revenue_change_cents),
-    workings: `was ${money(before)} a month, now ${money(after)} a month${many}${yearly ? " (yearly prices ÷ 12)" : ""}`,
+    workings: `was ${money(before)} a month, now ${money(after)} a month${many}${yearly ? "; yearly prices ÷ 12" : ""}`,
   };
 }

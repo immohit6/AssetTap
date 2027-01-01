@@ -27,15 +27,15 @@ describe("plan change amounts", () => {
   // The five changes in the owner's screenshot of 1 Jan 2027, with the prices stored on staging.
   it.each([
     ["Essential monthly to Standard yearly", row({ new_price_cents: 49000, new_interval: "annual", monthly_revenue_change_cents: 1183 }),
-      "$29.00 a month to $490.00 a year per facility", "+$11.83", "was $29.00 a month, now $40.83 a month (yearly prices ÷ 12)"],
+      "$29.00 a month to $490.00 a year per facility", "+$11.83", "was $29.00 a month, now $40.83 a month; yearly prices ÷ 12"],
     ["Standard yearly to Essential monthly", row({ old_price_cents: 49000, old_interval: "annual", new_price_cents: 2900, monthly_revenue_change_cents: -1183 }),
-      "$490.00 a year to $29.00 a month per facility", "-$11.83", "was $40.83 a month, now $29.00 a month (yearly prices ÷ 12)"],
+      "$490.00 a year to $29.00 a month per facility", "-$11.83", "was $40.83 a month, now $29.00 a month; yearly prices ÷ 12"],
     ["Essential to Standard monthly, 2 facilities", row({ quantity: 2, monthly_revenue_change_cents: 4000 }),
       "$29.00 a month to $49.00 a month per facility", "+$40.00", "was $58.00 a month, now $98.00 a month for 2 facilities"],
     ["old Professional yearly to old Essential monthly", row({ old_price_cents: 39900, old_interval: "annual", new_price_cents: 990, monthly_revenue_change_cents: -2335 }),
-      "$399.00 a year to $9.90 a month per facility", "-$23.35", "was $33.25 a month, now $9.90 a month (yearly prices ÷ 12)"],
+      "$399.00 a year to $9.90 a month per facility", "-$23.35", "was $33.25 a month, now $9.90 a month; yearly prices ÷ 12"],
     ["old Standard yearly to old Professional yearly", row({ old_price_cents: 19900, old_interval: "annual", new_price_cents: 39900, new_interval: "annual", monthly_revenue_change_cents: 1667 }),
-      "$199.00 a year to $399.00 a year per facility", "+$16.67", "was $16.58 a month, now $33.25 a month (yearly prices ÷ 12)"],
+      "$199.00 a year to $399.00 a year per facility", "+$16.67", "was $16.58 a month, now $33.25 a month; yearly prices ÷ 12"],
   ])("%s", (_name, r, prices, change, workings) => {
     const d = describePlanChange(r);
     expect(d).toMatchObject({ prices, change, workings });
