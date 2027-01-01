@@ -161,7 +161,9 @@ describe("utilisation report", () => {
     await act(db, { action: "collect", pin: a.staff[0]!.pin, facilityId: a.facilityId, qr: asset.qr, key: newKey() });
     await act(db, { action: "offer_transfer", pin: a.staff[0]!.pin, facilityId: a.facilityId, qr: asset.qr, key: newKey(), toRef: a.staff[1]!.ref });
     await act(db, { action: "accept_transfer", pin: a.staff[1]!.pin, facilityId: a.facilityId, qr: asset.qr, key: newKey() });
-    const r = await report("2026-01-01T00:00:00Z", "2027-01-01T00:00:00Z");
+    // A window around now (the collection above happens now). It used a fixed 2026 window, which stopped covering now on 1 Jan 2027.
+    const day = 86_400_000;
+    const r = await report(new Date(Date.now() - 300 * day).toISOString(), new Date(Date.now() + day).toISOString());
     expect(r.by_asset.find((x) => x.name === "Phone A")!.collections).toBe(1);
   });
 
