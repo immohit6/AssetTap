@@ -27,7 +27,7 @@ const realPreview = {
 describe("reading Stripe's upgrade preview", () => {
   it("takes the amount due today, the credit for unused time, the charge for the rest, and the renewal date", () => {
     expect(parsePlanChangeQuote(realPreview)).toEqual({
-      dueTodayCents: 19999, creditCents: 19898, chargeCents: 39897, currency: "AUD", renewsAt: new Date(1828437218 * 1000).toISOString(),
+      dueTodayCents: 19999, creditCents: 19898, chargeCents: 39897, currency: "AUD", renewsAt: new Date(1828437218 * 1000).toISOString(), taxCents: 0,
     });
   });
   it("also reads the older line layout", () => {
@@ -39,6 +39,12 @@ describe("reading Stripe's upgrade preview", () => {
       { ...realPreview, amount_due: "199.99" }, { ...realPreview, amount_due: 1.5 }, { ...realPreview, amount_due: -1 },
       { ...realPreview, currency: undefined }, { ...realPreview, lines: { data: [{ amount: "x" }] } },
     ]) expect(() => parsePlanChangeQuote(bad as never)).toThrow(StripeError);
+  });
+  it("reads the GST Stripe adds (already inside the amount due), in the newer and older layouts", () => {
+    expect(parsePlanChangeQuote({ ...realPreview, amount_due: 21999, total_taxes: [{ amount: 2000 }] }).taxCents).toBe(2000);
+    expect(parsePlanChangeQuote({ ...realPreview, amount_due: 21999, tax: 2000 }).taxCents).toBe(2000);
+    expect(parsePlanChangeQuote({ ...realPreview, total_taxes: [] }).taxCents).toBe(0);
+    expect(() => parsePlanChangeQuote({ ...realPreview, total_taxes: [{ amount: 1.5 }] } as never)).toThrow(StripeError);
   });
   it("an upgrade whose credit covers the charge is due nothing today", () => {
     expect(parsePlanChangeQuote({ amount_due: 0, currency: "aud", lines: { data: [] } })).toMatchObject({ dueTodayCents: 0, renewsAt: null });

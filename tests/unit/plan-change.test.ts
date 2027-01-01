@@ -223,7 +223,7 @@ describe("owner e-mail", () => {
     const m = renderOwnerNotice(n, "https://app.example");
     expect(m.to).toBe("owner@example.test");
     expect(m.subject).toBe("Plan downgrade: Rose Care, Plus to Essential");
-    for (const s of ["Rose House", "sarah@rose.example", "$39.90", "$9.90", "-$60.00 per month", "2026-12-07 01:00 UTC", "Paused: 1 (Phone 12)", "Still out and to be returned: Phone 12", "Reason given: Budget cut Bcc: x"]) {
+    for (const s of ["Rose House", "sarah@rose.example", "$39.90", "$9.90", "Monthly income change: -$60.00 (was $79.80 a month, now $19.80 a month for 2 facilities", "2026-12-07 01:00 UTC", "Paused: 1 (Phone 12)", "Still out and to be returned: Phone 12", "Reason given: Budget cut Bcc: x"]) {
       expect(m.text).toContain(s);
     }
     expect(m.subject).not.toMatch(/[\r\n]/);

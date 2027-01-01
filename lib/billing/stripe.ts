@@ -107,7 +107,11 @@ export async function updateSubscriptionPlan(i: PlanChangeInput): Promise<{ stat
 }
 
 /** What an upgrade would cost today. Cents, in the subscription's currency, as Stripe works it out; nothing is created or charged. */
-export interface PlanChangeQuote { dueTodayCents: number; creditCents: number; chargeCents: number; currency: string; renewsAt: string | null }
+export interface PlanChangeQuote {
+  dueTodayCents: number; creditCents: number; chargeCents: number; currency: string; renewsAt: string | null;
+  /** GST (or any tax) Stripe adds to today's amount; already included in dueTodayCents. 0 while Stripe Tax has no registration. */
+  taxCents: number;
+}
 
 type Line = { amount?: unknown; proration?: unknown; parent?: { subscription_item_details?: { proration?: unknown } | null } | null; period?: { end?: unknown } | null };
 
@@ -123,7 +127,18 @@ export function parsePlanChangeQuote(inv: Record<string, unknown>): PlanChangeQu
     const end = l.period?.end;
     if (typeof end === "number" && end > ends) ends = end;
   }
-  return { dueTodayCents: due, creditCents: credit, chargeCents: charge, currency: inv.currency.toUpperCase(), renewsAt: ends > 0 ? new Date(ends * 1000).toISOString() : null };
+  // Tax: newer Stripe API versions list it in total_taxes, older ones give a single `tax` number. Either way it is part of amount_due.
+  let tax = 0;
+  if (Array.isArray(inv.total_taxes)) {
+    for (const t of inv.total_taxes as { amount?: unknown }[]) {
+      if (typeof t?.amount !== "number" || !Number.isSafeInteger(t.amount)) throw new StripeError(502, "bad_quote");
+      tax += t.amount;
+    }
+  } else if (inv.tax !== undefined && inv.tax !== null) {
+    if (typeof inv.tax !== "number" || !Number.isSafeInteger(inv.tax)) throw new StripeError(502, "bad_quote");
+    tax = inv.tax;
+  }
+  return { dueTodayCents: due, creditCents: credit, chargeCents: charge, currency: inv.currency.toUpperCase(), renewsAt: ends > 0 ? new Date(ends * 1000).toISOString() : null, taxCents: Math.max(0, tax) };
 }
 
 export async function previewPlanChange(i: { subscriptionId: string; priceId: string; quantity: number; orgId: string }): Promise<PlanChangeQuote> {

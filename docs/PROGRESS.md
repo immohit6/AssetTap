@@ -272,3 +272,10 @@ Backend for optional staff passkeys on personal phones (decision D-088). Staff a
 - **Fixed (my bug):** registration offered a post-quantum signing method whose signatures the sign-in check rejects, so such a passkey could never sign in. Registration now offers only ES256 and RS256.
 - **Built:** opaque `staff_ref` on successful lookups (same for PIN and passkey); manager passkey list includes people who have left and says whether each is active; `loadStaffPasskeysResult` distinguishes a failed lookup. Migration `20270114000100_passkey_followups.sql` applied to staging.
 - **Verified:** 1,743 tests pass (28 skipped need a real Postgres), lint 0 errors, type check clean, build passes, upgrade rehearsal 109 of 109. Staging grants checked. **Not verified:** the new screens against staging (it must redeploy first) and a real phone.
+
+## 1 Jan 2027: plan change amounts checked and relabelled (D-111)
+
+- **Checked:** the five plan changes on staging against the code and the Stripe sandbox invoices. All recorded amounts were right for the prices at the time. Stripe charged: Pakenham upgrade $199.74 (credit $198.74, charge $398.48); QA org upgrade $68.97 (credit $28.99, charge $97.96 for 2 facilities); My test 1 downgrade and upgrade back netted $0.00.
+- **Built:** migration `20270121000100_exact_monthly_change.sql` (monthly totals worked out exactly, rounded once); `lib/billing/plan-change-amounts.ts`; clearer plan changes list and owner e-mail; GST shown in the customer's "pay today" amount.
+- **Not done:** the migration is not applied to staging (needs the owner's go-ahead).
+
