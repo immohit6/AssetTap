@@ -9,6 +9,29 @@
   font-display: swap;
 }
 
+/* Fontsource Plus Jakarta Sans 6.0.2 and Inter 6.0.2 (variable), both SIL Open Font Licence: the customer workspace's headings and text. */
+@font-face {
+  font-family: "Plus Jakarta Sans";
+  src: url("./fonts/plus-jakarta-sans-latin-700-normal.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Plus Jakarta Sans";
+  src: url("./fonts/plus-jakarta-sans-latin-800-normal.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 800;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Inter";
+  src: url("./fonts/inter-latin-wght-normal.woff2") format("woff2-variations");
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+}
+
 @theme static {
   --color-brand-paper: #f8fbfc;
   --color-brand-50: #e5f4f2;
@@ -24,6 +47,7 @@
   --color-slate-50: var(--color-brand-paper);
   --color-slate-900: var(--color-brand-900);
   --radius-card: 0.75rem;
+  --font-display: "Plus Jakarta Sans", Inter, ui-sans-serif, system-ui, sans-serif;
   --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 }
 
@@ -115,6 +139,28 @@ body { @apply bg-brand-paper text-brand-900 antialiased; }
   box-shadow: 0 8px 24px -20px #122b4555;
 }
 .workspace-nav-group { padding-block: .45rem; }
+
+/* Customer workspace (manager and owner screens): navy side column, calm page, display headings. */
+.manage-workspace { font-family: Inter, var(--font-sans); background: #f3f6f7; }
+.manage-workspace :is(h1, h2, h3) { color: var(--color-brand-900); }
+.manage-workspace h1 { font-family: var(--font-display); font-weight: 800; letter-spacing: -.03em; }
+.workspace-rail-dark { background: var(--color-brand-900); color: #dbe6ec; }
+.workspace-rail-dark .site-wordmark, .brand-masthead .site-wordmark { color: var(--color-white); }
+.workspace-rail-dark .site-wordmark-mark { background-image: url("./brand/logo-mark-light.svg"); }
+.workspace-rail-dark :focus-visible, .workspace-mobile-nav-dark :focus-visible { outline-color: #7ee8d6; }
+.workspace-mobile-nav-dark { background: #173a52; border-bottom: 1px solid #25506b; color: #dbe6ec; }
+.btn.workspace-ghost { border: 1px solid #3b6680; background: transparent; color: var(--color-white); }
+.btn.workspace-ghost:hover { background: rgb(255 255 255 / .1); }
+.field.workspace-select { border-color: #3b6680; background: #173a52; color: var(--color-white); font-weight: 600; }
+.field.workspace-select:hover { border-color: #7ee8d6; }
+.btn.workspace-tool { border: 1px solid var(--color-brand-line); background: var(--color-white); color: var(--color-brand-900); }
+.btn.workspace-tool:hover { background: var(--color-brand-50); }
+.brand-masthead .btn.workspace-tool { border-color: #3b6680; background: #173a52; color: var(--color-white); }
+.workspace-meter { accent-color: #7ee8d6; height: .5rem; }
+/* Page titles sit on the page itself instead of in a box. */
+.manage-workspace .page-header { border: 0; background: transparent; padding: 0; }
+.manage-workspace .page-header h1 { font-size: clamp(2rem, 3.4vw, 2.6rem); line-height: 1.05; }
+.manage-workspace .card { border-color: #dfe9ee; box-shadow: none; }
 .workspace-nav-group + .workspace-nav-group { border-top: 1px solid var(--color-brand-line); }
 .workspace-main { overflow-wrap: anywhere; }
 .workspace-main > h1 { color: var(--color-brand-900); font-size: clamp(1.65rem, 3.2vw, 2.25rem); line-height: 1.12; }

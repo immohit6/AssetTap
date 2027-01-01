@@ -81,6 +81,10 @@ export default function DesignSystem() {
         <div data-testid="nav-sample" className="rounded-lg border border-slate-200 bg-slate-50 p-3">
           <ManageNav sample groups={buildNav({ can: () => true, facilityCount: 2 })}><p className="text-sm text-slate-700">Page content appears here.</p></ManageNav>
         </div>
+        <p className="mt-3 text-sm text-slate-700">Customer workspace (manager and owner screens): the same links in a navy side column, with icons and quiet group names.</p>
+        <div data-testid="workspace-nav-sample" className="mt-2 overflow-hidden rounded-lg border border-slate-200">
+          <ManageNav sample variant="workspace" navLabel="Workspace menu sample" groups={buildNav({ can: () => true, facilityCount: 2 })}><p className="text-sm text-slate-700">Page content appears here.</p></ManageNav>
+        </div>
       </Card>
 
       <p className="text-sm text-slate-700"><LinkButton href="/manage">Open the manager area</LinkButton></p>

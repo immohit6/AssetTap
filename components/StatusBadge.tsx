@@ -10,6 +10,6 @@ const STYLES: Record<string, { label: string; tone: Tone }> = {
 };
 export function StatusBadge({ status }: { status: string }) {
   const s = STYLES[status] ?? { label: status, tone: "neutral" as Tone };
-  return <Badge tone={s.tone}>{s.label}</Badge>;
+  return <Badge tone={s.tone}><span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="size-1.5 rounded-full bg-current" />{s.label}</span></Badge>;
 }
 export const STATUS_LABELS = Object.fromEntries(Object.entries(STYLES).map(([k, v]) => [k, v.label]));
